@@ -103,6 +103,7 @@ export interface CalloutSettings {
   lastListEndEm: number;
   headings: Record<HeadingLevel, ContextHeadingSettings>;
   image: ImageSettings;
+  video: ImageSettings;
   table: TableSettings;
 }
 
@@ -149,6 +150,7 @@ export interface BodyHeadingGapSettings {
   codeEm: number;
   tableEm: number;
   imageEm: number;
+  videoEm: number;
   calloutEm: number;
 }
 
@@ -160,6 +162,7 @@ export interface ContextHeadingGapSettings {
   codePx: number;
   tablePx: number;
   imagePx: number;
+  videoPx: number;
   calloutPx: number;
 }
 
@@ -177,6 +180,7 @@ export interface ModeSettings {
   callout: CalloutSettings;
   blockquote: BlockquoteSettings;
   image: BodyImageSettings;
+  video: BodyImageSettings;
   mermaid: MermaidSettings;
   table: TableSettings;
   codeBlock: CodeBlockSettings;
@@ -216,6 +220,8 @@ const READ_TABLE: TableSettings = {
 
 const EDIT_IMAGE: ImageSettings = { maxWidthPct: 85, radiusPx: 8, borderPx: 2 };
 const READ_IMAGE: ImageSettings = { maxWidthPct: 85, radiusPx: 8, borderPx: 2 };
+const EDIT_VIDEO: ImageSettings = { maxWidthPct: 85, radiusPx: 8, borderPx: 2 };
+const READ_VIDEO: ImageSettings = { maxWidthPct: 85, radiusPx: 8, borderPx: 2 };
 
 const EDIT_HEADINGS: Record<HeadingLevel, HeadingSettings> = {
   h1: { lineHeight: 1.4, topEm: 0.4, bottomEm: 0.004, decorHeightPx: 20, decorOffsetPx: 0 },
@@ -332,6 +338,7 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
       lastListEndEm: 0,
       headings: EDIT_CALLOUT_HEADINGS,
       image: { ...EDIT_IMAGE },
+      video: { ...EDIT_VIDEO },
       table: { ...EDIT_TABLE, cellPaddingPx: 8 },
     },
     blockquote: {
@@ -345,6 +352,7 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
       table: { ...EDIT_TABLE },
     },
     image: { ...EDIT_IMAGE, marginTopPx: 5, marginBottomPx: 10 },
+    video: { ...EDIT_VIDEO, marginTopPx: 5, marginBottomPx: 10 },
     mermaid: {
       portraitMaxWidthPct: 55,
       portraitAspectRatio: 0.8,
@@ -366,6 +374,7 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
         codeEm: 0.3,
         tableEm: 0.3,
         imageEm: 0.3,
+        videoEm: 0.3,
         calloutEm: 0.3,
       },
       callout: {
@@ -376,6 +385,7 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
         codePx: 0,
         tablePx: -1,
         imagePx: 0,
+        videoPx: 0,
         calloutPx: 0,
       },
       blockquote: {
@@ -386,6 +396,7 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
         codePx: 0,
         tablePx: 0,
         imagePx: 0,
+        videoPx: 0,
         calloutPx: 0,
       },
     },
@@ -436,6 +447,7 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
       lastListEndEm: 0,
       headings: READ_CALLOUT_HEADINGS,
       image: { ...READ_IMAGE },
+      video: { ...READ_VIDEO },
       table: { ...READ_TABLE },
     },
     blockquote: {
@@ -449,6 +461,7 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
       table: { ...READ_TABLE },
     },
     image: { ...READ_IMAGE, marginTopPx: 0, marginBottomPx: 10 },
+    video: { ...READ_VIDEO, marginTopPx: 0, marginBottomPx: 10 },
     mermaid: {
       portraitMaxWidthPct: 55,
       portraitAspectRatio: 0.8,
@@ -470,6 +483,7 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
         codeEm: 0,
         tableEm: 0,
         imageEm: 0,
+        videoEm: 0,
         calloutEm: 0,
       },
       callout: {
@@ -480,6 +494,7 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
         codePx: 0,
         tablePx: 8,
         imagePx: 0,
+        videoPx: 0,
         calloutPx: 0,
       },
       blockquote: {
@@ -490,6 +505,7 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
         codePx: 0,
         tablePx: 0,
         imagePx: 0,
+        videoPx: 0,
         calloutPx: 0,
       },
     },

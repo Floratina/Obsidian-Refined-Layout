@@ -1,0 +1,130 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Video embed layout regression</title>
+<link rel="stylesheet" href="/styles.css">
+<style>
+  body {
+    --rl-edit-body-line-height: 1.7;
+    --rl-edit-body-empty-line-height-em: 0.45em;
+    --rl-edit-image-max-width-pct: 85%;
+    --rl-edit-image-radius-px: 8px;
+    --rl-edit-image-border-px: 2px;
+    --rl-edit-image-margin-top-px: 5px;
+    --rl-edit-image-margin-bottom-px: 10px;
+    --rl-edit-video-max-width-pct: 85%;
+    --rl-edit-video-radius-px: 10px;
+    --rl-edit-video-border-px: 2px;
+    --rl-edit-video-margin-top-px: 12px;
+    --rl-edit-video-margin-bottom-px: 18px;
+    --rl-edit-callout-video-max-width-pct: 70%;
+    --rl-edit-callout-video-radius-px: 12px;
+    --rl-edit-callout-video-border-px: 3px;
+    --rl-edit-heading-gap-body-paragraph-em: 0.3em;
+    --rl-edit-heading-gap-body-video-em: 2em;
+    --rl-read-body-line-height: 1.735;
+    --rl-read-body-paragraph-spacing-em: 0.5em;
+    --rl-read-video-max-width-pct: 80%;
+    --rl-read-video-radius-px: 14px;
+    --rl-read-video-border-px: 4px;
+    --rl-read-video-margin-top-px: 16px;
+    --rl-read-video-margin-bottom-px: 24px;
+    --rl-read-callout-video-max-width-pct: 65%;
+    --rl-read-callout-video-radius-px: 6px;
+    --rl-read-callout-video-border-px: 1px;
+    --rl-read-heading-gap-body-paragraph-em: 0.25em;
+    --rl-read-heading-gap-body-video-em: 1.5em;
+    --background-modifier-border: rgb(128, 128, 128);
+    font-size: 16px;
+    margin: 0;
+    padding: 16px;
+  }
+  .cm-content,
+  .markdown-preview-section {
+    width: 800px;
+  }
+  .callout-content {
+    width: 600px;
+  }
+  .cm-widgetBuffer {
+    display: inline !important;
+    width: 0 !important;
+    height: 1em;
+    vertical-align: text-top;
+    border: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  iframe {
+    width: 560px;
+    height: 315px;
+    border: 0;
+    box-sizing: border-box;
+  }
+  video {
+    width: 1280px;
+    height: 720px;
+    background: #111;
+  }
+</style>
+<body class="refined-layout-enabled rl-edit-body rl-edit-images rl-edit-callouts rl-edit-heading-gaps rl-read-body rl-read-images rl-read-callouts rl-read-heading-gaps">
+  <div class="markdown-source-view mod-cm6">
+    <div class="cm-content">
+      <div id="edit-blank-before" class="cm-line"><br></div>
+      <div id="edit-local-line" class="cm-line"><img class="cm-widgetBuffer" aria-hidden="true"><div class="internal-embed media-embed video-embed is-loaded" contenteditable="false"><video id="edit-local-video" width="1280" height="720"></video></div><img class="cm-widgetBuffer" aria-hidden="true"></div>
+      <div id="edit-blank-after" class="cm-line"><br></div>
+
+      <div id="edit-yt-line" class="cm-line"><img class="cm-widgetBuffer" aria-hidden="true"><iframe id="edit-yt-iframe" class="external-embed" src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe><img class="cm-widgetBuffer" aria-hidden="true"></div>
+
+      <iframe id="edit-obsidian-yt-iframe" class="external-embed mod-receives-events" src="https://releases.obsidian.md/youtube?v=6O4hrGPbBzY" contenteditable="false"></iframe>
+
+      <div id="edit-shorts-line" class="cm-line"><img class="cm-widgetBuffer" aria-hidden="true"><iframe id="edit-shorts-iframe" width="315" height="560" src="https://www.youtube.com/embed/shorts123"></iframe><img class="cm-widgetBuffer" aria-hidden="true"></div>
+
+      <div id="edit-bili-block" class="cm-embed-block cm-html-embed markdown-rendered" contenteditable="false"><iframe id="edit-bili-iframe" src="//player.bilibili.com/player.html?bvid=BV1xx411c7mD"></iframe></div>
+
+      <div id="edit-nonvideo-line" class="cm-line"><iframe id="edit-spotify-iframe" width="300" height="152" src="https://open.spotify.com/embed/track/123"></iframe></div>
+
+      <div class="HyperMD-header HyperMD-header-1 cm-line">Heading</div>
+      <div id="edit-after-heading-line" class="cm-line"><img class="cm-widgetBuffer" aria-hidden="true"><iframe id="edit-after-heading-iframe" class="external-embed" src="https://www.youtube.com/embed/afterHeading"></iframe><img class="cm-widgetBuffer" aria-hidden="true"></div>
+
+      <div class="cm-embed-block cm-callout" contenteditable="false">
+        <div class="markdown-rendered">
+          <div class="callout drop-shadow">
+            <div class="callout-content">
+              <p><iframe id="edit-callout-iframe" class="external-embed mod-receives-events" src="https://releases.obsidian.md/youtube?v=6O4hrGPbBzY"></iframe></p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="canvas-wrapper">
+        <div class="cm-line"><iframe id="canvas-iframe" width="400" height="200" src="https://www.youtube.com/embed/inCanvas"></iframe></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="markdown-preview-view markdown-rendered">
+    <div class="markdown-preview-section">
+      <div class="el-p"><p id="read-yt-p"><iframe id="read-yt-iframe" class="external-embed mod-receives-events" src="https://releases.obsidian.md/youtube?v=6O4hrGPbBzY"></iframe></p></div>
+      <div id="read-bili-div" class="el-iframe"><iframe id="read-bili-iframe" src="//player.bilibili.com/player.html?bvid=BV1read"></iframe></div>
+      <div class="el-p"><p id="read-local-p"><span class="internal-embed media-embed video-embed is-loaded"><video id="read-local-video" width="1280" height="720"></video></span></p></div>
+
+      <div class="el-h1"><h1>Read Heading</h1></div>
+      <div id="read-after-heading-el" class="el-p"><p id="read-after-heading-p"><iframe id="read-after-heading-iframe" class="external-embed" src="https://www.youtube.com/embed/readAfterHeading"></iframe></p></div>
+
+      <div class="el-div">
+        <div class="callout drop-shadow">
+          <div class="callout-content">
+            <p><iframe id="read-callout-iframe" class="external-embed mod-receives-events" src="https://releases.obsidian.md/youtube?v=6O4hrGPbBzY"></iframe></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="block-language-dataviewjs">
+        <iframe id="dataview-iframe" width="400" height="200" src="https://www.youtube.com/embed/inDataview"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <pre id="result">Running</pre>
+  <script type="module" src="/runner.js"></script>
+</body>

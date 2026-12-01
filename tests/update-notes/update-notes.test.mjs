@@ -74,6 +74,7 @@ async function fixture(data) {
   }
   for (const method of ["start", "stop", "refresh"]) {
     plugin.tableTypography[method] = () => {};
+    plugin.videoEmbeds[method] = () => {};
   }
   await plugin.onload();
   return { plugin, writes, ready: () => ready() };

@@ -17,6 +17,7 @@ import {
 import { RefinedLayoutSettingTab, type ResettableSection } from "./settings-tab";
 import { getUpdateNotes, shouldShowUpdateNotes, UpdateNotesModal } from "./update-notes";
 import { TableTypography } from "./table-typography";
+import { VideoEmbedClassifier } from "./video-embed";
 
 const ROOT_CLASS = "refined-layout-enabled";
 const MERMAID_PORTRAIT_CLASS = "rl-mermaid-portrait";
@@ -107,6 +108,7 @@ export default class RefinedLayoutPlugin extends Plugin {
   private invalidMermaidSvgs = new WeakSet<SVGSVGElement>();
   private blankLineNavigation = createBlankLineNavigation();
   private tableTypography = new TableTypography(() => this.settings);
+  private videoEmbeds = new VideoEmbedClassifier();
   private lastSeenUpdateNotesId: string | undefined;
   private saveQueue: Promise<void> = Promise.resolve();
   private unloaded = false;
@@ -123,6 +125,7 @@ export default class RefinedLayoutPlugin extends Plugin {
     this.applySettings();
     this.startMermaidObserver();
     this.tableTypography.start();
+    this.videoEmbeds.start();
     this.addSettingTab(new RefinedLayoutSettingTab(this.app, this));
     this.app.workspace.onLayoutReady(() => this.showUpdateNotes());
   }
@@ -133,6 +136,7 @@ export default class RefinedLayoutPlugin extends Plugin {
     this.updateNotesModal = null;
     this.stopMermaidObserver();
     this.tableTypography.stop();
+    this.videoEmbeds.stop();
     if (this.saveTimer !== null) {
       window.clearTimeout(this.saveTimer);
       this.saveTimer = null;
@@ -195,6 +199,9 @@ export default class RefinedLayoutPlugin extends Plugin {
         this.settings[mode].headings[level].bottomEm = defaults[mode].headings[level].bottomEm;
       }
       this.settings[mode].headingDecoration.firstHeadingPaddingTopPx = defaults[mode].headingDecoration.firstHeadingPaddingTopPx;
+    } else if (section === "image") {
+      this.settings[mode].image = structuredClone(defaults[mode].image);
+      this.settings[mode].video = structuredClone(defaults[mode].video);
     } else {
       this.settings[mode][section] = structuredClone(defaults[mode][section]) as never;
     }
@@ -305,6 +312,7 @@ export default class RefinedLayoutPlugin extends Plugin {
     this.appliedProperties = new Set(variables.keys());
     this.refreshMermaidClassifications();
     this.tableTypography.refresh();
+    this.videoEmbeds.refresh();
     this.blankLineNavigation.requestMeasure();
   }
 

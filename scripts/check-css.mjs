@@ -256,6 +256,37 @@ if (unscopedDefinitions.length > 0) {
   failures.push(`发现未使用 --rl- 命名空间的变量：${unscopedDefinitions.join(", ")}`);
 }
 
+const requiredVideoVariables = [
+  "--rl-edit-video-max-width-pct",
+  "--rl-edit-video-radius-px",
+  "--rl-edit-video-border-px",
+  "--rl-edit-video-margin-top-px",
+  "--rl-edit-video-margin-bottom-px",
+  "--rl-read-video-max-width-pct",
+  "--rl-read-video-radius-px",
+  "--rl-read-video-border-px",
+  "--rl-read-video-margin-top-px",
+  "--rl-read-video-margin-bottom-px",
+  "--rl-edit-callout-video-max-width-pct",
+  "--rl-edit-callout-video-radius-px",
+  "--rl-edit-callout-video-border-px",
+  "--rl-read-callout-video-max-width-pct",
+  "--rl-read-callout-video-radius-px",
+  "--rl-read-callout-video-border-px",
+  "--rl-edit-heading-gap-body-video-em",
+  "--rl-edit-heading-gap-callout-video-px",
+  "--rl-edit-heading-gap-blockquote-video-px",
+  "--rl-read-heading-gap-body-video-em",
+  "--rl-read-heading-gap-callout-video-px",
+  "--rl-read-heading-gap-blockquote-video-px",
+  "--rl-video-aspect-ratio",
+];
+for (const variable of requiredVideoVariables) {
+  if (!css.includes(variable)) {
+    failures.push(`视频排版规则缺少变量引用：${variable}`);
+  }
+}
+
 const requiredMermaidRules = [
   ".rl-mermaid-portrait",
   "--rl-edit-mermaid-portrait-max-width-pct",
@@ -442,6 +473,10 @@ if (settingsSource === undefined) {
     || migrated.edit.headingGap.callout.listPx !== -5
     || migrated.read.headingGap.callout.tablePx !== 8
     || migrated.edit.callout.image.maxWidthPct !== settingsModule.DEFAULT_SETTINGS.edit.image.maxWidthPct
+    || migrated.edit.video.maxWidthPct !== settingsModule.DEFAULT_SETTINGS.edit.video.maxWidthPct
+    || migrated.edit.callout.video.maxWidthPct !== settingsModule.DEFAULT_SETTINGS.edit.callout.video.maxWidthPct
+    || migrated.edit.headingGap.body.videoEm !== settingsModule.DEFAULT_SETTINGS.edit.headingGap.body.videoEm
+    || migrated.read.video.marginBottomPx !== settingsModule.DEFAULT_SETTINGS.read.video.marginBottomPx
     || migrated.edit.modules.mermaid !== true
     || migrated.edit.mermaid.portraitMaxWidthPct !== 55
     || migrated.read.mermaid.landscapeMinWidthPx !== 450
@@ -468,6 +503,8 @@ if (settingsSource === undefined) {
     || mergedSchemaTwo.edit.modules.body !== false
     || mergedSchemaTwo.edit.modules.mermaid !== true
     || mergedSchemaTwo.edit.mermaid.portraitAspectRatio !== settingsModule.DEFAULT_SETTINGS.edit.mermaid.portraitAspectRatio
+    || mergedSchemaTwo.edit.video.radiusPx !== settingsModule.DEFAULT_SETTINGS.edit.video.radiusPx
+    || mergedSchemaTwo.read.callout.video.borderPx !== settingsModule.DEFAULT_SETTINGS.read.callout.video.borderPx
     || mergedSchemaTwo.read.mermaid.portraitMaxWidthPct !== 55
   ) {
     failures.push("schemaVersion 2 设置补全 Mermaid 默认值检查失败");

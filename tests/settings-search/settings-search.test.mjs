@@ -90,7 +90,14 @@ const result = await build({
             const toggle = { setValue(value) { this.value = value; return this; }, onChange(fn) { this.change = fn; return this; } };
             this.toggle = toggle; callback(toggle); return this;
           }
-          addExtraButton() { return this; }
+          addExtraButton(callback) {
+            const button = {
+              setIcon(value) { this.icon = value; return this; },
+              setTooltip(value) { this.tooltip = value; return this; },
+              onClick(fn) { this.click = fn; return this; },
+            };
+            this.extraButton = button; callback?.(button); return this;
+          }
           addButton(callback) {
             const button = {
               setButtonText(value) { this.label = value; return this; },
@@ -380,5 +387,50 @@ test("Mermaid landscape minimum width stays active below 1.15 and shows a locali
     }
   } finally {
     setHostApiVersion("1.14.4");
+  }
+});
+
+test("Images & Videos page separates image and video groups and resets both together", () => {
+  const { plugin, tab } = fixture();
+  for (const mode of ["edit", "read"]) {
+    tab.mode = mode;
+    const t = translatorForLocale("en");
+    const pageLabel = `${t(mode === "edit" ? "mode.edit" : "mode.read")} · ${t("tabs.image")}`;
+    assert.equal(t("tabs.image"), "Images & Videos");
+
+    const definitions = tab.getSettingDefinitions();
+    const pages = definitions.at(-1).items;
+    const mediaPage = pages.find((page) => page.name === pageLabel);
+    assert.ok(mediaPage, `Missing page ${pageLabel}`);
+
+    const groups = mediaPage.items.filter((item) => item.type === "group");
+    assert.deepEqual(
+      groups.map((group) => group.heading),
+      [t("image.group"), t("video.group")],
+      "Images and videos must live in two separate setting-groups",
+    );
+    assert.deepEqual(
+      groups[0].items.map((item) => item.aliases.at(-1)),
+      ["image maxWidthPct", "image radiusPx", "image borderPx", "image marginTopPx", "image marginBottomPx"],
+    );
+    assert.deepEqual(
+      groups[1].items.map((item) => item.aliases.at(-1)),
+      ["video maxWidthPct", "video radiusPx", "video borderPx", "video marginTopPx", "video marginBottomPx"],
+    );
+
+    // Mutate both image and video, then trigger the page's section reset button.
+    plugin.settings[mode].image.maxWidthPct = 60;
+    plugin.settings[mode].video.maxWidthPct = 70;
+    plugin.settings[mode].video.radiusPx = 16;
+    plugin.settings[mode].body.lineHeight = 2.1;
+
+    const headerSetting = new Setting();
+    mediaPage.items[0].render(headerSetting);
+    headerSetting.extraButton.click();
+
+    const defaults = cloneDefaultSettings();
+    assert.deepEqual(plugin.settings[mode].image, defaults[mode].image);
+    assert.deepEqual(plugin.settings[mode].video, defaults[mode].video);
+    assert.equal(plugin.settings[mode].body.lineHeight, 2.1, "Section reset must not alter unrelated sections");
   }
 });

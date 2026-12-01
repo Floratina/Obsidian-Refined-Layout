@@ -58,7 +58,9 @@ function compressedBlank(view, line, dom, tableCell) {
   const classes = dom.ownerDocument.body.classList;
   const bodyRule = classes.contains("rl-edit-body");
   const codeRule = classes.contains("rl-edit-code-blocks") && dom.matches(".HyperMD-codeblock.HyperMD-codeblock-bg");
-  const headingRule = classes.contains("rl-edit-heading-gaps") && dom.previousElementSibling?.matches('[class*="HyperMD-header"]') && dom.nextElementSibling?.matches('.cm-line:not([class*="HyperMD-header"]), .cm-callout, .cm-table-widget, .image-embed');
+  const headingRule = classes.contains("rl-edit-heading-gaps") && dom.previousElementSibling?.matches('[class*="HyperMD-header"]') && dom.nextElementSibling?.matches(
+    '.cm-line:not([class*="HyperMD-header"]), .cm-callout, .cm-table-widget, .image-embed, .video-embed, iframe[data-rl-video-embed], video, .cm-html-embed:has(iframe[data-rl-video-embed], video)'
+  );
   if (!tableCell && !bodyRule && !codeRule && !headingRule) return false;
   const style = dom.ownerDocument.defaultView.getComputedStyle(dom);
   return style.visibility !== "hidden" && Number.parseFloat(style.lineHeight) < Math.max(view.defaultLineHeight, Number.parseFloat(style.fontSize)) - 0.5;
@@ -196,8 +198,8 @@ var en = {
   "tabs.calloutDesc": "Appearance, title bar, body, and inner elements of Callout cards.",
   "context.blockquote": "Blockquote",
   "tabs.blockquoteDesc": "Body text, tables, and headings inside blockquotes.",
-  "tabs.image": "Images",
-  "tabs.imageDesc": "Size, corner radius, and borders of images in the main body.",
+  "tabs.image": "Images & Videos",
+  "tabs.imageDesc": "Size, corner radius, borders, and spacing of images and videos in the main body.",
   "tabs.mermaid": "Mermaid diagrams",
   "tabs.mermaidDesc": "Responsive width rules for portrait and landscape Mermaid diagrams.",
   "tabs.table": "Body tables",
@@ -326,6 +328,8 @@ var en = {
   "callout.lastListDesc": "Override the space below the list when it is the last element in a Callout.",
   "callout.image": "Callout images",
   "callout.imageDesc": "Size and appearance of images inside Callouts.",
+  "callout.video": "Callout videos",
+  "callout.videoDesc": "Size and appearance of embedded videos inside Callouts.",
   "callout.table": "Callout tables",
   "callout.tableDesc": "Padding, borders, and spacing of tables inside Callouts.",
   "blockquote.bodyDesc": "Independent typography and spacing for paragraphs and lists inside blockquotes, with separate controls for list items and the whole list.",
@@ -356,6 +360,20 @@ var en = {
   "image.radiusDesc": "Corner radius of images.",
   "image.border": "Image border",
   "image.borderDesc": "Width of image borders.",
+  "video.group": "Body video size & appearance",
+  "video.groupDesc": "Size, corner radius, borders, and spacing of regular body videos.",
+  "video.marginTop": "Video top spacing",
+  "video.marginBottom": "Video bottom spacing",
+  "video.marginTopEditDesc": "Space above the video. Source blank lines are controlled by Body \u2192 Blank line height.",
+  "video.marginBottomEditDesc": "Space below the video. Source blank lines are controlled by Body \u2192 Blank line height.",
+  "video.marginTopReadDesc": "Top margin of a body video block, replacing its regular paragraph margin.",
+  "video.marginBottomReadDesc": "Bottom margin of a body video block, replacing its regular paragraph margin.",
+  "video.maxWidth": "Maximum width",
+  "video.maxWidthDesc": "Maximum video width relative to its containing content area.",
+  "video.radius": "Video corner radius",
+  "video.radiusDesc": "Corner radius of videos.",
+  "video.border": "Video border",
+  "video.borderDesc": "Width of video borders.",
   "mermaid.group": "Responsive diagram widths",
   "mermaid.groupDesc": "Classify portrait and regular/landscape diagrams using the original SVG viewBox aspect ratio.",
   "mermaid.portraitWidth": "Portrait maximum width",
@@ -413,6 +431,8 @@ var en = {
   "gap.tableDesc": "Top spacing adjustment for a table immediately after a body heading.",
   "gap.image": "Following image spacing",
   "gap.imageDesc": "Top spacing adjustment for an image immediately after a body heading.",
+  "gap.video": "Following video spacing",
+  "gap.videoDesc": "Top spacing adjustment for a video immediately after a body heading.",
   "gap.callout": "Following Callout spacing",
   "gap.calloutDesc": "Top spacing adjustment for a Callout immediately after a body heading.",
   "gap.contextEmptyLine": "Height of blank lines after headings in {context}.",
@@ -422,6 +442,7 @@ var en = {
   "gap.contextCode": "Spacing for a code block immediately after a heading in {context}.",
   "gap.contextTable": "Spacing for a table immediately after a heading in {context}.",
   "gap.contextImage": "Spacing for an image immediately after a heading in {context}.",
+  "gap.contextVideo": "Spacing for a video immediately after a heading in {context}.",
   "gap.contextCallout": "Spacing for a Callout immediately after a heading in {context}.",
   "unit.ratio": "\xD7",
   "notice.exported": "Refined Layout: Settings exported.",
@@ -452,8 +473,8 @@ var translations = {
   "tabs.calloutDesc": "Callout \u5361\u7247\u5916\u89C2\u3001\u6807\u9898\u680F\u3001\u6B63\u6587\u53CA\u5185\u90E8\u5143\u7D20\u6392\u7248\u3002",
   "context.blockquote": "\u5F15\u7528\u5757",
   "tabs.blockquoteDesc": "\u5F15\u7528\u5757\u5185\u90E8\u6B63\u6587\u3001\u8868\u683C\u548C\u5404\u7EA7\u6807\u9898\u6392\u7248\u3002",
-  "tabs.image": "\u56FE\u7247",
-  "tabs.imageDesc": "\u6B63\u6587\u56FE\u7247\u7684\u5C3A\u5BF8\u3001\u5706\u89D2\u4E0E\u8FB9\u6846\u5916\u89C2\u3002",
+  "tabs.image": "\u56FE\u7247\u4E0E\u89C6\u9891",
+  "tabs.imageDesc": "\u6B63\u6587\u56FE\u7247\u4E0E\u5D4C\u5165\u5F0F\u89C6\u9891\u7684\u5C3A\u5BF8\u3001\u5706\u89D2\u3001\u8FB9\u6846\u548C\u95F4\u8DDD\u5916\u89C2\u3002",
   "tabs.mermaid": "Mermaid \u56FE\u8868",
   "tabs.mermaidDesc": "\u7EB5\u5411\u4E0E\u6A2A\u5411 Mermaid \u56FE\u8868\u7684\u81EA\u9002\u5E94\u5BBD\u5EA6\u89C4\u5219\u3002",
   "tabs.table": "\u6B63\u6587\u8868\u683C",
@@ -582,6 +603,8 @@ var translations = {
   "callout.lastListDesc": "\u5217\u8868\u662F Callout \u6700\u540E\u4E00\u4E2A\u5143\u7D20\u65F6\uFF0C\u8986\u76D6\u300C\u5217\u8868\u6574\u4F53\u4E0B\u95F4\u8DDD\u300D\u3002",
   "callout.image": "Callout \u5185\u90E8\u56FE\u7247",
   "callout.imageDesc": "Callout \u5185\u90E8\u56FE\u7247\u7684\u5C3A\u5BF8\u548C\u5916\u89C2\u8BBE\u7F6E\u3002",
+  "callout.video": "Callout \u5185\u90E8\u89C6\u9891",
+  "callout.videoDesc": "Callout \u5185\u90E8\u5D4C\u5165\u5F0F\u89C6\u9891\u7684\u5C3A\u5BF8\u548C\u5916\u89C2\u8BBE\u7F6E\u3002",
   "callout.table": "Callout \u5185\u90E8\u8868\u683C",
   "callout.tableDesc": "Callout \u5185\u90E8\u8868\u683C\u7684\u5185\u8FB9\u8DDD\u3001\u8FB9\u6846\u548C\u95F4\u8DDD\u3002",
   "blockquote.bodyDesc": "\u5F15\u7528\u5757\u5185\u90E8\u6BB5\u843D\u53CA\u5217\u8868\u7684\u72EC\u7ACB\u6392\u7248\u4E0E\u95F4\u8DDD\uFF1B\u5217\u8868\u5206\u300C\u6761\u76EE\u300D\u4E0E\u300C\u6574\u4F53\u300D\u4E24\u5C42\u3002",
@@ -612,6 +635,20 @@ var translations = {
   "image.radiusDesc": "\u56FE\u7247\u5706\u89D2\u534A\u5F84\u3002",
   "image.border": "\u56FE\u7247\u8FB9\u6846",
   "image.borderDesc": "\u56FE\u7247\u8FB9\u6846\u5BBD\u5EA6\u3002",
+  "video.group": "\u6B63\u6587\u89C6\u9891\u5C3A\u5BF8\u4E0E\u5916\u89C2",
+  "video.groupDesc": "\u666E\u901A\u6B63\u6587\u5D4C\u5165\u5F0F\u89C6\u9891\u7684\u5C3A\u5BF8\u3001\u5706\u89D2\u3001\u8FB9\u6846\u548C\u95F4\u8DDD\u8BBE\u7F6E\u3002",
+  "video.marginTop": "\u89C6\u9891\u4E0A\u95F4\u8DDD",
+  "video.marginBottom": "\u89C6\u9891\u4E0B\u95F4\u8DDD",
+  "video.marginTopEditDesc": "\u89C6\u9891\u4E0A\u65B9\u7684\u7559\u767D\u3002\u6E90\u7801\u4E2D\u7684\u5B9E\u9645\u7A7A\u884C\u4ECD\u7531\u300C\u6B63\u6587 \u2192 \u7A7A\u884C\u9AD8\u5EA6\u300D\u63A7\u5236\u3002",
+  "video.marginBottomEditDesc": "\u89C6\u9891\u4E0B\u65B9\u7684\u7559\u767D\u3002\u6E90\u7801\u4E2D\u7684\u5B9E\u9645\u7A7A\u884C\u4ECD\u7531\u300C\u6B63\u6587 \u2192 \u7A7A\u884C\u9AD8\u5EA6\u300D\u63A7\u5236\u3002",
+  "video.marginTopReadDesc": "\u6B63\u6587\u89C6\u9891\u5757\u7684\u4E0A\u8FB9\u8DDD\uFF0C\u66FF\u4EE3\u5176\u539F\u6709\u7684\u6BB5\u843D\u4E0A\u8FB9\u8DDD\u3002",
+  "video.marginBottomReadDesc": "\u6B63\u6587\u89C6\u9891\u5757\u7684\u4E0B\u8FB9\u8DDD\uFF0C\u66FF\u4EE3\u5176\u539F\u6709\u7684\u6BB5\u843D\u4E0B\u8FB9\u8DDD\u3002",
+  "video.maxWidth": "\u6700\u5927\u5BBD\u5EA6",
+  "video.maxWidthDesc": "\u89C6\u9891\u76F8\u5BF9\u6240\u5728\u5185\u5BB9\u533A\u57DF\u7684\u6700\u5927\u5BBD\u5EA6\u3002",
+  "video.radius": "\u89C6\u9891\u5706\u89D2",
+  "video.radiusDesc": "\u89C6\u9891\u5706\u89D2\u534A\u5F84\u3002",
+  "video.border": "\u89C6\u9891\u8FB9\u6846",
+  "video.borderDesc": "\u89C6\u9891\u8FB9\u6846\u5BBD\u5EA6\u3002",
   "mermaid.group": "\u56FE\u8868\u81EA\u9002\u5E94\u4E0E\u5BBD\u5EA6\u89C4\u5219",
   "mermaid.groupDesc": "\u6309 SVG \u539F\u59CB viewBox \u5BBD\u9AD8\u6BD4\u533A\u5206\u7EB5\u5411\u56FE\u548C\u666E\u901A/\u6A2A\u5411\u56FE\u3002",
   "mermaid.portraitWidth": "\u7EB5\u5411\u56FE\u6700\u5927\u5BBD\u5EA6",
@@ -669,6 +706,8 @@ var translations = {
   "gap.tableDesc": "\u6B63\u6587\u6807\u9898\u540E\u7D27\u90BB\u8868\u683C\u65F6\u7684\u9876\u90E8\u8865\u507F\u3002",
   "gap.image": "\u7D27\u90BB\u56FE\u7247\u95F4\u8DDD",
   "gap.imageDesc": "\u6B63\u6587\u6807\u9898\u540E\u7D27\u90BB\u56FE\u7247\u65F6\u7684\u9876\u90E8\u8865\u507F\u3002",
+  "gap.video": "\u7D27\u90BB\u89C6\u9891\u95F4\u8DDD",
+  "gap.videoDesc": "\u6B63\u6587\u6807\u9898\u540E\u7D27\u90BB\u89C6\u9891\u65F6\u7684\u9876\u90E8\u8865\u507F\u3002",
   "gap.callout": "\u7D27\u90BB Callout \u95F4\u8DDD",
   "gap.calloutDesc": "\u6B63\u6587\u6807\u9898\u540E\u7D27\u90BB Callout \u65F6\u7684\u9876\u90E8\u8865\u507F\u3002",
   "gap.contextEmptyLine": "{context} \u5185\u6807\u9898\u540E\u7A7A\u884C\u7684\u9AD8\u5EA6\u3002",
@@ -678,6 +717,7 @@ var translations = {
   "gap.contextCode": "{context} \u5185\u6807\u9898\u540E\u7D27\u90BB\u4EE3\u7801\u5757\u65F6\u7684\u95F4\u8DDD\u3002",
   "gap.contextTable": "{context} \u5185\u6807\u9898\u540E\u7D27\u90BB\u8868\u683C\u65F6\u7684\u95F4\u8DDD\u3002",
   "gap.contextImage": "{context} \u5185\u6807\u9898\u540E\u7D27\u90BB\u56FE\u7247\u65F6\u7684\u95F4\u8DDD\u3002",
+  "gap.contextVideo": "{context} \u5185\u6807\u9898\u540E\u7D27\u90BB\u89C6\u9891\u65F6\u7684\u95F4\u8DDD\u3002",
   "gap.contextCallout": "{context} \u5185\u6807\u9898\u540E\u7D27\u90BB Callout \u65F6\u7684\u95F4\u8DDD\u3002",
   "unit.ratio": "\u500D",
   "notice.exported": "Refined Layout\uFF1A\u914D\u7F6E\u5DF2\u5BFC\u51FA\u3002",
@@ -708,8 +748,8 @@ var translations2 = {
   "tabs.calloutDesc": "Callout \u5361\u7247\u5916\u89C0\u3001\u6A19\u984C\u5217\u3001\u5167\u6587\u8207\u5167\u90E8\u5143\u7D20\u6392\u7248\u3002",
   "context.blockquote": "\u5F15\u7528\u5340\u584A",
   "tabs.blockquoteDesc": "\u5F15\u7528\u5340\u584A\u5167\u7684\u5167\u6587\u3001\u8868\u683C\u8207\u5404\u5C64\u7D1A\u6A19\u984C\u6392\u7248\u3002",
-  "tabs.image": "\u5716\u7247",
-  "tabs.imageDesc": "\u5167\u6587\u5716\u7247\u7684\u5C3A\u5BF8\u3001\u5713\u89D2\u8207\u6846\u7DDA\u5916\u89C0\u3002",
+  "tabs.image": "\u5716\u7247\u8207\u5F71\u7247",
+  "tabs.imageDesc": "\u5167\u6587\u5716\u7247\u8207\u5D4C\u5165\u5F71\u7247\u7684\u5C3A\u5BF8\u3001\u5713\u89D2\u3001\u6846\u7DDA\u8207\u9593\u8DDD\u5916\u89C0\u3002",
   "tabs.mermaid": "Mermaid \u5716\u8868",
   "tabs.mermaidDesc": "\u76F4\u5411\u8207\u6A6B\u5411 Mermaid \u5716\u8868\u7684\u81EA\u9069\u61C9\u5BEC\u5EA6\u898F\u5247\u3002",
   "tabs.table": "\u5167\u6587\u8868\u683C",
@@ -838,6 +878,8 @@ var translations2 = {
   "callout.lastListDesc": "\u6E05\u55AE\u662F Callout \u6700\u5F8C\u4E00\u500B\u5143\u7D20\u6642\uFF0C\u8986\u5BEB\u300C\u6E05\u55AE\u6574\u9AD4\u4E0B\u9593\u8DDD\u300D\u3002",
   "callout.image": "Callout \u5167\u90E8\u5716\u7247",
   "callout.imageDesc": "Callout \u5167\u90E8\u5716\u7247\u7684\u5C3A\u5BF8\u8207\u5916\u89C0\u8A2D\u5B9A\u3002",
+  "callout.video": "Callout \u5167\u90E8\u5F71\u7247",
+  "callout.videoDesc": "Callout \u5167\u90E8\u5D4C\u5165\u5F71\u7247\u7684\u5C3A\u5BF8\u8207\u5916\u89C0\u8A2D\u5B9A\u3002",
   "callout.table": "Callout \u5167\u90E8\u8868\u683C",
   "callout.tableDesc": "Callout \u5167\u90E8\u8868\u683C\u7684\u5167\u8DDD\u3001\u6846\u7DDA\u8207\u9593\u8DDD\u3002",
   "blockquote.bodyDesc": "\u5F15\u7528\u5340\u584A\u5167\u6BB5\u843D\u8207\u6E05\u55AE\u7684\u7368\u7ACB\u6392\u7248\u53CA\u9593\u8DDD\uFF1B\u6E05\u55AE\u5206\u70BA\u300C\u9805\u76EE\u300D\u8207\u300C\u6574\u9AD4\u300D\u5169\u5C64\u3002",
@@ -868,6 +910,20 @@ var translations2 = {
   "image.radiusDesc": "\u5716\u7247\u5713\u89D2\u534A\u5F91\u3002",
   "image.border": "\u5716\u7247\u6846\u7DDA",
   "image.borderDesc": "\u5716\u7247\u6846\u7DDA\u5BEC\u5EA6\u3002",
+  "video.group": "\u5167\u6587\u5F71\u7247\u5C3A\u5BF8\u8207\u5916\u89C0",
+  "video.groupDesc": "\u4E00\u822C\u5167\u6587\u5D4C\u5165\u5F71\u7247\u7684\u5C3A\u5BF8\u3001\u5713\u89D2\u3001\u6846\u7DDA\u8207\u9593\u8DDD\u8A2D\u5B9A\u3002",
+  "video.marginTop": "\u5F71\u7247\u4E0A\u9593\u8DDD",
+  "video.marginBottom": "\u5F71\u7247\u4E0B\u9593\u8DDD",
+  "video.marginTopEditDesc": "\u5F71\u7247\u4E0A\u65B9\u7684\u7559\u767D\u3002\u539F\u59CB\u78BC\u4E2D\u7684\u5BE6\u969B\u7A7A\u767D\u884C\u4ECD\u7531\u300C\u5167\u6587 \u2192 \u7A7A\u767D\u884C\u9AD8\u5EA6\u300D\u63A7\u5236\u3002",
+  "video.marginBottomEditDesc": "\u5F71\u7247\u4E0B\u65B9\u7684\u7559\u767D\u3002\u539F\u59CB\u78BC\u4E2D\u7684\u5BE6\u969B\u7A7A\u767D\u884C\u4ECD\u7531\u300C\u5167\u6587 \u2192 \u7A7A\u767D\u884C\u9AD8\u5EA6\u300D\u63A7\u5236\u3002",
+  "video.marginTopReadDesc": "\u5167\u6587\u5F71\u7247\u5340\u584A\u7684\u4E0A\u908A\u754C\uFF0C\u53D6\u4EE3\u5176\u539F\u6709\u7684\u6BB5\u843D\u4E0A\u908A\u754C\u3002",
+  "video.marginBottomReadDesc": "\u5167\u6587\u5F71\u7247\u5340\u584A\u7684\u4E0B\u908A\u754C\uFF0C\u53D6\u4EE3\u5176\u539F\u6709\u7684\u6BB5\u843D\u4E0B\u908A\u754C\u3002",
+  "video.maxWidth": "\u6700\u5927\u5BEC\u5EA6",
+  "video.maxWidthDesc": "\u5F71\u7247\u76F8\u5C0D\u65BC\u6240\u5728\u5167\u5BB9\u5340\u57DF\u7684\u6700\u5927\u5BEC\u5EA6\u3002",
+  "video.radius": "\u5F71\u7247\u5713\u89D2",
+  "video.radiusDesc": "\u5F71\u7247\u5713\u89D2\u534A\u5F91\u3002",
+  "video.border": "\u5F71\u7247\u6846\u7DDA",
+  "video.borderDesc": "\u5F71\u7247\u6846\u7DDA\u5BEC\u5EA6\u3002",
   "mermaid.group": "\u5716\u8868\u81EA\u9069\u61C9\u8207\u5BEC\u5EA6\u898F\u5247",
   "mermaid.groupDesc": "\u4F9D SVG \u539F\u59CB viewBox \u7684\u5BEC\u9AD8\u6BD4\uFF0C\u5340\u5206\u76F4\u5411\u5716\u8207\u4E00\u822C\uFF0F\u6A6B\u5411\u5716\u3002",
   "mermaid.portraitWidth": "\u76F4\u5411\u5716\u6700\u5927\u5BEC\u5EA6",
@@ -925,6 +981,8 @@ var translations2 = {
   "gap.tableDesc": "\u5167\u6587\u6A19\u984C\u5F8C\u7DCA\u9130\u8868\u683C\u6642\u7684\u9802\u90E8\u88DC\u511F\u3002",
   "gap.image": "\u7DCA\u9130\u5716\u7247\u9593\u8DDD",
   "gap.imageDesc": "\u5167\u6587\u6A19\u984C\u5F8C\u7DCA\u9130\u5716\u7247\u6642\u7684\u9802\u90E8\u88DC\u511F\u3002",
+  "gap.video": "\u7DCA\u9130\u5F71\u7247\u9593\u8DDD",
+  "gap.videoDesc": "\u5167\u6587\u6A19\u984C\u5F8C\u7DCA\u9130\u5F71\u7247\u6642\u7684\u9802\u90E8\u88DC\u511F\u3002",
   "gap.callout": "\u7DCA\u9130 Callout \u9593\u8DDD",
   "gap.calloutDesc": "\u5167\u6587\u6A19\u984C\u5F8C\u7DCA\u9130 Callout \u6642\u7684\u9802\u90E8\u88DC\u511F\u3002",
   "gap.contextEmptyLine": "{context}\u5167\u6A19\u984C\u5F8C\u7A7A\u767D\u884C\u7684\u9AD8\u5EA6\u3002",
@@ -934,6 +992,7 @@ var translations2 = {
   "gap.contextCode": "{context}\u5167\u6A19\u984C\u5F8C\u7DCA\u9130\u7A0B\u5F0F\u78BC\u5340\u584A\u6642\u7684\u9593\u8DDD\u3002",
   "gap.contextTable": "{context}\u5167\u6A19\u984C\u5F8C\u7DCA\u9130\u8868\u683C\u6642\u7684\u9593\u8DDD\u3002",
   "gap.contextImage": "{context}\u5167\u6A19\u984C\u5F8C\u7DCA\u9130\u5716\u7247\u6642\u7684\u9593\u8DDD\u3002",
+  "gap.contextVideo": "{context}\u5167\u6A19\u984C\u5F8C\u7DCA\u9130\u5F71\u7247\u6642\u7684\u9593\u8DDD\u3002",
   "gap.contextCallout": "{context}\u5167\u6A19\u984C\u5F8C\u7DCA\u9130 Callout \u6642\u7684\u9593\u8DDD\u3002",
   "unit.ratio": "\u500D",
   "notice.exported": "Refined Layout\uFF1A\u8A2D\u5B9A\u5DF2\u532F\u51FA\u3002",
@@ -964,8 +1023,8 @@ var translations3 = {
   "tabs.calloutDesc": "Callout \u30AB\u30FC\u30C9\u306E\u5916\u89B3\u3001\u30BF\u30A4\u30C8\u30EB\u30D0\u30FC\u3001\u672C\u6587\u3001\u5185\u90E8\u8981\u7D20\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
   "context.blockquote": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF",
   "tabs.blockquoteDesc": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF\u5185\u306E\u672C\u6587\u3001\u8868\u3001\u5404\u30EC\u30D9\u30EB\u306E\u898B\u51FA\u3057\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
-  "tabs.image": "\u753B\u50CF",
-  "tabs.imageDesc": "\u672C\u6587\u306E\u753B\u50CF\u306E\u30B5\u30A4\u30BA\u3001\u89D2\u306E\u4E38\u307F\u3001\u67A0\u7DDA\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
+  "tabs.image": "\u753B\u50CF\u3068\u52D5\u753B",
+  "tabs.imageDesc": "\u672C\u6587\u306E\u753B\u50CF\u3068\u57CB\u3081\u8FBC\u307F\u52D5\u753B\u306E\u30B5\u30A4\u30BA\u3001\u89D2\u306E\u4E38\u307F\u3001\u67A0\u7DDA\u3001\u9593\u9694\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
   "tabs.mermaid": "Mermaid \u56F3",
   "tabs.mermaidDesc": "\u7E26\u9577\u30FB\u6A2A\u9577\u306E Mermaid \u56F3\u306E\u5E45\u306E\u8ABF\u6574\u30EB\u30FC\u30EB\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
   "tabs.table": "\u672C\u6587\u306E\u8868",
@@ -1094,6 +1153,8 @@ var translations3 = {
   "callout.lastListDesc": "\u30EA\u30B9\u30C8\u304C Callout \u306E\u6700\u5F8C\u306E\u8981\u7D20\u306E\u5834\u5408\u3001\u300C\u30EA\u30B9\u30C8\u5168\u4F53\u306E\u4E0B\u306E\u9593\u9694\u300D\u3092\u4E0A\u66F8\u304D\u3057\u307E\u3059\u3002",
   "callout.image": "Callout \u5185\u306E\u753B\u50CF",
   "callout.imageDesc": "Callout \u5185\u306E\u753B\u50CF\u306E\u30B5\u30A4\u30BA\u3068\u5916\u89B3\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
+  "callout.video": "Callout \u5185\u306E\u52D5\u753B",
+  "callout.videoDesc": "Callout \u5185\u306E\u57CB\u3081\u8FBC\u307F\u52D5\u753B\u306E\u30B5\u30A4\u30BA\u3068\u5916\u89B3\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
   "callout.table": "Callout \u5185\u306E\u8868",
   "callout.tableDesc": "Callout \u5185\u306E\u8868\u306E\u5185\u5074\u4F59\u767D\u3001\u67A0\u7DDA\u3001\u9593\u9694\u3002",
   "blockquote.bodyDesc": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF\u5185\u306E\u6BB5\u843D\u3068\u30EA\u30B9\u30C8\u306E\u66F8\u5F0F\u30FB\u9593\u9694\u3092\u500B\u5225\u306B\u8A2D\u5B9A\u3057\u307E\u3059\u3002\u30EA\u30B9\u30C8\u306F\u9805\u76EE\u3068\u30EA\u30B9\u30C8\u5168\u4F53\u306B\u5206\u3051\u3066\u8ABF\u6574\u3067\u304D\u307E\u3059\u3002",
@@ -1124,6 +1185,20 @@ var translations3 = {
   "image.radiusDesc": "\u753B\u50CF\u306E\u89D2\u306E\u534A\u5F84\u3002",
   "image.border": "\u753B\u50CF\u306E\u67A0\u7DDA",
   "image.borderDesc": "\u753B\u50CF\u306E\u67A0\u7DDA\u306E\u5E45\u3002",
+  "video.group": "\u672C\u6587\u306E\u52D5\u753B\u306E\u30B5\u30A4\u30BA\u3068\u5916\u89B3",
+  "video.groupDesc": "\u901A\u5E38\u306E\u672C\u6587\u306E\u57CB\u3081\u8FBC\u307F\u52D5\u753B\u306E\u30B5\u30A4\u30BA\u3001\u89D2\u306E\u4E38\u307F\u3001\u67A0\u7DDA\u3001\u9593\u9694\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
+  "video.marginTop": "\u52D5\u753B\u306E\u4E0A\u90E8\u9593\u9694",
+  "video.marginBottom": "\u52D5\u753B\u306E\u4E0B\u90E8\u9593\u9694",
+  "video.marginTopEditDesc": "\u52D5\u753B\u306E\u4E0A\u5074\u306E\u4F59\u767D\u3002\u30BD\u30FC\u30B9\u5185\u306E\u7A7A\u884C\u306F\u300C\u672C\u6587 \u2192 \u7A7A\u884C\u306E\u9AD8\u3055\u300D\u3067\u8ABF\u6574\u3057\u307E\u3059\u3002",
+  "video.marginBottomEditDesc": "\u52D5\u753B\u306E\u4E0B\u5074\u306E\u4F59\u767D\u3002\u30BD\u30FC\u30B9\u5185\u306E\u7A7A\u884C\u306F\u300C\u672C\u6587 \u2192 \u7A7A\u884C\u306E\u9AD8\u3055\u300D\u3067\u8ABF\u6574\u3057\u307E\u3059\u3002",
+  "video.marginTopReadDesc": "\u672C\u6587\u306E\u52D5\u753B\u30D6\u30ED\u30C3\u30AF\u306E\u4E0A\u30DE\u30FC\u30B8\u30F3\u3002\u901A\u5E38\u306E\u6BB5\u843D\u306E\u4E0A\u30DE\u30FC\u30B8\u30F3\u306B\u4EE3\u308F\u3063\u3066\u9069\u7528\u3057\u307E\u3059\u3002",
+  "video.marginBottomReadDesc": "\u672C\u6587\u306E\u52D5\u753B\u30D6\u30ED\u30C3\u30AF\u306E\u4E0B\u30DE\u30FC\u30B8\u30F3\u3002\u901A\u5E38\u306E\u6BB5\u843D\u306E\u4E0B\u30DE\u30FC\u30B8\u30F3\u306B\u4EE3\u308F\u3063\u3066\u9069\u7528\u3057\u307E\u3059\u3002",
+  "video.maxWidth": "\u6700\u5927\u5E45",
+  "video.maxWidthDesc": "\u52D5\u753B\u3092\u542B\u3080\u9818\u57DF\u306B\u5BFE\u3059\u308B\u52D5\u753B\u306E\u6700\u5927\u5E45\u3002",
+  "video.radius": "\u52D5\u753B\u306E\u89D2\u306E\u4E38\u307F",
+  "video.radiusDesc": "\u52D5\u753B\u306E\u89D2\u306E\u534A\u5F84\u3002",
+  "video.border": "\u52D5\u753B\u306E\u67A0\u7DDA",
+  "video.borderDesc": "\u52D5\u753B\u306E\u67A0\u7DDA\u306E\u5E45\u3002",
   "mermaid.group": "\u56F3\u306E\u5E45\u306E\u81EA\u52D5\u8ABF\u6574",
   "mermaid.groupDesc": "SVG \u306E\u5143\u306E viewBox \u306E\u7E26\u6A2A\u6BD4\u306B\u57FA\u3065\u3044\u3066\u3001\u7E26\u9577\u306E\u56F3\u3068\u901A\u5E38\u30FB\u6A2A\u9577\u306E\u56F3\u3092\u533A\u5225\u3057\u307E\u3059\u3002",
   "mermaid.portraitWidth": "\u7E26\u9577\u306E\u56F3\u306E\u6700\u5927\u5E45",
@@ -1181,6 +1256,8 @@ var translations3 = {
   "gap.tableDesc": "\u672C\u6587\u306E\u898B\u51FA\u3057\u306E\u76F4\u5F8C\u306B\u8868\u304C\u7D9A\u304F\u5834\u5408\u306E\u4E0A\u90E8\u306E\u9593\u9694\u8ABF\u6574\u3002",
   "gap.image": "\u76F4\u5F8C\u306E\u753B\u50CF\u3068\u306E\u9593\u9694",
   "gap.imageDesc": "\u672C\u6587\u306E\u898B\u51FA\u3057\u306E\u76F4\u5F8C\u306B\u753B\u50CF\u304C\u7D9A\u304F\u5834\u5408\u306E\u4E0A\u90E8\u306E\u9593\u9694\u8ABF\u6574\u3002",
+  "gap.video": "\u76F4\u5F8C\u306E\u52D5\u753B\u3068\u306E\u9593\u9694",
+  "gap.videoDesc": "\u672C\u6587\u306E\u898B\u51FA\u3057\u306E\u76F4\u5F8C\u306B\u52D5\u753B\u304C\u7D9A\u304F\u5834\u5408\u306E\u4E0A\u90E8\u306E\u9593\u9694\u8ABF\u6574\u3002",
   "gap.callout": "\u76F4\u5F8C\u306E Callout \u3068\u306E\u9593\u9694",
   "gap.calloutDesc": "\u672C\u6587\u306E\u898B\u51FA\u3057\u306E\u76F4\u5F8C\u306B Callout \u304C\u7D9A\u304F\u5834\u5408\u306E\u4E0A\u90E8\u306E\u9593\u9694\u8ABF\u6574\u3002",
   "gap.contextEmptyLine": "{context}\u5185\u306E\u898B\u51FA\u3057\u5F8C\u306E\u7A7A\u884C\u306E\u9AD8\u3055\u3002",
@@ -1190,6 +1267,7 @@ var translations3 = {
   "gap.contextCode": "{context}\u5185\u306E\u898B\u51FA\u3057\u306E\u76F4\u5F8C\u306B\u30B3\u30FC\u30C9\u30D6\u30ED\u30C3\u30AF\u304C\u7D9A\u304F\u5834\u5408\u306E\u9593\u9694\u3002",
   "gap.contextTable": "{context}\u5185\u306E\u898B\u51FA\u3057\u306E\u76F4\u5F8C\u306B\u8868\u304C\u7D9A\u304F\u5834\u5408\u306E\u9593\u9694\u3002",
   "gap.contextImage": "{context}\u5185\u306E\u898B\u51FA\u3057\u306E\u76F4\u5F8C\u306B\u753B\u50CF\u304C\u7D9A\u304F\u5834\u5408\u306E\u9593\u9694\u3002",
+  "gap.contextVideo": "{context}\u5185\u306E\u898B\u51FA\u3057\u306E\u76F4\u5F8C\u306B\u52D5\u753B\u304C\u7D9A\u304F\u5834\u5408\u306E\u9593\u9694\u3002",
   "gap.contextCallout": "{context}\u5185\u306E\u898B\u51FA\u3057\u306E\u76F4\u5F8C\u306B Callout \u304C\u7D9A\u304F\u5834\u5408\u306E\u9593\u9694\u3002",
   "unit.ratio": "\u500D",
   "notice.exported": "Refined Layout\uFF1A\u8A2D\u5B9A\u3092\u30A8\u30AF\u30B9\u30DD\u30FC\u30C8\u3057\u307E\u3057\u305F\u3002",
@@ -1297,6 +1375,8 @@ var READ_TABLE = {
 };
 var EDIT_IMAGE = { maxWidthPct: 85, radiusPx: 8, borderPx: 2 };
 var READ_IMAGE = { maxWidthPct: 85, radiusPx: 8, borderPx: 2 };
+var EDIT_VIDEO = { maxWidthPct: 85, radiusPx: 8, borderPx: 2 };
+var READ_VIDEO = { maxWidthPct: 85, radiusPx: 8, borderPx: 2 };
 var EDIT_HEADINGS = {
   h1: { lineHeight: 1.4, topEm: 0.4, bottomEm: 4e-3, decorHeightPx: 20, decorOffsetPx: 0 },
   h2: { lineHeight: 1.4, topEm: 0.4, bottomEm: 4e-3, decorHeightPx: 19.5, decorOffsetPx: 0 },
@@ -1405,6 +1485,7 @@ var DEFAULT_SETTINGS = {
       lastListEndEm: 0,
       headings: EDIT_CALLOUT_HEADINGS,
       image: { ...EDIT_IMAGE },
+      video: { ...EDIT_VIDEO },
       table: { ...EDIT_TABLE, cellPaddingPx: 8 }
     },
     blockquote: {
@@ -1418,6 +1499,7 @@ var DEFAULT_SETTINGS = {
       table: { ...EDIT_TABLE }
     },
     image: { ...EDIT_IMAGE, marginTopPx: 5, marginBottomPx: 10 },
+    video: { ...EDIT_VIDEO, marginTopPx: 5, marginBottomPx: 10 },
     mermaid: {
       portraitMaxWidthPct: 55,
       portraitAspectRatio: 0.8,
@@ -1439,6 +1521,7 @@ var DEFAULT_SETTINGS = {
         codeEm: 0.3,
         tableEm: 0.3,
         imageEm: 0.3,
+        videoEm: 0.3,
         calloutEm: 0.3
       },
       callout: {
@@ -1449,6 +1532,7 @@ var DEFAULT_SETTINGS = {
         codePx: 0,
         tablePx: -1,
         imagePx: 0,
+        videoPx: 0,
         calloutPx: 0
       },
       blockquote: {
@@ -1459,6 +1543,7 @@ var DEFAULT_SETTINGS = {
         codePx: 0,
         tablePx: 0,
         imagePx: 0,
+        videoPx: 0,
         calloutPx: 0
       }
     }
@@ -1509,6 +1594,7 @@ var DEFAULT_SETTINGS = {
       lastListEndEm: 0,
       headings: READ_CALLOUT_HEADINGS,
       image: { ...READ_IMAGE },
+      video: { ...READ_VIDEO },
       table: { ...READ_TABLE }
     },
     blockquote: {
@@ -1522,6 +1608,7 @@ var DEFAULT_SETTINGS = {
       table: { ...READ_TABLE }
     },
     image: { ...READ_IMAGE, marginTopPx: 0, marginBottomPx: 10 },
+    video: { ...READ_VIDEO, marginTopPx: 0, marginBottomPx: 10 },
     mermaid: {
       portraitMaxWidthPct: 55,
       portraitAspectRatio: 0.8,
@@ -1543,6 +1630,7 @@ var DEFAULT_SETTINGS = {
         codeEm: 0,
         tableEm: 0,
         imageEm: 0,
+        videoEm: 0,
         calloutEm: 0
       },
       callout: {
@@ -1553,6 +1641,7 @@ var DEFAULT_SETTINGS = {
         codePx: 0,
         tablePx: 8,
         imagePx: 0,
+        videoPx: 0,
         calloutPx: 0
       },
       blockquote: {
@@ -1563,6 +1652,7 @@ var DEFAULT_SETTINGS = {
         codePx: 0,
         tablePx: 0,
         imagePx: 0,
+        videoPx: 0,
         calloutPx: 0
       }
     }
@@ -1958,6 +2048,7 @@ var SettingsCatalog = class {
     this.addNumber(bodyCard, ["callout", "listBlockEndEm"], this.t("list.blockBottom"), this.t("callout.listBlockBottomDesc"));
     this.addNumber(bodyCard, ["callout", "lastListEndEm"], this.t("callout.lastList"), this.t("callout.lastListDesc"));
     this.renderImageFields(content, ["callout", "image"], this.t("callout.image"), this.t("callout.imageDesc"));
+    this.renderVideoFields(content, ["callout", "video"], this.t("callout.video"), this.t("callout.videoDesc"));
     this.renderTableFields(content, ["callout", "table"], this.t("callout.table"), this.t("callout.tableDesc"));
     this.renderContextHeadings(content, "callout", this.mode === "read");
   }
@@ -1993,6 +2084,7 @@ var SettingsCatalog = class {
   renderImageSection(container) {
     const content = container;
     this.renderImageFields(content, ["image"], this.t("image.group"), this.t("image.groupDesc"));
+    this.renderVideoFields(content, ["video"], this.t("video.group"), this.t("video.groupDesc"));
   }
   renderImageFields(container, prefix, label, description) {
     const card = this.addGroup(container, label, description);
@@ -2002,6 +2094,16 @@ var SettingsCatalog = class {
     if (prefix.length === 1 && prefix[0] === "image") {
       this.addNumber(card, [...prefix, "marginTopPx"], this.t("image.marginTop"), this.t(this.mode === "edit" ? "image.marginTopEditDesc" : "image.marginTopReadDesc"), { min: 0 });
       this.addNumber(card, [...prefix, "marginBottomPx"], this.t("image.marginBottom"), this.t(this.mode === "edit" ? "image.marginBottomEditDesc" : "image.marginBottomReadDesc"), { min: 0 });
+    }
+  }
+  renderVideoFields(container, prefix, label, description) {
+    const card = this.addGroup(container, label, description);
+    this.addNumber(card, [...prefix, "maxWidthPct"], this.t("video.maxWidth"), this.t("video.maxWidthDesc"));
+    this.addNumber(card, [...prefix, "radiusPx"], this.t("video.radius"), this.t("video.radiusDesc"));
+    this.addNumber(card, [...prefix, "borderPx"], this.t("video.border"), this.t("video.borderDesc"));
+    if (prefix.length === 1 && prefix[0] === "video") {
+      this.addNumber(card, [...prefix, "marginTopPx"], this.t("video.marginTop"), this.t(this.mode === "edit" ? "video.marginTopEditDesc" : "video.marginTopReadDesc"), { min: 0 });
+      this.addNumber(card, [...prefix, "marginBottomPx"], this.t("video.marginBottom"), this.t(this.mode === "edit" ? "video.marginBottomEditDesc" : "video.marginBottomReadDesc"), { min: 0 });
     }
   }
   renderMermaidSection(container) {
@@ -2067,6 +2169,7 @@ var SettingsCatalog = class {
         ["codeEm", this.t("gap.code"), this.t("gap.codeDesc")],
         ["tableEm", this.t("gap.table"), this.t("gap.tableDesc")],
         ["imageEm", this.t("gap.image"), this.t("gap.imageDesc")],
+        ["videoEm", this.t("gap.video"), this.t("gap.videoDesc")],
         ["calloutEm", this.t("gap.callout"), this.t("gap.calloutDesc")]
       ];
       for (const [key, name, description] of bodyFields) {
@@ -2084,6 +2187,7 @@ var SettingsCatalog = class {
       ["codePx", this.t("gap.code"), this.t("gap.contextCode", { context: label })],
       ["tablePx", this.t("gap.table"), this.t("gap.contextTable", { context: label })],
       ["imagePx", this.t("gap.image"), this.t("gap.contextImage", { context: label })],
+      ["videoPx", this.t("gap.video"), this.t("gap.contextVideo", { context: label })],
       ["calloutPx", this.t("gap.callout"), this.t("gap.contextCallout", { context: label })]
     ];
     for (const [key, name, description] of contextFields) {
@@ -2608,6 +2712,226 @@ var TableTypography = class {
   }
 };
 
+// src/video-embed.ts
+var VIDEO_EMBED_ATTRIBUTE = "data-rl-video-embed";
+var VIDEO_ASPECT_RATIO_PROPERTY = "--rl-video-aspect-ratio";
+var NOTE_VIEWS = ".markdown-source-view.mod-cm6, .markdown-preview-view.markdown-rendered";
+var EXCLUDED3 = ".canvas-wrapper, .canvas-node, .mermaid, .block-language-dataviewjs";
+var NUMERIC_DIMENSION = /^\d+(?:\.\d+)?(?:px)?$/i;
+var DIRECT_VIDEO_EXTENSION = /\.(?:mp4|webm|mov|m4v|ogv)$/;
+var GOOGLE_DRIVE_PREVIEW = /^\/file\/d\/[^/]+\/preview(?:\/|$)/;
+var MIN_ASPECT_RATIO = 0.25;
+var MAX_ASPECT_RATIO = 4;
+function hostIs(host, domain) {
+  return host === domain || host.endsWith(`.${domain}`);
+}
+function isVideoIframeSrc(rawSrc) {
+  const trimmed = rawSrc.trim();
+  if (!/^(?:https?:)?\/\//i.test(trimmed)) {
+    return false;
+  }
+  let url;
+  try {
+    url = new URL(trimmed, "https://example.invalid");
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    return false;
+  }
+  const host = url.hostname.toLowerCase();
+  const path = url.pathname.toLowerCase();
+  if (DIRECT_VIDEO_EXTENSION.test(path)) {
+    return true;
+  }
+  if (hostIs(host, "obsidian.md")) {
+    return path === "/youtube" || path.startsWith("/youtube/") || path === "/vimeo" || path.startsWith("/vimeo/") || path === "/video" || path.startsWith("/video/");
+  }
+  if (hostIs(host, "youtube.com")) {
+    return path.startsWith("/embed/") || path.startsWith("/watch") || path.startsWith("/shorts/");
+  }
+  if (hostIs(host, "youtube-nocookie.com")) {
+    return path.startsWith("/embed/") || path.startsWith("/shorts/");
+  }
+  if (hostIs(host, "youtu.be")) {
+    return path.length > 1;
+  }
+  if (host === "player.bilibili.com") {
+    return true;
+  }
+  if (hostIs(host, "bilibili.com")) {
+    return path.includes("player.html") || path.startsWith("/blackboard/");
+  }
+  if (hostIs(host, "b23.tv")) {
+    return path.length > 1;
+  }
+  if (host === "player.vimeo.com") {
+    return true;
+  }
+  if (hostIs(host, "vimeo.com")) {
+    return path.startsWith("/video/");
+  }
+  if (host === "player.twitch.tv" || host === "clips.twitch.tv") {
+    return true;
+  }
+  if (host === "geo.dailymotion.com" || hostIs(host, "dai.ly")) {
+    return true;
+  }
+  if (hostIs(host, "dailymotion.com")) {
+    return path.startsWith("/embed/");
+  }
+  if (hostIs(host, "loom.com")) {
+    return path.startsWith("/embed/");
+  }
+  if (host === "v.qq.com") {
+    return path.startsWith("/txp/iframe/") || path.startsWith("/iframe/");
+  }
+  if (host === "player.youku.com") {
+    return true;
+  }
+  if (hostIs(host, "youku.com")) {
+    return path.startsWith("/embed/");
+  }
+  if (host === "open.iqiyi.com") {
+    return true;
+  }
+  if (hostIs(host, "ixigua.com")) {
+    return path.startsWith("/iframe/");
+  }
+  if (hostIs(host, "acfun.cn")) {
+    return path.startsWith("/player/");
+  }
+  if (host === "embed.nicovideo.jp") {
+    return true;
+  }
+  if (hostIs(host, "tiktok.com")) {
+    return path.startsWith("/embed/") || path.startsWith("/player/");
+  }
+  if (host === "open.douyin.com") {
+    return true;
+  }
+  if (hostIs(host, "douyin.com")) {
+    return path.includes("/player/") || path.includes("/embed/");
+  }
+  if (host === "embed.ted.com" || host === "fast.wistia.net" || host === "fast.wistia.com" || host === "play.vidyard.com" || host === "iframe.mediadelivery.net" || host === "iframe.videodelivery.net" || hostIs(host, "cloudflarestream.com")) {
+    return true;
+  }
+  if (hostIs(host, "streamable.com")) {
+    return path.startsWith("/e/") || path.startsWith("/o/") || path.startsWith("/t/");
+  }
+  if (hostIs(host, "odysee.com")) {
+    return path.startsWith("/$/embed/");
+  }
+  if (hostIs(host, "rumble.com")) {
+    return path.startsWith("/embed/");
+  }
+  if (hostIs(host, "rutube.ru")) {
+    return path.startsWith("/play/embed/");
+  }
+  if (host === "drive.google.com") {
+    return GOOGLE_DRIVE_PREVIEW.test(path);
+  }
+  if (path.startsWith("/videos/embed/")) {
+    return true;
+  }
+  return false;
+}
+function readIframeAspectRatio(iframe) {
+  const rawWidth = iframe.getAttribute("width")?.trim();
+  const rawHeight = iframe.getAttribute("height")?.trim();
+  if (!rawWidth || !rawHeight || !NUMERIC_DIMENSION.test(rawWidth) || !NUMERIC_DIMENSION.test(rawHeight)) {
+    return null;
+  }
+  const width = Number.parseFloat(rawWidth);
+  const height = Number.parseFloat(rawHeight);
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    return null;
+  }
+  const ratio = width / height;
+  if (ratio < MIN_ASPECT_RATIO || ratio > MAX_ASPECT_RATIO) {
+    return null;
+  }
+  return `${width} / ${height}`;
+}
+var VideoEmbedClassifier = class {
+  constructor() {
+    this.observer = null;
+  }
+  start() {
+    this.observer = new MutationObserver((records) => {
+      const iframes = /* @__PURE__ */ new Set();
+      const collect = (node) => {
+        if (node.nodeType !== Node.ELEMENT_NODE) return;
+        const element = node;
+        if (element.tagName === "IFRAME") {
+          iframes.add(element);
+        }
+        for (const nested of element.querySelectorAll("iframe")) {
+          iframes.add(nested);
+        }
+      };
+      for (const record of records) {
+        if (record.type === "attributes") {
+          collect(record.target);
+        } else {
+          for (const node of record.addedNodes) {
+            collect(node);
+          }
+        }
+      }
+      for (const iframe of iframes) {
+        if (iframe.isConnected) {
+          this.updateIframe(iframe);
+        }
+      }
+    });
+    this.observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["src", "width", "height"]
+    });
+    this.refresh();
+  }
+  refresh() {
+    if (!this.observer) return;
+    for (const iframe of document.querySelectorAll("iframe")) {
+      this.updateIframe(iframe);
+    }
+  }
+  stop() {
+    this.observer?.disconnect();
+    this.observer = null;
+    for (const iframe of document.querySelectorAll(`iframe[${VIDEO_EMBED_ATTRIBUTE}]`)) {
+      iframe.removeAttribute(VIDEO_EMBED_ATTRIBUTE);
+      iframe.style.removeProperty(VIDEO_ASPECT_RATIO_PROPERTY);
+    }
+  }
+  updateIframe(iframe) {
+    const eligible = iframe.closest(NOTE_VIEWS) !== null && iframe.closest(EXCLUDED3) === null && isVideoIframeSrc(iframe.getAttribute("src") ?? "");
+    if (!eligible) {
+      if (iframe.hasAttribute(VIDEO_EMBED_ATTRIBUTE)) {
+        iframe.removeAttribute(VIDEO_EMBED_ATTRIBUTE);
+      }
+      if (iframe.style.getPropertyValue(VIDEO_ASPECT_RATIO_PROPERTY) !== "") {
+        iframe.style.removeProperty(VIDEO_ASPECT_RATIO_PROPERTY);
+      }
+      return;
+    }
+    if (!iframe.hasAttribute(VIDEO_EMBED_ATTRIBUTE)) {
+      iframe.setAttribute(VIDEO_EMBED_ATTRIBUTE, "");
+    }
+    const ratio = readIframeAspectRatio(iframe);
+    if (ratio !== null) {
+      if (iframe.style.getPropertyValue(VIDEO_ASPECT_RATIO_PROPERTY) !== ratio) {
+        iframe.style.setProperty(VIDEO_ASPECT_RATIO_PROPERTY, ratio);
+      }
+    } else if (iframe.style.getPropertyValue(VIDEO_ASPECT_RATIO_PROPERTY) !== "") {
+      iframe.style.removeProperty(VIDEO_ASPECT_RATIO_PROPERTY);
+    }
+  }
+};
+
 // src/main.ts
 var ROOT_CLASS = "refined-layout-enabled";
 var MERMAID_PORTRAIT_CLASS = "rl-mermaid-portrait";
@@ -2685,6 +3009,7 @@ var RefinedLayoutPlugin = class extends import_obsidian4.Plugin {
     this.invalidMermaidSvgs = /* @__PURE__ */ new WeakSet();
     this.blankLineNavigation = createBlankLineNavigation();
     this.tableTypography = new TableTypography(() => this.settings);
+    this.videoEmbeds = new VideoEmbedClassifier();
     this.saveQueue = Promise.resolve();
     this.unloaded = false;
     this.updateNotesModal = null;
@@ -2699,6 +3024,7 @@ var RefinedLayoutPlugin = class extends import_obsidian4.Plugin {
     this.applySettings();
     this.startMermaidObserver();
     this.tableTypography.start();
+    this.videoEmbeds.start();
     this.addSettingTab(new RefinedLayoutSettingTab(this.app, this));
     this.app.workspace.onLayoutReady(() => this.showUpdateNotes());
   }
@@ -2708,6 +3034,7 @@ var RefinedLayoutPlugin = class extends import_obsidian4.Plugin {
     this.updateNotesModal = null;
     this.stopMermaidObserver();
     this.tableTypography.stop();
+    this.videoEmbeds.stop();
     if (this.saveTimer !== null) {
       window.clearTimeout(this.saveTimer);
       this.saveTimer = null;
@@ -2761,6 +3088,9 @@ var RefinedLayoutPlugin = class extends import_obsidian4.Plugin {
         this.settings[mode].headings[level].bottomEm = defaults[mode].headings[level].bottomEm;
       }
       this.settings[mode].headingDecoration.firstHeadingPaddingTopPx = defaults[mode].headingDecoration.firstHeadingPaddingTopPx;
+    } else if (section === "image") {
+      this.settings[mode].image = structuredClone(defaults[mode].image);
+      this.settings[mode].video = structuredClone(defaults[mode].video);
     } else {
       this.settings[mode][section] = structuredClone(defaults[mode][section]);
     }
@@ -2859,6 +3189,7 @@ var RefinedLayoutPlugin = class extends import_obsidian4.Plugin {
     this.appliedProperties = new Set(variables.keys());
     this.refreshMermaidClassifications();
     this.tableTypography.refresh();
+    this.videoEmbeds.refresh();
     this.blankLineNavigation.requestMeasure();
   }
   startMermaidObserver() {

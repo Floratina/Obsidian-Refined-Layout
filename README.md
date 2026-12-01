@@ -7,7 +7,7 @@
 
 **English** | [简体中文](README_zh-CN.md)
 
-Refined Layout is an Obsidian plugin for adjusting the layout and typography of your notes. Without writing CSS (styling code), you can change the line height, spacing, and appearance of body text, lists, headings, images, tables, callouts, blockquotes, code blocks, and Mermaid diagrams from the settings page.
+Refined Layout is an Obsidian plugin for adjusting the layout and typography of your notes. Without writing CSS (styling code), you can change the line height, spacing, and appearance of body text, lists, headings, images, embedded videos, tables, callouts, blockquotes, code blocks, and Mermaid diagrams from the settings page.
 
 The plugin provides separate configurations for **Live Preview Mode** and **reading mode**. You can choose which layout modules to enable and set different values for each mode. Changes take effect immediately and are saved automatically.
 
@@ -65,17 +65,20 @@ Callouts have layout settings independent of ordinary body text, with controls f
 - **Body text and lists**: Body line height, paragraph spacing, list item spacing, and overall list spacing. A list at the end of a callout can have its own bottom spacing.
 - **Headings**: Independent line height and vertical spacing for H1–H6.
 - **Images**: Maximum width, rounded corners, and borders.
+- **Videos**: Independent maximum width, rounded corners, and borders for embedded videos inside callouts.
 - **Tables**: Cell padding, inner and outer borders, rounded corners, and vertical spacing.
 
 ### Blockquotes
 
 Independently adjust body line height, paragraph spacing, list item spacing, and overall list spacing inside blockquotes. Internal H1–H6 headings have their own line height and vertical spacing settings, while tables support padding, borders, rounded corners, and vertical spacing.
 
-### Images
+### Images & Videos
 
-Set the maximum width of ordinary body images relative to the content area, along with corner radius, border width, and spacing above and below.
+Images and embedded videos are grouped separately under the **Images & Videos** page, each with its own maximum width, corner radius, border width, and vertical spacing controls.
 
-In Live Preview Mode, image spacing and actual blank lines in the Markdown are controlled separately: adjust the space around images in the Images section, and the height of actual blank lines in the Body Text and Lists section. Images inside callouts use their dedicated settings.
+Video layout covers local video embeds (`![[video.mp4]]` and `<video>`), Obsidian external video embeds, and `<iframe>` embeds from common video platforms (such as YouTube, Bilibili, Vimeo, Twitch, and Niconico) while leaving tweets, audio widgets, and general web iframes untouched. Web video iframes automatically scale their height according to their aspect ratio (preserving valid explicit dimensions, or falling back to 16:9).
+
+In Live Preview Mode, image and video spacing is controlled separately from actual blank lines in the Markdown: adjust the space around images or videos in the Images & Videos section, and the height of actual blank lines in the Body Text and Lists section. Images and videos inside callouts use their dedicated settings.
 
 ### Tables
 
@@ -87,7 +90,7 @@ Both modes support code line height adjustments. Live Preview Mode also lets you
 
 ### Spacing After Headings
 
-When a heading is immediately followed by a paragraph, list, blockquote, code block, table, image, or callout, you can adjust the gap according to the content type. Separate settings are available for headings in the main body, callouts, and blockquotes. Live Preview Mode also lets you adjust the height of blank lines after headings.
+When a heading is immediately followed by a paragraph, list, blockquote, code block, table, image, video, or callout, you can adjust the gap according to the content type. Separate settings are available for headings in the main body, callouts, and blockquotes. Live Preview Mode also lets you adjust the height of blank lines after headings.
 
 ### Mermaid Diagrams
 

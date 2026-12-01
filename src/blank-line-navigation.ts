@@ -43,7 +43,9 @@ function compressedBlank(view: EditorView, line: Line, dom: HTMLElement, tableCe
     && dom.matches(".HyperMD-codeblock.HyperMD-codeblock-bg");
   const headingRule = classes.contains("rl-edit-heading-gaps")
     && dom.previousElementSibling?.matches('[class*="HyperMD-header"]')
-    && dom.nextElementSibling?.matches('.cm-line:not([class*="HyperMD-header"]), .cm-callout, .cm-table-widget, .image-embed');
+    && dom.nextElementSibling?.matches(
+      '.cm-line:not([class*="HyperMD-header"]), .cm-callout, .cm-table-widget, .image-embed, .video-embed, iframe[data-rl-video-embed], video, .cm-html-embed:has(iframe[data-rl-video-embed], video)',
+    );
   // TableTypography marks enabled tables with their own settings context;
   // cell navigation must also work when the body module is disabled.
   if (!tableCell && !bodyRule && !codeRule && !headingRule) return false;
