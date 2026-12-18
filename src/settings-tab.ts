@@ -20,7 +20,7 @@ import {
 
 import {
   SettingsCatalog, getSettingsTabs, getModeLabels, HEADING_LABELS,
-  type SettingsTabDefinition, type NumberField,
+  type SettingsTabDefinition, type NumberField, type SettingsField, type ToggleField,
 } from "./settings-catalog";
 export type { ResettableSection } from "./settings-catalog";
 
@@ -126,7 +126,7 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
           render: (setting) => { this.renderModule(setting, mode, tab, () => this.refresh()); },
         },
         ...new SettingsCatalog(t, mode, { nativeMermaidZoom }).build(tab).flatMap((group): SettingDefinitionGroup[] => {
-          const makeGroup = (heading: string, fields: NumberField[]): SettingDefinitionGroup => ({
+          const makeGroup = (heading: string, fields: SettingsField[]): SettingDefinitionGroup => ({
             type: "group",
             heading,
             cls: "refined-layout-settings rl-settings-native-group",
@@ -135,8 +135,11 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
               desc: field.description,
               aliases: [modes[mode], tab.label, group.title, field.path.join(" ")],
               render: (setting) => {
-                this.renderNumber(setting, mode, field);
-                setting.setDisabled(Boolean(field.disabled) || !this.plugin.settings[mode].modules[tab.module]);
+                if (field.kind === "toggle") {
+                  this.renderEmbedToggle(setting, mode, field, () => this.refresh());
+                } else {
+                  this.renderNumber(setting, mode, field, this.isNumberDisabled(mode, tab, field));
+                }
               },
             })),
           });
@@ -334,8 +337,40 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
     });
   }
 
-  private renderNumber(setting: Setting, mode: ModeKey, field: NumberField): void {
-    const { path, name, description, options: config, disabled } = field;
+  private isNumberDisabled(mode: ModeKey, tab: SettingsTabDefinition, field: NumberField): boolean {
+    if (Boolean(field.disabled) || !this.plugin.settings[mode].modules[tab.module]) {
+      return true;
+    }
+    const { mediaEnabled, genericEnabled } = this.plugin.settings[mode].embeds;
+    const [root, second, third] = field.path;
+    if (root === "video" || (root === "callout" && (second === "video" || second === "audio"))) {
+      return !mediaEnabled;
+    }
+    if (root === "audio") {
+      return second === "maxWidthPct" ? !mediaEnabled : !mediaEnabled && !genericEnabled;
+    }
+    if (root === "headingGap" && (third === "videoEm" || third === "videoPx")) {
+      return second === "blockquote" ? !mediaEnabled : !mediaEnabled && !genericEnabled;
+    }
+    return false;
+  }
+
+  private renderEmbedToggle(setting: Setting, mode: ModeKey, field: ToggleField, onToggle: () => void): void {
+    const [, key] = field.path;
+    setting
+      .setName(field.name)
+      .setDesc(field.description)
+      .addToggle((toggle: ToggleComponent) => {
+        toggle.setValue(this.plugin.getEmbedEnabled(mode, key)).onChange((value) => {
+          this.plugin.setEmbedEnabled(mode, key, value);
+          onToggle();
+        });
+      });
+  }
+
+  private renderNumber(setting: Setting, mode: ModeKey, field: NumberField, disabledOverride?: boolean): void {
+    const { path, name, description, options: config } = field;
+    const disabled = disabledOverride ?? Boolean(field.disabled);
     setting.setName(name).setDesc(description);
     setting.addText((text) => {
       text.setValue(String(this.plugin.getNumber(mode, path)));
@@ -357,9 +392,7 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
     if (config.unit !== "") {
       setting.controlEl.createSpan({ cls: "rl-settings-unit", text: config.unit === "ratio" ? this.t("unit.ratio") : config.unit });
     }
-    if (disabled) {
-      setting.setDisabled(true);
-    }
+    setting.setDisabled(disabled);
   }
 }
 

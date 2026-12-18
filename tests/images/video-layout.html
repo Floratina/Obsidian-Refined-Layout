@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>Video embed layout regression</title>
+<title>Media &amp; embed layout regression</title>
 <link rel="stylesheet" href="/styles.css">
 <style>
   body {
@@ -19,6 +19,11 @@
     --rl-edit-callout-video-max-width-pct: 70%;
     --rl-edit-callout-video-radius-px: 12px;
     --rl-edit-callout-video-border-px: 3px;
+    --rl-edit-audio-max-width-pct: 85%;
+    --rl-edit-audio-margin-top-px: 10px;
+    --rl-edit-audio-margin-bottom-px: 16px;
+    --rl-edit-callout-audio-max-width-pct: 75%;
+    --rl-edit-heading-gap-body-empty-line-em: 0.25em;
     --rl-edit-heading-gap-body-paragraph-em: 0.3em;
     --rl-edit-heading-gap-body-video-em: 2em;
     --rl-read-body-line-height: 1.735;
@@ -31,6 +36,10 @@
     --rl-read-callout-video-max-width-pct: 65%;
     --rl-read-callout-video-radius-px: 6px;
     --rl-read-callout-video-border-px: 1px;
+    --rl-read-audio-max-width-pct: 85%;
+    --rl-read-audio-margin-top-px: 14px;
+    --rl-read-audio-margin-bottom-px: 20px;
+    --rl-read-callout-audio-max-width-pct: 70%;
     --rl-read-heading-gap-body-paragraph-em: 0.25em;
     --rl-read-heading-gap-body-video-em: 1.5em;
     --background-modifier-border: rgb(128, 128, 128);
@@ -55,20 +64,32 @@
     padding: 0 !important;
   }
   iframe {
-    width: 560px;
-    height: 315px;
     border: 0;
     box-sizing: border-box;
+  }
+  iframe:not([width]):not([height]) {
+    width: 560px;
+    height: 315px;
   }
   video {
     width: 1280px;
     height: 720px;
     background: #111;
   }
+  .side-by-side {
+    display: flex;
+    gap: 8px;
+  }
+  .plain-html-p {
+    margin-top: 19px;
+    margin-bottom: 21px;
+    padding-top: 7px;
+    padding-bottom: 9px;
+  }
 </style>
-<body class="refined-layout-enabled rl-edit-body rl-edit-images rl-edit-callouts rl-edit-heading-gaps rl-read-body rl-read-images rl-read-callouts rl-read-heading-gaps">
+<body class="refined-layout-enabled rl-edit-body rl-edit-images rl-edit-media rl-edit-callouts rl-edit-heading-gaps rl-read-body rl-read-images rl-read-media rl-read-callouts rl-read-heading-gaps">
   <div class="markdown-source-view mod-cm6">
-    <div class="cm-content">
+    <div id="edit-content" class="cm-content">
       <div id="edit-blank-before" class="cm-line"><br></div>
       <div id="edit-local-line" class="cm-line"><img class="cm-widgetBuffer" aria-hidden="true"><div class="internal-embed media-embed video-embed is-loaded" contenteditable="false"><video id="edit-local-video" width="1280" height="720"></video></div><img class="cm-widgetBuffer" aria-hidden="true"></div>
       <div id="edit-blank-after" class="cm-line"><br></div>
@@ -81,40 +102,116 @@
 
       <div id="edit-bili-block" class="cm-embed-block cm-html-embed markdown-rendered" contenteditable="false"><iframe id="edit-bili-iframe" src="//player.bilibili.com/player.html?bvid=BV1xx411c7mD"></iframe></div>
 
-      <div id="edit-nonvideo-line" class="cm-line"><iframe id="edit-spotify-iframe" width="300" height="152" src="https://open.spotify.com/embed/track/123"></iframe></div>
+      <!-- Exact Obsidian Live Preview DOM: .cm-line > span.cm-html-embed > iframe -->
+      <div id="edit-span-spotify-line" class="cm-line" dir="ltr"><img class="cm-widgetBuffer" aria-hidden="true"><span class="cm-html-embed" tabindex="-1" contenteditable="false"><iframe id="edit-span-spotify-iframe" src="https://open.spotify.com/embed?uri=spotify%3Aplaylist%3A3IJsMwDfw9nNWvyOv7eg07" width="300" height="380" frameborder="0" style="border-radius: 12px;" allow="encrypted-media"></iframe></span><img class="cm-widgetBuffer" aria-hidden="true"></div>
+      <div id="edit-span-apple-line" class="cm-line" dir="ltr"><img class="cm-widgetBuffer" aria-hidden="true"><span class="cm-html-embed" tabindex="-1" contenteditable="false"><iframe id="edit-span-apple-iframe" allow="" frameborder="0" height="150" style="width:100%;max-width:660px;overflow:hidden;background:transparent;" src="https://embed.music.apple.com/jp/album/symphony-feat-zara-larsson/1210094024?i=1210094302"></iframe></span><img class="cm-widgetBuffer" aria-hidden="true"></div>
+      <div id="edit-span-generic-line" class="cm-line" dir="ltr"><img class="cm-widgetBuffer" aria-hidden="true"><span class="cm-html-embed" tabindex="-1" contenteditable="false"><iframe id="edit-span-generic-iframe" width="500" height="260" src="https://www.google.com/maps/embed?pb=span123"></iframe></span><img class="cm-widgetBuffer" aria-hidden="true"></div>
+      <div id="edit-span-mixed-line" class="cm-line" dir="ltr">Intro text <span class="cm-html-embed" tabindex="-1" contenteditable="false"><iframe id="edit-span-mixed-spotify" src="https://open.spotify.com/embed/track/SpanMixed1" width="300" height="152"></iframe></span></div>
+
+      <!-- Real-world Spotify legacy playlist embed (300x380 + border-radius: 12px) -->
+      <div id="edit-spotify-line" class="cm-line"><img class="cm-widgetBuffer" aria-hidden="true"><iframe id="edit-spotify-iframe" src="https://open.spotify.com/embed?uri=spotify%3Aplaylist%3A3IJsMwDfw9nNWvyOv7eg07" width="300" height="380" frameborder="0" style="border-radius: 12px;" allowtransparency="true" allow="encrypted-media"></iframe><img class="cm-widgetBuffer" aria-hidden="true"></div>
+
+      <!-- Real-world Apple Music embed (max-width: 660px, height: 150, transparent background, no border-radius) -->
+      <div id="edit-apple-block" class="cm-embed-block cm-html-embed markdown-rendered" contenteditable="false"><iframe id="edit-apple-iframe" allow="autoplay *; encrypted-media *;" frameborder="0" height="150" style="width:100%;max-width:660px;overflow:hidden;background:transparent;" src="https://embed.music.apple.com/jp/album/symphony-feat-zara-larsson/1210094024?i=1210094302"></iframe></div>
+
+      <!-- Real-world web-clipped Tailwind div wrapper around Spotify track (plain block in Obsidian) -->
+      <div id="edit-spotify-div-block" class="cm-embed-block cm-html-embed markdown-rendered" contenteditable="false"><div id="edit-spotify-wrapper" class="flex place-content-center"><iframe id="edit-spotify-div-iframe" src="https://open.spotify.com/embed?uri=spotify%3Atrack%3A1Ue16ILTkrqDkysEcwSEOy" width="300" height="380" frameborder="0" style="border-radius: 12px;" allowtransparency="true" allow="encrypted-media"></iframe></div></div>
+
+      <!-- Single-child real display:flex wrapper (conservatively left untouched) -->
+      <div class="cm-embed-block cm-html-embed markdown-rendered" contenteditable="false"><div id="edit-real-flex-single" class="side-by-side"><iframe id="edit-real-flex-spotify" src="https://open.spotify.com/embed/track/SingleFlex1" width="300" height="152"></iframe></div></div>
+
+      <!-- Fixed-width NetEase player + capped fixed player -->
+      <div id="edit-netease-block" class="cm-embed-block cm-html-embed markdown-rendered" contenteditable="false"><iframe id="edit-netease-iframe" src="//music.163.com/outchain/player?type=2&id=12345" width="330" height="86" frameborder="no"></iframe></div>
+      <div id="edit-netease-capped-block" class="cm-embed-block cm-html-embed markdown-rendered" contenteditable="false"><iframe id="edit-netease-capped-iframe" src="//music.163.com/outchain/player?type=2&id=67890" width="330" height="86" style="max-width: 250px;" frameborder="no"></iframe></div>
+
+      <!-- Local Obsidian audio embed (both inline .cm-line and direct .cm-content sibling block) -->
+      <div id="edit-local-audio-line" class="cm-line"><img class="cm-widgetBuffer" aria-hidden="true"><div id="edit-local-audio-embed" class="internal-embed media-embed audio-embed is-loaded" contenteditable="false"><audio id="edit-local-audio" controls src="app://local/demo.mp3"></audio></div><img class="cm-widgetBuffer" aria-hidden="true"></div>
+      <div id="edit-direct-audio-embed" class="internal-embed media-embed audio-embed is-loaded" contenteditable="false"><audio id="edit-direct-audio" controls src="app://local/direct.mp3"></audio></div>
+
+      <!-- Generic standalone iframe + author-capped generic iframe -->
+      <div id="edit-generic-line" class="cm-line"><img class="cm-widgetBuffer" aria-hidden="true"><iframe id="edit-generic-iframe" width="500" height="300" src="https://www.google.com/maps/embed?pb=123"></iframe><img class="cm-widgetBuffer" aria-hidden="true"></div>
+      <div id="edit-generic-capped-line" class="cm-line"><img class="cm-widgetBuffer" aria-hidden="true"><iframe id="edit-generic-capped-iframe" width="500" height="240" style="max-width: 300px;" src="https://www.google.com/maps/embed?pb=capped"></iframe><img class="cm-widgetBuffer" aria-hidden="true"></div>
+
+      <!-- Ordinary HTML embed paragraph (must NOT have its margin zeroed by video rules) -->
+      <div id="edit-plain-html-block" class="cm-embed-block cm-html-embed markdown-rendered" contenteditable="false"><p id="edit-plain-html-p" class="plain-html-p">Ordinary HTML embed text</p></div>
+
+      <!-- Mixed inline text + Spotify iframe (must remain untouched) -->
+      <div id="edit-mixed-line" class="cm-line">Listen here: <iframe id="edit-mixed-spotify" src="https://open.spotify.com/embed/track/AbC123" width="300" height="152"></iframe></div>
+
+      <!-- Styled / flex div wrapper + hidden & zero-size iframes (must remain untouched) -->
+      <div class="cm-embed-block cm-html-embed markdown-rendered" contenteditable="false"><div id="edit-flex-wrapper" class="side-by-side"><iframe id="edit-flex-spotify" src="https://open.spotify.com/embed/track/Flex1" width="300" height="152"></iframe><iframe id="edit-flex-spotify-2" src="https://open.spotify.com/embed/track/Flex2" width="300" height="152"></iframe></div></div>
+      <div class="cm-line"><iframe id="edit-hidden-iframe" hidden width="400" height="200" src="https://example.org/hidden"></iframe></div>
+      <div class="cm-line"><iframe id="edit-hidden-yt" hidden width="560" height="315" src="https://www.youtube.com/embed/hiddenYt"></iframe></div>
+      <div class="cm-line"><iframe id="edit-zero-style-spotify" style="width: 0; height: 0;" src="https://open.spotify.com/embed/track/ZeroStyle"></iframe></div>
+
+      <!-- Heading -> blank line -> .cm-html-embed (tests flattened :has(+ .cm-html-embed ...)) -->
+      <div class="HyperMD-header HyperMD-header-2 cm-line">Blank Before HTML Embed</div>
+      <div id="edit-heading-blank-before-spotify" class="cm-line"><br></div>
+      <div class="cm-embed-block cm-html-embed markdown-rendered" contenteditable="false"><iframe id="edit-after-blank-spotify" src="https://open.spotify.com/embed/track/AfterBlank1" width="300" height="152"></iframe></div>
+
+      <div class="HyperMD-header HyperMD-header-2 cm-line">Blank Before Generic HTML Embed</div>
+      <div id="edit-heading-blank-before-generic" class="cm-line"><br></div>
+      <div class="cm-embed-block cm-html-embed markdown-rendered" contenteditable="false"><iframe id="edit-after-blank-generic" width="400" height="200" src="https://example.org/after-blank"></iframe></div>
 
       <div class="HyperMD-header HyperMD-header-1 cm-line">Heading</div>
       <div id="edit-after-heading-line" class="cm-line"><img class="cm-widgetBuffer" aria-hidden="true"><iframe id="edit-after-heading-iframe" class="external-embed" src="https://www.youtube.com/embed/afterHeading"></iframe><img class="cm-widgetBuffer" aria-hidden="true"></div>
+
+      <div class="HyperMD-header HyperMD-header-2 cm-line">Audio Heading</div>
+      <div id="edit-after-heading-spotify-line" class="cm-line"><img class="cm-widgetBuffer" aria-hidden="true"><iframe id="edit-after-heading-spotify" src="https://open.spotify.com/embed/track/AfterHeading1" width="300" height="152"></iframe><img class="cm-widgetBuffer" aria-hidden="true"></div>
 
       <div class="cm-embed-block cm-callout" contenteditable="false">
         <div class="markdown-rendered">
           <div class="callout drop-shadow">
             <div class="callout-content">
+              <p>Callout lead text</p>
               <p><iframe id="edit-callout-iframe" class="external-embed mod-receives-events" src="https://releases.obsidian.md/youtube?v=6O4hrGPbBzY"></iframe></p>
+              <p><iframe id="edit-callout-spotify" src="https://open.spotify.com/embed/track/Callout1" width="300" height="152" style="border-radius: 12px;"></iframe></p>
+              <iframe id="edit-callout-direct-spotify" src="https://open.spotify.com/embed/track/CalloutDirect" width="300" height="152"></iframe>
+              <p><iframe id="edit-callout-generic" width="400" height="220" src="https://example.org/callout-card"></iframe></p>
             </div>
           </div>
         </div>
       </div>
 
+      <!-- Dynamic MutationObserver test sandbox -->
+      <div id="edit-dynamic-line" class="cm-line"><img class="cm-widgetBuffer" aria-hidden="true"><iframe id="edit-dynamic-iframe" src="https://open.spotify.com/embed/track/Dyn1" width="300" height="152"></iframe><img class="cm-widgetBuffer" aria-hidden="true"></div>
+      <div id="edit-dynamic-wrapper-block" class="cm-embed-block cm-html-embed markdown-rendered" contenteditable="false"><div id="edit-dynamic-wrapper"><iframe id="edit-dynamic-wrapper-iframe" src="https://open.spotify.com/embed/track/DynWrap1" width="300" height="152"></iframe></div></div>
+      <div id="edit-dynamic-audio-line" class="cm-line"><img class="cm-widgetBuffer" aria-hidden="true"><div id="edit-dynamic-audio-embed" class="internal-embed media-embed audio-embed" contenteditable="false"></div><img class="cm-widgetBuffer" aria-hidden="true"></div>
+
       <div class="canvas-wrapper">
         <div class="cm-line"><iframe id="canvas-iframe" width="400" height="200" src="https://www.youtube.com/embed/inCanvas"></iframe></div>
+      </div>
+      <div id="nested-note-box" class="markdown-embed">
+        <div class="cm-line"><iframe id="nested-note-spotify" width="300" height="152" src="https://open.spotify.com/embed/track/Nested1"></iframe></div>
       </div>
     </div>
   </div>
 
   <div class="markdown-preview-view markdown-rendered">
-    <div class="markdown-preview-section">
+    <div id="read-content" class="markdown-preview-section">
       <div class="el-p"><p id="read-yt-p"><iframe id="read-yt-iframe" class="external-embed mod-receives-events" src="https://releases.obsidian.md/youtube?v=6O4hrGPbBzY"></iframe></p></div>
       <div id="read-bili-div" class="el-iframe"><iframe id="read-bili-iframe" src="//player.bilibili.com/player.html?bvid=BV1read"></iframe></div>
       <div class="el-p"><p id="read-local-p"><span class="internal-embed media-embed video-embed is-loaded"><video id="read-local-video" width="1280" height="720"></video></span></p></div>
 
+      <div class="el-p"><p id="read-spotify-p"><iframe id="read-spotify-iframe" src="https://open.spotify.com/embed?uri=spotify%3Aplaylist%3A3IJsMwDfw9nNWvyOv7eg07" width="300" height="380" style="border-radius: 12px;"></iframe></p></div>
+      <div id="read-apple-el" class="el-iframe"><iframe id="read-apple-iframe" height="150" style="width:100%;max-width:660px;overflow:hidden;background:transparent;" src="https://embed.music.apple.com/jp/album/symphony-feat-zara-larsson/1210094024?i=1210094302"></iframe></div>
+      <div id="read-spotify-el-div" class="el-div"><div id="read-spotify-wrapper" class="flex place-content-center"><iframe id="read-spotify-div-iframe" src="https://open.spotify.com/embed?uri=spotify%3Atrack%3A1Ue16ILTkrqDkysEcwSEOy" width="300" height="380" style="border-radius: 12px;"></iframe></div></div>
+      <div id="read-netease-el" class="el-iframe"><iframe id="read-netease-iframe" src="//music.163.com/outchain/player?type=2&id=12345" width="330" height="86"></iframe></div>
+      <div class="el-p"><p id="read-local-audio-p"><span id="read-local-audio-embed" class="internal-embed media-embed audio-embed is-loaded"><audio id="read-local-audio" controls src="app://local/demo.mp3"></audio></span></p></div>
+      <div id="read-el-audio" class="el-audio"><audio id="read-bare-audio" controls src="app://local/bare.mp3"></audio></div>
+      <div id="read-generic-el" class="el-iframe"><iframe id="read-generic-iframe" width="500" height="300" src="https://www.google.com/maps/embed?pb=read123"></iframe></div>
+
       <div class="el-h1"><h1>Read Heading</h1></div>
       <div id="read-after-heading-el" class="el-p"><p id="read-after-heading-p"><iframe id="read-after-heading-iframe" class="external-embed" src="https://www.youtube.com/embed/readAfterHeading"></iframe></p></div>
+
+      <div class="el-h2"><h2>Read Audio Heading</h2></div>
+      <div id="read-after-heading-audio-el" class="el-p"><p id="read-after-heading-audio-p"><iframe id="read-after-heading-spotify" src="https://open.spotify.com/embed/track/ReadAfter1" width="300" height="152"></iframe></p></div>
 
       <div class="el-div">
         <div class="callout drop-shadow">
           <div class="callout-content">
             <p><iframe id="read-callout-iframe" class="external-embed mod-receives-events" src="https://releases.obsidian.md/youtube?v=6O4hrGPbBzY"></iframe></p>
+            <p><iframe id="read-callout-apple" height="150" style="width:100%;max-width:660px;overflow:hidden;background:transparent;" src="https://embed.music.apple.com/us/album/example/12345"></iframe></p>
           </div>
         </div>
       </div>

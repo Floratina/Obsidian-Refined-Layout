@@ -244,12 +244,19 @@ test("catalog covers every applicable numeric setting, including all heading lev
       : /^(body\.emptyLineHeightEm|headingDecoration\.firstHeading(?:PaddingTop|DecorOffset)Px|callout\.headings\.h[1-6]\.bottomEm|blockquote\.headings\.h[1-6]\.bottomPx|codeBlock\.innerSpacingEm|headingGap\.(?:callout|blockquote)\.emptyLineEm)$/;
     const expected = numericPaths(defaults[mode]).filter((path) => !unused.test(path)).sort();
     const fields = fieldsFor(mode);
-    assert.deepEqual(fields.map((field) => field.path.join(".")).sort(), expected, mode);
+    const numberFields = fields.filter((field) => field.kind !== "toggle");
+    assert.deepEqual(numberFields.map((field) => field.path.join(".")).sort(), expected, mode);
+    const toggleFields = fields.filter((field) => field.kind === "toggle");
+    assert.deepEqual(
+      toggleFields.map((field) => field.path.join(".")).sort(),
+      ["embeds.genericEnabled", "embeds.mediaEnabled"],
+      mode,
+    );
     for (const context of ["headings", "callout.headings", "blockquote.headings"]) {
       for (const level of HEADING_LEVELS) assert.ok(expected.includes(`${context}.${level}.lineHeight`));
     }
-    assert.equal(fields.find((f) => f.path.join(".") === "body.emptyLineHeightEm")?.options.unit, mode === "edit" ? "em" : undefined);
-    const bottom = fields.find((f) => f.path.join(".").startsWith("callout.headings.h6.bottom"));
+    assert.equal(numberFields.find((f) => f.path.join(".") === "body.emptyLineHeightEm")?.options.unit, mode === "edit" ? "em" : undefined);
+    const bottom = numberFields.find((f) => f.path.join(".").startsWith("callout.headings.h6.bottom"));
     assert.equal(bottom.options.unit, mode === "edit" ? "em" : "px");
   }
 });
@@ -390,13 +397,14 @@ test("Mermaid landscape minimum width stays active below 1.15 and shows a locali
   }
 });
 
-test("Images & Videos page separates image and video groups and resets both together", () => {
+test("Images, videos & embeds page exposes switches, independent groups, disabled states, and resets together", () => {
   const { plugin, tab } = fixture();
   for (const mode of ["edit", "read"]) {
     tab.mode = mode;
+    const otherMode = mode === "edit" ? "read" : "edit";
     const t = translatorForLocale("en");
     const pageLabel = `${t(mode === "edit" ? "mode.edit" : "mode.read")} · ${t("tabs.image")}`;
-    assert.equal(t("tabs.image"), "Images & Videos");
+    assert.equal(t("tabs.image"), "Images, videos & embeds");
 
     const definitions = tab.getSettingDefinitions();
     const pages = definitions.at(-1).items;
@@ -406,8 +414,8 @@ test("Images & Videos page separates image and video groups and resets both toge
     const groups = mediaPage.items.filter((item) => item.type === "group");
     assert.deepEqual(
       groups.map((group) => group.heading),
-      [t("image.group"), t("video.group")],
-      "Images and videos must live in two separate setting-groups",
+      [t("image.group"), t("embeds.group"), t("video.group"), t("audio.group")],
+      "Images, embed switches, videos, and audio must live in separate setting-groups",
     );
     assert.deepEqual(
       groups[0].items.map((item) => item.aliases.at(-1)),
@@ -415,13 +423,58 @@ test("Images & Videos page separates image and video groups and resets both toge
     );
     assert.deepEqual(
       groups[1].items.map((item) => item.aliases.at(-1)),
+      ["embeds mediaEnabled", "embeds genericEnabled"],
+    );
+    assert.deepEqual(
+      groups[2].items.map((item) => item.aliases.at(-1)),
       ["video maxWidthPct", "video radiusPx", "video borderPx", "video marginTopPx", "video marginBottomPx"],
     );
+    assert.deepEqual(
+      groups[3].items.map((item) => item.aliases.at(-1)),
+      ["audio maxWidthPct", "audio marginTopPx", "audio marginBottomPx"],
+    );
 
-    // Mutate both image and video, then trigger the page's section reset button.
+    // Embed switches stay interactive even when the main images module is off.
+    plugin.settings[mode].modules.images = false;
+    const mediaToggleSetting = new Setting();
+    groups[1].items[0].render(mediaToggleSetting);
+    assert.equal(mediaToggleSetting.toggle.value, true);
+    assert.notEqual(mediaToggleSetting.disabled, true);
+    mediaToggleSetting.toggle.change(false);
+    assert.equal(plugin.settings[mode].embeds.mediaEnabled, false);
+    assert.equal(plugin.settings[otherMode].embeds.mediaEnabled, true, "Toggling one mode must not alter the other");
+
+    // Re-enable images module with mediaEnabled=false and genericEnabled=true:
+    // image inputs stay enabled, video & audio maxWidth disable, audio margins stay active for generic embeds.
+    plugin.settings[mode].modules.images = true;
+    const genericToggleSetting = new Setting();
+    groups[1].items[1].render(genericToggleSetting);
+    assert.equal(genericToggleSetting.toggle.value, false);
+    genericToggleSetting.toggle.change(true);
+    assert.equal(plugin.settings[mode].embeds.genericEnabled, true);
+
+    const imageWidthSetting = new Setting();
+    groups[0].items[0].render(imageWidthSetting);
+    assert.equal(imageWidthSetting.disabled, false);
+
+    const videoWidthSetting = new Setting();
+    groups[2].items[0].render(videoWidthSetting);
+    assert.equal(videoWidthSetting.disabled, true);
+
+    const audioWidthSetting = new Setting();
+    groups[3].items[0].render(audioWidthSetting);
+    assert.equal(audioWidthSetting.disabled, true);
+
+    const audioTopSetting = new Setting();
+    groups[3].items[1].render(audioTopSetting);
+    assert.equal(audioTopSetting.disabled, false, "Audio vertical spacing remains enabled for generic embeds");
+
+    // Mutate image, video, audio, and embeds, then trigger the page's section reset button.
     plugin.settings[mode].image.maxWidthPct = 60;
     plugin.settings[mode].video.maxWidthPct = 70;
     plugin.settings[mode].video.radiusPx = 16;
+    plugin.settings[mode].audio.maxWidthPct = 72;
+    plugin.settings[mode].audio.marginTopPx = 14;
     plugin.settings[mode].body.lineHeight = 2.1;
 
     const headerSetting = new Setting();
@@ -431,6 +484,8 @@ test("Images & Videos page separates image and video groups and resets both toge
     const defaults = cloneDefaultSettings();
     assert.deepEqual(plugin.settings[mode].image, defaults[mode].image);
     assert.deepEqual(plugin.settings[mode].video, defaults[mode].video);
+    assert.deepEqual(plugin.settings[mode].audio, defaults[mode].audio);
+    assert.deepEqual(plugin.settings[mode].embeds, defaults[mode].embeds);
     assert.equal(plugin.settings[mode].body.lineHeight, 2.1, "Section reset must not alter unrelated sections");
   }
 });

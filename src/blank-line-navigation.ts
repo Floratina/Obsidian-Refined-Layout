@@ -35,6 +35,16 @@ function textLineElement(view: EditorView, line: Line, excluded: string): HTMLEl
   return dom;
 }
 
+const MEDIA = 'iframe[data-rl-video-embed], video, iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed], .audio-embed[data-rl-audio-embed]';
+const GENERIC = 'iframe[data-rl-embed-kind="generic"]';
+
+function followsHeadingBlank(next: Element | null, classes: DOMTokenList): boolean {
+  if (!next) return false;
+  return next.matches('.cm-line:not([class*="HyperMD-header"]), .cm-callout, .cm-table-widget, .image-embed')
+    || (classes.contains("rl-edit-media") && next.matches(`.video-embed, ${MEDIA}, .cm-html-embed:has(${MEDIA})`))
+    || (classes.contains("rl-edit-generic-embeds") && next.matches(`${GENERIC}, .cm-html-embed:has(${GENERIC})`));
+}
+
 function compressedBlank(view: EditorView, line: Line, dom: HTMLElement, tableCell: boolean): boolean {
   if (line.length !== 0 || !dom.matches(":has(> br:only-child)")) return false;
   const classes = dom.ownerDocument.body.classList;
@@ -43,9 +53,7 @@ function compressedBlank(view: EditorView, line: Line, dom: HTMLElement, tableCe
     && dom.matches(".HyperMD-codeblock.HyperMD-codeblock-bg");
   const headingRule = classes.contains("rl-edit-heading-gaps")
     && dom.previousElementSibling?.matches('[class*="HyperMD-header"]')
-    && dom.nextElementSibling?.matches(
-      '.cm-line:not([class*="HyperMD-header"]), .cm-callout, .cm-table-widget, .image-embed, .video-embed, iframe[data-rl-video-embed], video, .cm-html-embed:has(iframe[data-rl-video-embed], video)',
-    );
+    && followsHeadingBlank(dom.nextElementSibling, classes);
   // TableTypography marks enabled tables with their own settings context;
   // cell navigation must also work when the body module is disabled.
   if (!tableCell && !bodyRule && !codeRule && !headingRule) return false;

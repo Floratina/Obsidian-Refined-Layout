@@ -1,5 +1,5 @@
 import type { Translator } from "./i18n/core";
-import { HEADING_LEVELS, type HeadingLevel, type ModeKey, type ModuleKey } from "./settings";
+import { HEADING_LEVELS, type EmbedSettings, type HeadingLevel, type ModeKey, type ModuleKey } from "./settings";
 
 export type ResettableSection =
   | "body"
@@ -124,6 +124,7 @@ export function inferNumberOptions(path: string[], mode: ModeKey): Required<Numb
 }
 
 export interface NumberField {
+  kind?: "number";
   path: string[];
   name: string;
   description: string;
@@ -131,11 +132,21 @@ export interface NumberField {
   disabled?: boolean;
 }
 
+export interface ToggleField {
+  kind: "toggle";
+  path: ["embeds", keyof EmbedSettings];
+  name: string;
+  description: string;
+  disabled?: boolean;
+}
+
+export type SettingsField = NumberField | ToggleField;
+
 export type SettingsFieldGroup = {
   title: string;
   description?: string;
   infoBox?: string;
-} & ({ fields: NumberField[] } | { context: string; levels: Record<HeadingLevel, NumberField[]> });
+} & ({ fields: SettingsField[] } | { context: string; levels: Record<HeadingLevel, NumberField[]> });
 
 export interface SettingsCatalogOptions {
   nativeMermaidZoom?: boolean;
@@ -189,8 +200,8 @@ export class SettingsCatalog {
     return panel;
   }
 
-  private addGroup(groups: SettingsFieldGroup[], title: string, description?: string, infoBox?: string): NumberField[] {
-    const fields: NumberField[] = [];
+  private addGroup(groups: SettingsFieldGroup[], title: string, description?: string, infoBox?: string): SettingsField[] {
+    const fields: SettingsField[] = [];
     groups.push(infoBox === undefined ? { title, description, fields } : { title, description, infoBox, fields });
     return fields;
   }
@@ -202,7 +213,7 @@ export class SettingsCatalog {
   }
 
   private addNumber(
-    fields: NumberField[],
+    fields: SettingsField[],
     path: string[],
     name: string,
     description: string,
@@ -214,6 +225,15 @@ export class SettingsCatalog {
       field.disabled = true;
     }
     fields.push(field);
+  }
+
+  private addToggle(
+    fields: SettingsField[],
+    key: keyof EmbedSettings,
+    name: string,
+    description: string,
+  ): void {
+    fields.push({ kind: "toggle", path: ["embeds", key], name, description });
   }
 
   private renderBodySection(container: SettingsFieldGroup[]): void {
@@ -319,6 +339,7 @@ export class SettingsCatalog {
 
     this.renderImageFields(content, ["callout", "image"], this.t("callout.image"), this.t("callout.imageDesc"));
     this.renderVideoFields(content, ["callout", "video"], this.t("callout.video"), this.t("callout.videoDesc"));
+    this.renderAudioFields(content, ["callout", "audio"], this.t("callout.audio"), this.t("callout.audioDesc"));
     this.renderTableFields(content, ["callout", "table"], this.t("callout.table"), this.t("callout.tableDesc"));
     this.renderContextHeadings(content, "callout", this.mode === "read");
   }
@@ -364,7 +385,11 @@ export class SettingsCatalog {
   private renderImageSection(container: SettingsFieldGroup[]): void {
     const content = container;
     this.renderImageFields(content, ["image"], this.t("image.group"), this.t("image.groupDesc"));
+    const embedsCard = this.addGroup(content, this.t("embeds.group"), this.t("embeds.groupDesc"));
+    this.addToggle(embedsCard, "mediaEnabled", this.t("embeds.media"), this.t("embeds.mediaDesc"));
+    this.addToggle(embedsCard, "genericEnabled", this.t("embeds.generic"), this.t("embeds.genericDesc"));
     this.renderVideoFields(content, ["video"], this.t("video.group"), this.t("video.groupDesc"));
+    this.renderAudioFields(content, ["audio"], this.t("audio.group"), this.t("audio.groupDesc"));
   }
 
   private renderImageFields(container: SettingsFieldGroup[], prefix: string[], label: string, description?: string): void {
@@ -386,6 +411,15 @@ export class SettingsCatalog {
     if (prefix.length === 1 && prefix[0] === "video") {
       this.addNumber(card, [...prefix, "marginTopPx"], this.t("video.marginTop"), this.t(this.mode === "edit" ? "video.marginTopEditDesc" : "video.marginTopReadDesc"), { min: 0 });
       this.addNumber(card, [...prefix, "marginBottomPx"], this.t("video.marginBottom"), this.t(this.mode === "edit" ? "video.marginBottomEditDesc" : "video.marginBottomReadDesc"), { min: 0 });
+    }
+  }
+
+  private renderAudioFields(container: SettingsFieldGroup[], prefix: string[], label: string, description?: string): void {
+    const card = this.addGroup(container, label, description);
+    this.addNumber(card, [...prefix, "maxWidthPct"], this.t("audio.maxWidth"), this.t("audio.maxWidthDesc"));
+    if (prefix.length === 1 && prefix[0] === "audio") {
+      this.addNumber(card, [...prefix, "marginTopPx"], this.t("audio.marginTop"), this.t(this.mode === "edit" ? "audio.marginTopEditDesc" : "audio.marginTopReadDesc"), { min: 0 });
+      this.addNumber(card, [...prefix, "marginBottomPx"], this.t("audio.marginBottom"), this.t(this.mode === "edit" ? "audio.marginBottomEditDesc" : "audio.marginBottomReadDesc"), { min: 0 });
     }
   }
 

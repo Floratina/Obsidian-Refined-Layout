@@ -165,7 +165,9 @@ const editRuleBlocks = [...css.matchAll(/(body\.refined-layout-enabled\.rl-edit-
 for (const [, selector, body] of editRuleBlocks) {
   // Rendered callout internals live inside the callout's own padded box, not in
   // CodeMirror's line list, so their margins are measured with the widget.
-  const insideRenderedCallout = /\.callout-content|\.cm-callout|\.callout\.drop-shadow/.test(selector);
+  // Exclude callout tokens appearing only inside :not(...) exclusion guards.
+  const positiveSelector = selector.replace(/:not\([^)]*(?:\([^)]*\)[^)]*)*\)/g, "");
+  const insideRenderedCallout = /\.callout-content|\.cm-callout|\.callout\.drop-shadow/.test(positiveSelector);
   if (selector.includes("::before") || insideRenderedCallout || !isSourceViewLine(selector)) {
     continue;
   }
@@ -280,6 +282,16 @@ const requiredVideoVariables = [
   "--rl-read-heading-gap-callout-video-px",
   "--rl-read-heading-gap-blockquote-video-px",
   "--rl-video-aspect-ratio",
+  "--rl-edit-audio-max-width-pct",
+  "--rl-edit-audio-margin-top-px",
+  "--rl-edit-audio-margin-bottom-px",
+  "--rl-read-audio-max-width-pct",
+  "--rl-read-audio-margin-top-px",
+  "--rl-read-audio-margin-bottom-px",
+  "--rl-edit-callout-audio-max-width-pct",
+  "--rl-read-callout-audio-max-width-pct",
+  "--rl-embed-author-max-width",
+  "--rl-embed-original-width",
 ];
 for (const variable of requiredVideoVariables) {
   if (!css.includes(variable)) {
@@ -475,6 +487,11 @@ if (settingsSource === undefined) {
     || migrated.edit.callout.image.maxWidthPct !== settingsModule.DEFAULT_SETTINGS.edit.image.maxWidthPct
     || migrated.edit.video.maxWidthPct !== settingsModule.DEFAULT_SETTINGS.edit.video.maxWidthPct
     || migrated.edit.callout.video.maxWidthPct !== settingsModule.DEFAULT_SETTINGS.edit.callout.video.maxWidthPct
+    || migrated.edit.audio.maxWidthPct !== settingsModule.DEFAULT_SETTINGS.edit.audio.maxWidthPct
+    || migrated.read.audio.marginTopPx !== settingsModule.DEFAULT_SETTINGS.read.audio.marginTopPx
+    || migrated.edit.callout.audio.maxWidthPct !== settingsModule.DEFAULT_SETTINGS.edit.callout.audio.maxWidthPct
+    || migrated.edit.embeds.mediaEnabled !== true
+    || migrated.edit.embeds.genericEnabled !== false
     || migrated.edit.headingGap.body.videoEm !== settingsModule.DEFAULT_SETTINGS.edit.headingGap.body.videoEm
     || migrated.read.video.marginBottomPx !== settingsModule.DEFAULT_SETTINGS.read.video.marginBottomPx
     || migrated.edit.modules.mermaid !== true
@@ -505,6 +522,9 @@ if (settingsSource === undefined) {
     || mergedSchemaTwo.edit.mermaid.portraitAspectRatio !== settingsModule.DEFAULT_SETTINGS.edit.mermaid.portraitAspectRatio
     || mergedSchemaTwo.edit.video.radiusPx !== settingsModule.DEFAULT_SETTINGS.edit.video.radiusPx
     || mergedSchemaTwo.read.callout.video.borderPx !== settingsModule.DEFAULT_SETTINGS.read.callout.video.borderPx
+    || mergedSchemaTwo.edit.audio.marginTopPx !== settingsModule.DEFAULT_SETTINGS.edit.audio.marginTopPx
+    || mergedSchemaTwo.read.embeds.mediaEnabled !== true
+    || mergedSchemaTwo.read.embeds.genericEnabled !== false
     || mergedSchemaTwo.read.mermaid.portraitMaxWidthPct !== 55
   ) {
     failures.push("schemaVersion 2 设置补全 Mermaid 默认值检查失败");

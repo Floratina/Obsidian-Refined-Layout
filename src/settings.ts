@@ -104,6 +104,7 @@ export interface CalloutSettings {
   headings: Record<HeadingLevel, ContextHeadingSettings>;
   image: ImageSettings;
   video: ImageSettings;
+  audio: AudioSettings;
   table: TableSettings;
 }
 
@@ -127,6 +128,20 @@ export interface ImageSettings {
 export interface BodyImageSettings extends ImageSettings {
   marginTopPx: number;
   marginBottomPx: number;
+}
+
+export interface AudioSettings {
+  maxWidthPct: number;
+}
+
+export interface BodyAudioSettings extends AudioSettings {
+  marginTopPx: number;
+  marginBottomPx: number;
+}
+
+export interface EmbedSettings {
+  mediaEnabled: boolean;
+  genericEnabled: boolean;
 }
 
 export interface MermaidSettings {
@@ -181,6 +196,8 @@ export interface ModeSettings {
   blockquote: BlockquoteSettings;
   image: BodyImageSettings;
   video: BodyImageSettings;
+  audio: BodyAudioSettings;
+  embeds: EmbedSettings;
   mermaid: MermaidSettings;
   table: TableSettings;
   codeBlock: CodeBlockSettings;
@@ -339,6 +356,7 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
       headings: EDIT_CALLOUT_HEADINGS,
       image: { ...EDIT_IMAGE },
       video: { ...EDIT_VIDEO },
+      audio: { maxWidthPct: 85 },
       table: { ...EDIT_TABLE, cellPaddingPx: 8 },
     },
     blockquote: {
@@ -353,6 +371,8 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
     },
     image: { ...EDIT_IMAGE, marginTopPx: 5, marginBottomPx: 10 },
     video: { ...EDIT_VIDEO, marginTopPx: 5, marginBottomPx: 10 },
+    audio: { maxWidthPct: 85, marginTopPx: 5, marginBottomPx: 10 },
+    embeds: { mediaEnabled: true, genericEnabled: false },
     mermaid: {
       portraitMaxWidthPct: 55,
       portraitAspectRatio: 0.8,
@@ -448,6 +468,7 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
       headings: READ_CALLOUT_HEADINGS,
       image: { ...READ_IMAGE },
       video: { ...READ_VIDEO },
+      audio: { maxWidthPct: 85 },
       table: { ...READ_TABLE },
     },
     blockquote: {
@@ -462,6 +483,8 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
     },
     image: { ...READ_IMAGE, marginTopPx: 0, marginBottomPx: 10 },
     video: { ...READ_VIDEO, marginTopPx: 0, marginBottomPx: 10 },
+    audio: { maxWidthPct: 85, marginTopPx: 8, marginBottomPx: 10 },
+    embeds: { mediaEnabled: true, genericEnabled: false },
     mermaid: {
       portraitMaxWidthPct: 55,
       portraitAspectRatio: 0.8,

@@ -10,6 +10,7 @@ import {
   mergeSettings,
   MODULE_KEYS,
   parseSettingsJson,
+  type EmbedSettings,
   type ModeKey,
   type ModuleKey,
   type RefinedLayoutSettings,
@@ -108,7 +109,7 @@ export default class RefinedLayoutPlugin extends Plugin {
   private invalidMermaidSvgs = new WeakSet<SVGSVGElement>();
   private blankLineNavigation = createBlankLineNavigation();
   private tableTypography = new TableTypography(() => this.settings);
-  private videoEmbeds = new VideoEmbedClassifier();
+  private videoEmbeds = new VideoEmbedClassifier(() => this.blankLineNavigation.requestMeasure());
   private lastSeenUpdateNotesId: string | undefined;
   private saveQueue: Promise<void> = Promise.resolve();
   private unloaded = false;
@@ -179,6 +180,15 @@ export default class RefinedLayoutPlugin extends Plugin {
     this.applyAndScheduleSave();
   }
 
+  getEmbedEnabled(mode: ModeKey, key: keyof EmbedSettings): boolean {
+    return this.settings[mode].embeds[key];
+  }
+
+  setEmbedEnabled(mode: ModeKey, key: keyof EmbedSettings, enabled: boolean): void {
+    this.settings[mode].embeds[key] = enabled;
+    this.applyAndScheduleSave();
+  }
+
   setModule(mode: ModeKey, module: ModuleKey, enabled: boolean): void {
     this.settings[mode].modules[module] = enabled;
     this.applyAndScheduleSave();
@@ -200,8 +210,10 @@ export default class RefinedLayoutPlugin extends Plugin {
       }
       this.settings[mode].headingDecoration.firstHeadingPaddingTopPx = defaults[mode].headingDecoration.firstHeadingPaddingTopPx;
     } else if (section === "image") {
-      this.settings[mode].image = structuredClone(defaults[mode].image);
-      this.settings[mode].video = structuredClone(defaults[mode].video);
+      this.settings[mode].image = defaults[mode].image;
+      this.settings[mode].video = defaults[mode].video;
+      this.settings[mode].audio = defaults[mode].audio;
+      this.settings[mode].embeds = defaults[mode].embeds;
     } else {
       this.settings[mode][section] = structuredClone(defaults[mode][section]) as never;
     }
@@ -287,15 +299,14 @@ export default class RefinedLayoutPlugin extends Plugin {
     this.appliedModuleClasses.clear();
 
     for (const mode of ["edit", "read"] as const) {
+      const { modules, embeds } = this.settings[mode];
       for (const module of MODULE_KEYS) {
-        if (!this.settings[mode].modules[module]) {
-          continue;
-        }
-        const className = `rl-${mode}-${toKebabCase(module)}`;
-        body.classList.add(className);
-        this.appliedModuleClasses.add(className);
+        if (modules[module]) this.appliedModuleClasses.add(`rl-${mode}-${toKebabCase(module)}`);
       }
+      if (embeds.mediaEnabled) this.appliedModuleClasses.add(`rl-${mode}-media`);
+      if (embeds.genericEnabled) this.appliedModuleClasses.add(`rl-${mode}-generic-embeds`);
     }
+    for (const className of this.appliedModuleClasses) body.classList.add(className);
 
     const variables = new Map<string, string>();
     collectVariables("edit", this.settings.edit as unknown as Record<string, unknown>, [], variables);

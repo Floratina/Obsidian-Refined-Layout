@@ -53,14 +53,18 @@ function textLineElement(view, line, excluded) {
   if (dom.getClientRects().length === 0) return null;
   return dom;
 }
+var MEDIA = 'iframe[data-rl-video-embed], video, iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed], .audio-embed[data-rl-audio-embed]';
+var GENERIC = 'iframe[data-rl-embed-kind="generic"]';
+function followsHeadingBlank(next, classes) {
+  if (!next) return false;
+  return next.matches('.cm-line:not([class*="HyperMD-header"]), .cm-callout, .cm-table-widget, .image-embed') || classes.contains("rl-edit-media") && next.matches(`.video-embed, ${MEDIA}, .cm-html-embed:has(${MEDIA})`) || classes.contains("rl-edit-generic-embeds") && next.matches(`${GENERIC}, .cm-html-embed:has(${GENERIC})`);
+}
 function compressedBlank(view, line, dom, tableCell) {
   if (line.length !== 0 || !dom.matches(":has(> br:only-child)")) return false;
   const classes = dom.ownerDocument.body.classList;
   const bodyRule = classes.contains("rl-edit-body");
   const codeRule = classes.contains("rl-edit-code-blocks") && dom.matches(".HyperMD-codeblock.HyperMD-codeblock-bg");
-  const headingRule = classes.contains("rl-edit-heading-gaps") && dom.previousElementSibling?.matches('[class*="HyperMD-header"]') && dom.nextElementSibling?.matches(
-    '.cm-line:not([class*="HyperMD-header"]), .cm-callout, .cm-table-widget, .image-embed, .video-embed, iframe[data-rl-video-embed], video, .cm-html-embed:has(iframe[data-rl-video-embed], video)'
-  );
+  const headingRule = classes.contains("rl-edit-heading-gaps") && dom.previousElementSibling?.matches('[class*="HyperMD-header"]') && followsHeadingBlank(dom.nextElementSibling, classes);
   if (!tableCell && !bodyRule && !codeRule && !headingRule) return false;
   const style = dom.ownerDocument.defaultView.getComputedStyle(dom);
   return style.visibility !== "hidden" && Number.parseFloat(style.lineHeight) < Math.max(view.defaultLineHeight, Number.parseFloat(style.fontSize)) - 0.5;
@@ -198,8 +202,8 @@ var en = {
   "tabs.calloutDesc": "Appearance, title bar, body, and inner elements of Callout cards.",
   "context.blockquote": "Blockquote",
   "tabs.blockquoteDesc": "Body text, tables, and headings inside blockquotes.",
-  "tabs.image": "Images & Videos",
-  "tabs.imageDesc": "Size, corner radius, borders, and spacing of images and videos in the main body.",
+  "tabs.image": "Images, videos & embeds",
+  "tabs.imageDesc": "Switches, sizing, appearance, and spacing for body images, media embeds, and standalone web embeds.",
   "tabs.mermaid": "Mermaid diagrams",
   "tabs.mermaidDesc": "Responsive width rules for portrait and landscape Mermaid diagrams.",
   "tabs.table": "Body tables",
@@ -330,6 +334,8 @@ var en = {
   "callout.imageDesc": "Size and appearance of images inside Callouts.",
   "callout.video": "Callout videos",
   "callout.videoDesc": "Size and appearance of embedded videos inside Callouts.",
+  "callout.audio": "Callout music & audio",
+  "callout.audioDesc": "Maximum width for local audio and music/podcast embeds inside Callouts while preserving native height and styling.",
   "callout.table": "Callout tables",
   "callout.tableDesc": "Padding, borders, and spacing of tables inside Callouts.",
   "blockquote.bodyDesc": "Independent typography and spacing for paragraphs and lists inside blockquotes, with separate controls for list items and the whole list.",
@@ -360,6 +366,12 @@ var en = {
   "image.radiusDesc": "Corner radius of images.",
   "image.border": "Image border",
   "image.borderDesc": "Width of image borders.",
+  "embeds.group": "Media & embed switches",
+  "embeds.groupDesc": "Toggle layout styling for media embeds and other standalone web embeds across body, Callouts, and heading gaps.",
+  "embeds.media": "Video, audio & local media",
+  "embeds.mediaDesc": "Style local audio/video, external videos, and supported video, music, and podcast embeds. Does not affect images.",
+  "embeds.generic": "Center other standalone embeds",
+  "embeds.genericDesc": "Center and space other standalone web iframes (maps, calendars, posts, documents), shrinking only to fit narrow panes without changing borders or corners.",
   "video.group": "Body video size & appearance",
   "video.groupDesc": "Size, corner radius, borders, and spacing of regular body videos.",
   "video.marginTop": "Video top spacing",
@@ -374,6 +386,16 @@ var en = {
   "video.radiusDesc": "Corner radius of videos.",
   "video.border": "Video border",
   "video.borderDesc": "Width of video borders.",
+  "audio.group": "Music & audio embeds",
+  "audio.groupDesc": "Width and vertical spacing for local audio and music/podcast embeds while keeping native height and styling. Other standalone embeds share the vertical spacing.",
+  "audio.maxWidth": "Maximum width",
+  "audio.maxWidthDesc": "Maximum width for responsive music cards and local audio relative to the content area. Platform caps (such as Apple Music) and fixed-width players are respected.",
+  "audio.marginTop": "Card top spacing",
+  "audio.marginBottom": "Card bottom spacing",
+  "audio.marginTopEditDesc": "Space above music, audio, or enabled standalone embeds. Source blank lines are controlled by Body \u2192 Blank line height.",
+  "audio.marginBottomEditDesc": "Space below music, audio, or enabled standalone embeds. Source blank lines are controlled by Body \u2192 Blank line height.",
+  "audio.marginTopReadDesc": "Top margin of body music, audio, or enabled standalone embed blocks, replacing regular paragraph margins.",
+  "audio.marginBottomReadDesc": "Bottom margin of body music, audio, or enabled standalone embed blocks, replacing regular paragraph margins.",
   "mermaid.group": "Responsive diagram widths",
   "mermaid.groupDesc": "Classify portrait and regular/landscape diagrams using the original SVG viewBox aspect ratio.",
   "mermaid.portraitWidth": "Portrait maximum width",
@@ -431,8 +453,8 @@ var en = {
   "gap.tableDesc": "Top spacing adjustment for a table immediately after a body heading.",
   "gap.image": "Following image spacing",
   "gap.imageDesc": "Top spacing adjustment for an image immediately after a body heading.",
-  "gap.video": "Following video spacing",
-  "gap.videoDesc": "Top spacing adjustment for a video immediately after a body heading.",
+  "gap.video": "Following media card spacing",
+  "gap.videoDesc": "Top spacing adjustment for a video, audio, or enabled embed card immediately after a body heading.",
   "gap.callout": "Following Callout spacing",
   "gap.calloutDesc": "Top spacing adjustment for a Callout immediately after a body heading.",
   "gap.contextEmptyLine": "Height of blank lines after headings in {context}.",
@@ -442,7 +464,7 @@ var en = {
   "gap.contextCode": "Spacing for a code block immediately after a heading in {context}.",
   "gap.contextTable": "Spacing for a table immediately after a heading in {context}.",
   "gap.contextImage": "Spacing for an image immediately after a heading in {context}.",
-  "gap.contextVideo": "Spacing for a video immediately after a heading in {context}.",
+  "gap.contextVideo": "Spacing for a media card immediately after a heading in {context}.",
   "gap.contextCallout": "Spacing for a Callout immediately after a heading in {context}.",
   "unit.ratio": "\xD7",
   "notice.exported": "Refined Layout: Settings exported.",
@@ -473,8 +495,8 @@ var translations = {
   "tabs.calloutDesc": "Callout \u5361\u7247\u5916\u89C2\u3001\u6807\u9898\u680F\u3001\u6B63\u6587\u53CA\u5185\u90E8\u5143\u7D20\u6392\u7248\u3002",
   "context.blockquote": "\u5F15\u7528\u5757",
   "tabs.blockquoteDesc": "\u5F15\u7528\u5757\u5185\u90E8\u6B63\u6587\u3001\u8868\u683C\u548C\u5404\u7EA7\u6807\u9898\u6392\u7248\u3002",
-  "tabs.image": "\u56FE\u7247\u4E0E\u89C6\u9891",
-  "tabs.imageDesc": "\u6B63\u6587\u56FE\u7247\u4E0E\u5D4C\u5165\u5F0F\u89C6\u9891\u7684\u5C3A\u5BF8\u3001\u5706\u89D2\u3001\u8FB9\u6846\u548C\u95F4\u8DDD\u5916\u89C2\u3002",
+  "tabs.image": "\u56FE\u7247\u3001\u89C6\u9891\u4E0E\u5D4C\u5165",
+  "tabs.imageDesc": "\u6B63\u6587\u56FE\u7247\u3001\u97F3\u89C6\u9891\u5A92\u4F53\u53CA\u5176\u4ED6\u72EC\u7ACB\u5D4C\u5165\u5361\u7247\u7684\u5F00\u5173\u3001\u5C3A\u5BF8\u4E0E\u95F4\u8DDD\u8BBE\u7F6E\u3002",
   "tabs.mermaid": "Mermaid \u56FE\u8868",
   "tabs.mermaidDesc": "\u7EB5\u5411\u4E0E\u6A2A\u5411 Mermaid \u56FE\u8868\u7684\u81EA\u9002\u5E94\u5BBD\u5EA6\u89C4\u5219\u3002",
   "tabs.table": "\u6B63\u6587\u8868\u683C",
@@ -605,6 +627,8 @@ var translations = {
   "callout.imageDesc": "Callout \u5185\u90E8\u56FE\u7247\u7684\u5C3A\u5BF8\u548C\u5916\u89C2\u8BBE\u7F6E\u3002",
   "callout.video": "Callout \u5185\u90E8\u89C6\u9891",
   "callout.videoDesc": "Callout \u5185\u90E8\u5D4C\u5165\u5F0F\u89C6\u9891\u7684\u5C3A\u5BF8\u548C\u5916\u89C2\u8BBE\u7F6E\u3002",
+  "callout.audio": "Callout \u5185\u90E8\u97F3\u4E50\u4E0E\u97F3\u9891",
+  "callout.audioDesc": "Callout \u5185\u90E8\u672C\u5730\u97F3\u9891\u53CA\u97F3\u4E50/\u64AD\u5BA2\u5D4C\u5165\u5361\u7247\u7684\u5BBD\u5EA6\u9650\u5236\uFF0C\u4FDD\u7559\u539F\u6709\u9AD8\u5EA6\u4E0E\u5916\u89C2\u3002",
   "callout.table": "Callout \u5185\u90E8\u8868\u683C",
   "callout.tableDesc": "Callout \u5185\u90E8\u8868\u683C\u7684\u5185\u8FB9\u8DDD\u3001\u8FB9\u6846\u548C\u95F4\u8DDD\u3002",
   "blockquote.bodyDesc": "\u5F15\u7528\u5757\u5185\u90E8\u6BB5\u843D\u53CA\u5217\u8868\u7684\u72EC\u7ACB\u6392\u7248\u4E0E\u95F4\u8DDD\uFF1B\u5217\u8868\u5206\u300C\u6761\u76EE\u300D\u4E0E\u300C\u6574\u4F53\u300D\u4E24\u5C42\u3002",
@@ -635,6 +659,12 @@ var translations = {
   "image.radiusDesc": "\u56FE\u7247\u5706\u89D2\u534A\u5F84\u3002",
   "image.border": "\u56FE\u7247\u8FB9\u6846",
   "image.borderDesc": "\u56FE\u7247\u8FB9\u6846\u5BBD\u5EA6\u3002",
+  "embeds.group": "\u5A92\u4F53\u4E0E\u5D4C\u5165\u5F00\u5173",
+  "embeds.groupDesc": "\u5206\u522B\u63A7\u5236\u97F3\u89C6\u9891\u5A92\u4F53\u5361\u7247\u548C\u5176\u4ED6\u72EC\u7ACB\u7F51\u9875\u5D4C\u5165\u5361\u7247\u7684\u6392\u7248\uFF0C\u8DE8\u6B63\u6587\u3001Callout \u4E0E\u6807\u9898\u540E\u95F4\u8DDD\u751F\u6548\u3002",
+  "embeds.media": "\u97F3\u89C6\u9891\u4E0E\u672C\u5730\u5A92\u4F53\u6392\u7248",
+  "embeds.mediaDesc": "\u542F\u7528\u672C\u5730\u97F3\u89C6\u9891\u3001\u5916\u94FE\u89C6\u9891\u4EE5\u53CA\u4E3B\u6D41\u89C6\u9891\u3001\u97F3\u4E50\u548C\u64AD\u5BA2\u5E73\u53F0\u5D4C\u5165\u5361\u7247\u7684\u6392\u7248\u3002\u5173\u95ED\u540E\u4E0D\u5F71\u54CD\u666E\u901A\u56FE\u7247\u3002",
+  "embeds.generic": "\u5176\u4ED6\u72EC\u7ACB\u5D4C\u5165\u5361\u7247\u5C45\u4E2D",
+  "embeds.genericDesc": "\u5BF9\u72EC\u5360\u4E00\u884C\u7684\u5176\u4ED6\u7F51\u9875 iframe\uFF08\u5982\u5730\u56FE\u3001\u65E5\u5386\u3001\u63A8\u6587\u3001\u6587\u6863\u7B49\uFF09\u4EC5\u5E94\u7528\u6C34\u5E73\u5C45\u4E2D\u4E0E\u4E0A\u4E0B\u7559\u767D\uFF0C\u7A84\u5C4F\u65F6\u81EA\u52A8\u6536\u7F29\u9632\u6EA2\u51FA\uFF0C\u4E0D\u6539\u53D8\u539F\u6709\u8FB9\u6846\u548C\u5706\u89D2\u3002",
   "video.group": "\u6B63\u6587\u89C6\u9891\u5C3A\u5BF8\u4E0E\u5916\u89C2",
   "video.groupDesc": "\u666E\u901A\u6B63\u6587\u5D4C\u5165\u5F0F\u89C6\u9891\u7684\u5C3A\u5BF8\u3001\u5706\u89D2\u3001\u8FB9\u6846\u548C\u95F4\u8DDD\u8BBE\u7F6E\u3002",
   "video.marginTop": "\u89C6\u9891\u4E0A\u95F4\u8DDD",
@@ -649,6 +679,16 @@ var translations = {
   "video.radiusDesc": "\u89C6\u9891\u5706\u89D2\u534A\u5F84\u3002",
   "video.border": "\u89C6\u9891\u8FB9\u6846",
   "video.borderDesc": "\u89C6\u9891\u8FB9\u6846\u5BBD\u5EA6\u3002",
+  "audio.group": "\u97F3\u4E50\u4E0E\u97F3\u9891\u5361\u7247",
+  "audio.groupDesc": "\u672C\u5730\u97F3\u9891\u4E0E\u97F3\u4E50/\u64AD\u5BA2\u5D4C\u5165\u5361\u7247\u7684\u5BBD\u5EA6\u548C\u4E0A\u4E0B\u7559\u767D\uFF0C\u4FDD\u7559\u539F\u6709\u9AD8\u5EA6\u4E0E\u5916\u89C2\uFF1B\u5F00\u542F\u5176\u4ED6\u72EC\u7ACB\u5D4C\u5165\u5C45\u4E2D\u65F6\u5171\u7528\u6B64\u4E0A\u4E0B\u95F4\u8DDD\u3002",
+  "audio.maxWidth": "\u6700\u5927\u5BBD\u5EA6",
+  "audio.maxWidthDesc": "\u54CD\u5E94\u5F0F\u97F3\u4E50\u5361\u7247\u548C\u672C\u5730\u97F3\u9891\u76F8\u5BF9\u5185\u5BB9\u533A\u57DF\u7684\u6700\u5927\u5BBD\u5EA6\uFF1B\u5E73\u53F0\u81EA\u5E26\u4E0A\u9650\uFF08\u5982 Apple Music\uFF09\u548C\u56FA\u5B9A\u5C3A\u5BF8\u64AD\u653E\u5668\uFF08\u5982\u7F51\u6613\u4E91\u97F3\u4E50\uFF09\u4F1A\u4FDD\u7559\u5404\u81EA\u7EA6\u675F\u3002",
+  "audio.marginTop": "\u5361\u7247\u4E0A\u95F4\u8DDD",
+  "audio.marginBottom": "\u5361\u7247\u4E0B\u95F4\u8DDD",
+  "audio.marginTopEditDesc": "\u97F3\u4E50\u3001\u97F3\u9891\u6216\u5DF2\u542F\u7528\u7684\u5176\u4ED6\u72EC\u7ACB\u5D4C\u5165\u5361\u7247\u4E0A\u65B9\u7684\u7559\u767D\u3002\u6E90\u7801\u4E2D\u7684\u5B9E\u9645\u7A7A\u884C\u4ECD\u7531\u300C\u6B63\u6587 \u2192 \u7A7A\u884C\u9AD8\u5EA6\u300D\u63A7\u5236\u3002",
+  "audio.marginBottomEditDesc": "\u97F3\u4E50\u3001\u97F3\u9891\u6216\u5DF2\u542F\u7528\u7684\u5176\u4ED6\u72EC\u7ACB\u5D4C\u5165\u5361\u7247\u4E0B\u65B9\u7684\u7559\u767D\u3002\u6E90\u7801\u4E2D\u7684\u5B9E\u9645\u7A7A\u884C\u4ECD\u7531\u300C\u6B63\u6587 \u2192 \u7A7A\u884C\u9AD8\u5EA6\u300D\u63A7\u5236\u3002",
+  "audio.marginTopReadDesc": "\u6B63\u6587\u97F3\u4E50\u3001\u97F3\u9891\u6216\u5DF2\u542F\u7528\u7684\u5176\u4ED6\u72EC\u7ACB\u5D4C\u5165\u5361\u7247\u7684\u4E0A\u8FB9\u8DDD\uFF0C\u66FF\u4EE3\u539F\u6709\u7684\u6BB5\u843D\u4E0A\u8FB9\u8DDD\u3002",
+  "audio.marginBottomReadDesc": "\u6B63\u6587\u97F3\u4E50\u3001\u97F3\u9891\u6216\u5DF2\u542F\u7528\u7684\u5176\u4ED6\u72EC\u7ACB\u5D4C\u5165\u5361\u7247\u7684\u4E0B\u8FB9\u8DDD\uFF0C\u66FF\u4EE3\u539F\u6709\u7684\u6BB5\u843D\u4E0B\u8FB9\u8DDD\u3002",
   "mermaid.group": "\u56FE\u8868\u81EA\u9002\u5E94\u4E0E\u5BBD\u5EA6\u89C4\u5219",
   "mermaid.groupDesc": "\u6309 SVG \u539F\u59CB viewBox \u5BBD\u9AD8\u6BD4\u533A\u5206\u7EB5\u5411\u56FE\u548C\u666E\u901A/\u6A2A\u5411\u56FE\u3002",
   "mermaid.portraitWidth": "\u7EB5\u5411\u56FE\u6700\u5927\u5BBD\u5EA6",
@@ -706,8 +746,8 @@ var translations = {
   "gap.tableDesc": "\u6B63\u6587\u6807\u9898\u540E\u7D27\u90BB\u8868\u683C\u65F6\u7684\u9876\u90E8\u8865\u507F\u3002",
   "gap.image": "\u7D27\u90BB\u56FE\u7247\u95F4\u8DDD",
   "gap.imageDesc": "\u6B63\u6587\u6807\u9898\u540E\u7D27\u90BB\u56FE\u7247\u65F6\u7684\u9876\u90E8\u8865\u507F\u3002",
-  "gap.video": "\u7D27\u90BB\u89C6\u9891\u95F4\u8DDD",
-  "gap.videoDesc": "\u6B63\u6587\u6807\u9898\u540E\u7D27\u90BB\u89C6\u9891\u65F6\u7684\u9876\u90E8\u8865\u507F\u3002",
+  "gap.video": "\u7D27\u90BB\u5A92\u4F53\u5361\u7247\u95F4\u8DDD",
+  "gap.videoDesc": "\u6B63\u6587\u6807\u9898\u540E\u7D27\u90BB\u89C6\u9891\u3001\u97F3\u9891\u6216\u5DF2\u542F\u7528\u7684\u5D4C\u5165\u5361\u7247\u65F6\u7684\u9876\u90E8\u8865\u507F\u3002",
   "gap.callout": "\u7D27\u90BB Callout \u95F4\u8DDD",
   "gap.calloutDesc": "\u6B63\u6587\u6807\u9898\u540E\u7D27\u90BB Callout \u65F6\u7684\u9876\u90E8\u8865\u507F\u3002",
   "gap.contextEmptyLine": "{context} \u5185\u6807\u9898\u540E\u7A7A\u884C\u7684\u9AD8\u5EA6\u3002",
@@ -717,7 +757,7 @@ var translations = {
   "gap.contextCode": "{context} \u5185\u6807\u9898\u540E\u7D27\u90BB\u4EE3\u7801\u5757\u65F6\u7684\u95F4\u8DDD\u3002",
   "gap.contextTable": "{context} \u5185\u6807\u9898\u540E\u7D27\u90BB\u8868\u683C\u65F6\u7684\u95F4\u8DDD\u3002",
   "gap.contextImage": "{context} \u5185\u6807\u9898\u540E\u7D27\u90BB\u56FE\u7247\u65F6\u7684\u95F4\u8DDD\u3002",
-  "gap.contextVideo": "{context} \u5185\u6807\u9898\u540E\u7D27\u90BB\u89C6\u9891\u65F6\u7684\u95F4\u8DDD\u3002",
+  "gap.contextVideo": "{context} \u5185\u6807\u9898\u540E\u7D27\u90BB\u5A92\u4F53\u5361\u7247\u65F6\u7684\u95F4\u8DDD\u3002",
   "gap.contextCallout": "{context} \u5185\u6807\u9898\u540E\u7D27\u90BB Callout \u65F6\u7684\u95F4\u8DDD\u3002",
   "unit.ratio": "\u500D",
   "notice.exported": "Refined Layout\uFF1A\u914D\u7F6E\u5DF2\u5BFC\u51FA\u3002",
@@ -748,8 +788,8 @@ var translations2 = {
   "tabs.calloutDesc": "Callout \u5361\u7247\u5916\u89C0\u3001\u6A19\u984C\u5217\u3001\u5167\u6587\u8207\u5167\u90E8\u5143\u7D20\u6392\u7248\u3002",
   "context.blockquote": "\u5F15\u7528\u5340\u584A",
   "tabs.blockquoteDesc": "\u5F15\u7528\u5340\u584A\u5167\u7684\u5167\u6587\u3001\u8868\u683C\u8207\u5404\u5C64\u7D1A\u6A19\u984C\u6392\u7248\u3002",
-  "tabs.image": "\u5716\u7247\u8207\u5F71\u7247",
-  "tabs.imageDesc": "\u5167\u6587\u5716\u7247\u8207\u5D4C\u5165\u5F71\u7247\u7684\u5C3A\u5BF8\u3001\u5713\u89D2\u3001\u6846\u7DDA\u8207\u9593\u8DDD\u5916\u89C0\u3002",
+  "tabs.image": "\u5716\u7247\u3001\u5F71\u7247\u8207\u5D4C\u5165",
+  "tabs.imageDesc": "\u5167\u6587\u5716\u7247\u3001\u5F71\u97F3\u5A92\u9AD4\u8207\u5176\u4ED6\u7368\u7ACB\u5D4C\u5165\u5361\u7247\u7684\u958B\u95DC\u3001\u5C3A\u5BF8\u8207\u9593\u8DDD\u8A2D\u5B9A\u3002",
   "tabs.mermaid": "Mermaid \u5716\u8868",
   "tabs.mermaidDesc": "\u76F4\u5411\u8207\u6A6B\u5411 Mermaid \u5716\u8868\u7684\u81EA\u9069\u61C9\u5BEC\u5EA6\u898F\u5247\u3002",
   "tabs.table": "\u5167\u6587\u8868\u683C",
@@ -880,6 +920,8 @@ var translations2 = {
   "callout.imageDesc": "Callout \u5167\u90E8\u5716\u7247\u7684\u5C3A\u5BF8\u8207\u5916\u89C0\u8A2D\u5B9A\u3002",
   "callout.video": "Callout \u5167\u90E8\u5F71\u7247",
   "callout.videoDesc": "Callout \u5167\u90E8\u5D4C\u5165\u5F71\u7247\u7684\u5C3A\u5BF8\u8207\u5916\u89C0\u8A2D\u5B9A\u3002",
+  "callout.audio": "Callout \u5167\u90E8\u97F3\u6A02\u8207\u97F3\u8A0A",
+  "callout.audioDesc": "Callout \u5167\u90E8\u672C\u5730\u97F3\u8A0A\u8207\u97F3\u6A02\uFF0FPodcast \u5D4C\u5165\u5361\u7247\u7684\u5BEC\u5EA6\u9650\u5236\uFF0C\u4FDD\u7559\u539F\u6709\u9AD8\u5EA6\u8207\u5916\u89C0\u3002",
   "callout.table": "Callout \u5167\u90E8\u8868\u683C",
   "callout.tableDesc": "Callout \u5167\u90E8\u8868\u683C\u7684\u5167\u8DDD\u3001\u6846\u7DDA\u8207\u9593\u8DDD\u3002",
   "blockquote.bodyDesc": "\u5F15\u7528\u5340\u584A\u5167\u6BB5\u843D\u8207\u6E05\u55AE\u7684\u7368\u7ACB\u6392\u7248\u53CA\u9593\u8DDD\uFF1B\u6E05\u55AE\u5206\u70BA\u300C\u9805\u76EE\u300D\u8207\u300C\u6574\u9AD4\u300D\u5169\u5C64\u3002",
@@ -910,6 +952,12 @@ var translations2 = {
   "image.radiusDesc": "\u5716\u7247\u5713\u89D2\u534A\u5F91\u3002",
   "image.border": "\u5716\u7247\u6846\u7DDA",
   "image.borderDesc": "\u5716\u7247\u6846\u7DDA\u5BEC\u5EA6\u3002",
+  "embeds.group": "\u5A92\u9AD4\u8207\u5D4C\u5165\u958B\u95DC",
+  "embeds.groupDesc": "\u5206\u5225\u63A7\u5236\u5F71\u97F3\u5A92\u9AD4\u5361\u7247\u8207\u5176\u4ED6\u7368\u7ACB\u7DB2\u9801\u5D4C\u5165\u5361\u7247\u7684\u6392\u7248\uFF0C\u8DE8\u5167\u6587\u3001Callout \u8207\u6A19\u984C\u5F8C\u9593\u8DDD\u751F\u6548\u3002",
+  "embeds.media": "\u5F71\u97F3\u8207\u672C\u5730\u5A92\u9AD4\u6392\u7248",
+  "embeds.mediaDesc": "\u555F\u7528\u672C\u5730\u5F71\u97F3\u3001\u5916\u9023\u5F71\u7247\u4EE5\u53CA\u4E3B\u6D41\u5F71\u7247\u3001\u97F3\u6A02\u8207 Podcast \u5E73\u53F0\u5D4C\u5165\u5361\u7247\u7684\u6392\u7248\u3002\u95DC\u9589\u5F8C\u4E0D\u5F71\u97FF\u4E00\u822C\u5716\u7247\u3002",
+  "embeds.generic": "\u5176\u4ED6\u7368\u7ACB\u5D4C\u5165\u5361\u7247\u7F6E\u4E2D",
+  "embeds.genericDesc": "\u5C0D\u7368\u5360\u4E00\u884C\u7684\u5176\u4ED6\u7DB2\u9801 iframe\uFF08\u5982\u5730\u5716\u3001\u65E5\u66C6\u3001\u8CBC\u6587\u3001\u6587\u4EF6\u7B49\uFF09\u50C5\u5957\u7528\u6C34\u5E73\u7F6E\u4E2D\u8207\u4E0A\u4E0B\u7559\u767D\uFF0C\u7A84\u87A2\u5E55\u6642\u81EA\u52D5\u6536\u7A84\u9632\u6EA2\u51FA\uFF0C\u4E0D\u6539\u8B8A\u539F\u6709\u6846\u7DDA\u8207\u5713\u89D2\u3002",
   "video.group": "\u5167\u6587\u5F71\u7247\u5C3A\u5BF8\u8207\u5916\u89C0",
   "video.groupDesc": "\u4E00\u822C\u5167\u6587\u5D4C\u5165\u5F71\u7247\u7684\u5C3A\u5BF8\u3001\u5713\u89D2\u3001\u6846\u7DDA\u8207\u9593\u8DDD\u8A2D\u5B9A\u3002",
   "video.marginTop": "\u5F71\u7247\u4E0A\u9593\u8DDD",
@@ -924,6 +972,16 @@ var translations2 = {
   "video.radiusDesc": "\u5F71\u7247\u5713\u89D2\u534A\u5F91\u3002",
   "video.border": "\u5F71\u7247\u6846\u7DDA",
   "video.borderDesc": "\u5F71\u7247\u6846\u7DDA\u5BEC\u5EA6\u3002",
+  "audio.group": "\u97F3\u6A02\u8207\u97F3\u8A0A\u5361\u7247",
+  "audio.groupDesc": "\u672C\u5730\u97F3\u8A0A\u8207\u97F3\u6A02\uFF0FPodcast \u5D4C\u5165\u5361\u7247\u7684\u5BEC\u5EA6\u8207\u4E0A\u4E0B\u7559\u767D\uFF0C\u4FDD\u7559\u539F\u6709\u9AD8\u5EA6\u8207\u5916\u89C0\uFF1B\u555F\u7528\u5176\u4ED6\u7368\u7ACB\u5D4C\u5165\u7F6E\u4E2D\u6642\u5171\u7528\u6B64\u4E0A\u4E0B\u9593\u8DDD\u3002",
+  "audio.maxWidth": "\u6700\u5927\u5BEC\u5EA6",
+  "audio.maxWidthDesc": "\u81EA\u9069\u61C9\u97F3\u6A02\u5361\u7247\u8207\u672C\u5730\u97F3\u8A0A\u76F8\u5C0D\u65BC\u5167\u5BB9\u5340\u57DF\u7684\u6700\u5927\u5BEC\u5EA6\uFF1B\u5E73\u53F0\u539F\u6709\u4E0A\u9650\uFF08\u5982 Apple Music\uFF09\u8207\u56FA\u5B9A\u5C3A\u5BF8\u64AD\u653E\u5668\uFF08\u5982\u7DB2\u6613\u96F2\u97F3\u6A02\uFF09\u6703\u4FDD\u7559\u5404\u81EA\u9650\u5236\u3002",
+  "audio.marginTop": "\u5361\u7247\u4E0A\u9593\u8DDD",
+  "audio.marginBottom": "\u5361\u7247\u4E0B\u9593\u8DDD",
+  "audio.marginTopEditDesc": "\u97F3\u6A02\u3001\u97F3\u8A0A\u6216\u5DF2\u555F\u7528\u7684\u5176\u4ED6\u7368\u7ACB\u5D4C\u5165\u5361\u7247\u4E0A\u65B9\u7684\u7559\u767D\u3002\u539F\u59CB\u78BC\u4E2D\u7684\u5BE6\u969B\u7A7A\u767D\u884C\u4ECD\u7531\u300C\u5167\u6587 \u2192 \u7A7A\u767D\u884C\u9AD8\u5EA6\u300D\u63A7\u5236\u3002",
+  "audio.marginBottomEditDesc": "\u97F3\u6A02\u3001\u97F3\u8A0A\u6216\u5DF2\u555F\u7528\u7684\u5176\u4ED6\u7368\u7ACB\u5D4C\u5165\u5361\u7247\u4E0B\u65B9\u7684\u7559\u767D\u3002\u539F\u59CB\u78BC\u4E2D\u7684\u5BE6\u969B\u7A7A\u767D\u884C\u4ECD\u7531\u300C\u5167\u6587 \u2192 \u7A7A\u767D\u884C\u9AD8\u5EA6\u300D\u63A7\u5236\u3002",
+  "audio.marginTopReadDesc": "\u5167\u6587\u97F3\u6A02\u3001\u97F3\u8A0A\u6216\u5DF2\u555F\u7528\u7684\u5176\u4ED6\u7368\u7ACB\u5D4C\u5165\u5361\u7247\u7684\u4E0A\u908A\u754C\uFF0C\u53D6\u4EE3\u539F\u6709\u7684\u6BB5\u843D\u4E0A\u908A\u754C\u3002",
+  "audio.marginBottomReadDesc": "\u5167\u6587\u97F3\u6A02\u3001\u97F3\u8A0A\u6216\u5DF2\u555F\u7528\u7684\u5176\u4ED6\u7368\u7ACB\u5D4C\u5165\u5361\u7247\u7684\u4E0B\u908A\u754C\uFF0C\u53D6\u4EE3\u539F\u6709\u7684\u6BB5\u843D\u4E0B\u908A\u754C\u3002",
   "mermaid.group": "\u5716\u8868\u81EA\u9069\u61C9\u8207\u5BEC\u5EA6\u898F\u5247",
   "mermaid.groupDesc": "\u4F9D SVG \u539F\u59CB viewBox \u7684\u5BEC\u9AD8\u6BD4\uFF0C\u5340\u5206\u76F4\u5411\u5716\u8207\u4E00\u822C\uFF0F\u6A6B\u5411\u5716\u3002",
   "mermaid.portraitWidth": "\u76F4\u5411\u5716\u6700\u5927\u5BEC\u5EA6",
@@ -981,8 +1039,8 @@ var translations2 = {
   "gap.tableDesc": "\u5167\u6587\u6A19\u984C\u5F8C\u7DCA\u9130\u8868\u683C\u6642\u7684\u9802\u90E8\u88DC\u511F\u3002",
   "gap.image": "\u7DCA\u9130\u5716\u7247\u9593\u8DDD",
   "gap.imageDesc": "\u5167\u6587\u6A19\u984C\u5F8C\u7DCA\u9130\u5716\u7247\u6642\u7684\u9802\u90E8\u88DC\u511F\u3002",
-  "gap.video": "\u7DCA\u9130\u5F71\u7247\u9593\u8DDD",
-  "gap.videoDesc": "\u5167\u6587\u6A19\u984C\u5F8C\u7DCA\u9130\u5F71\u7247\u6642\u7684\u9802\u90E8\u88DC\u511F\u3002",
+  "gap.video": "\u7DCA\u9130\u5A92\u9AD4\u5361\u7247\u9593\u8DDD",
+  "gap.videoDesc": "\u5167\u6587\u6A19\u984C\u5F8C\u7DCA\u9130\u5F71\u7247\u3001\u97F3\u8A0A\u6216\u5DF2\u555F\u7528\u7684\u5D4C\u5165\u5361\u7247\u6642\u7684\u9802\u90E8\u88DC\u511F\u3002",
   "gap.callout": "\u7DCA\u9130 Callout \u9593\u8DDD",
   "gap.calloutDesc": "\u5167\u6587\u6A19\u984C\u5F8C\u7DCA\u9130 Callout \u6642\u7684\u9802\u90E8\u88DC\u511F\u3002",
   "gap.contextEmptyLine": "{context}\u5167\u6A19\u984C\u5F8C\u7A7A\u767D\u884C\u7684\u9AD8\u5EA6\u3002",
@@ -992,7 +1050,7 @@ var translations2 = {
   "gap.contextCode": "{context}\u5167\u6A19\u984C\u5F8C\u7DCA\u9130\u7A0B\u5F0F\u78BC\u5340\u584A\u6642\u7684\u9593\u8DDD\u3002",
   "gap.contextTable": "{context}\u5167\u6A19\u984C\u5F8C\u7DCA\u9130\u8868\u683C\u6642\u7684\u9593\u8DDD\u3002",
   "gap.contextImage": "{context}\u5167\u6A19\u984C\u5F8C\u7DCA\u9130\u5716\u7247\u6642\u7684\u9593\u8DDD\u3002",
-  "gap.contextVideo": "{context}\u5167\u6A19\u984C\u5F8C\u7DCA\u9130\u5F71\u7247\u6642\u7684\u9593\u8DDD\u3002",
+  "gap.contextVideo": "{context}\u5167\u6A19\u984C\u5F8C\u7DCA\u9130\u5A92\u9AD4\u5361\u7247\u6642\u7684\u9593\u8DDD\u3002",
   "gap.contextCallout": "{context}\u5167\u6A19\u984C\u5F8C\u7DCA\u9130 Callout \u6642\u7684\u9593\u8DDD\u3002",
   "unit.ratio": "\u500D",
   "notice.exported": "Refined Layout\uFF1A\u8A2D\u5B9A\u5DF2\u532F\u51FA\u3002",
@@ -1023,8 +1081,8 @@ var translations3 = {
   "tabs.calloutDesc": "Callout \u30AB\u30FC\u30C9\u306E\u5916\u89B3\u3001\u30BF\u30A4\u30C8\u30EB\u30D0\u30FC\u3001\u672C\u6587\u3001\u5185\u90E8\u8981\u7D20\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
   "context.blockquote": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF",
   "tabs.blockquoteDesc": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF\u5185\u306E\u672C\u6587\u3001\u8868\u3001\u5404\u30EC\u30D9\u30EB\u306E\u898B\u51FA\u3057\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
-  "tabs.image": "\u753B\u50CF\u3068\u52D5\u753B",
-  "tabs.imageDesc": "\u672C\u6587\u306E\u753B\u50CF\u3068\u57CB\u3081\u8FBC\u307F\u52D5\u753B\u306E\u30B5\u30A4\u30BA\u3001\u89D2\u306E\u4E38\u307F\u3001\u67A0\u7DDA\u3001\u9593\u9694\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
+  "tabs.image": "\u753B\u50CF\u30FB\u52D5\u753B\u30FB\u57CB\u3081\u8FBC\u307F",
+  "tabs.imageDesc": "\u672C\u6587\u306E\u753B\u50CF\u3001\u97F3\u58F0\u30FB\u52D5\u753B\u30E1\u30C7\u30A3\u30A2\u3001\u305D\u306E\u4ED6\u306E\u72EC\u7ACB\u57CB\u3081\u8FBC\u307F\u30AB\u30FC\u30C9\u306E\u5207\u308A\u66FF\u3048\u3001\u30B5\u30A4\u30BA\u3001\u9593\u9694\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
   "tabs.mermaid": "Mermaid \u56F3",
   "tabs.mermaidDesc": "\u7E26\u9577\u30FB\u6A2A\u9577\u306E Mermaid \u56F3\u306E\u5E45\u306E\u8ABF\u6574\u30EB\u30FC\u30EB\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
   "tabs.table": "\u672C\u6587\u306E\u8868",
@@ -1155,6 +1213,8 @@ var translations3 = {
   "callout.imageDesc": "Callout \u5185\u306E\u753B\u50CF\u306E\u30B5\u30A4\u30BA\u3068\u5916\u89B3\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
   "callout.video": "Callout \u5185\u306E\u52D5\u753B",
   "callout.videoDesc": "Callout \u5185\u306E\u57CB\u3081\u8FBC\u307F\u52D5\u753B\u306E\u30B5\u30A4\u30BA\u3068\u5916\u89B3\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
+  "callout.audio": "Callout \u5185\u306E\u97F3\u697D\u3068\u97F3\u58F0",
+  "callout.audioDesc": "Callout \u5185\u306E\u30ED\u30FC\u30AB\u30EB\u97F3\u58F0\u304A\u3088\u3073\u97F3\u697D\u30FB\u30DD\u30C3\u30C9\u30AD\u30E3\u30B9\u30C8\u30AB\u30FC\u30C9\u306E\u6700\u5927\u5E45\u3092\u8A2D\u5B9A\u3057\u307E\u3059\uFF08\u5143\u306E\u9AD8\u3055\u3068\u5916\u89B3\u306F\u7DAD\u6301\uFF09\u3002",
   "callout.table": "Callout \u5185\u306E\u8868",
   "callout.tableDesc": "Callout \u5185\u306E\u8868\u306E\u5185\u5074\u4F59\u767D\u3001\u67A0\u7DDA\u3001\u9593\u9694\u3002",
   "blockquote.bodyDesc": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF\u5185\u306E\u6BB5\u843D\u3068\u30EA\u30B9\u30C8\u306E\u66F8\u5F0F\u30FB\u9593\u9694\u3092\u500B\u5225\u306B\u8A2D\u5B9A\u3057\u307E\u3059\u3002\u30EA\u30B9\u30C8\u306F\u9805\u76EE\u3068\u30EA\u30B9\u30C8\u5168\u4F53\u306B\u5206\u3051\u3066\u8ABF\u6574\u3067\u304D\u307E\u3059\u3002",
@@ -1185,6 +1245,12 @@ var translations3 = {
   "image.radiusDesc": "\u753B\u50CF\u306E\u89D2\u306E\u534A\u5F84\u3002",
   "image.border": "\u753B\u50CF\u306E\u67A0\u7DDA",
   "image.borderDesc": "\u753B\u50CF\u306E\u67A0\u7DDA\u306E\u5E45\u3002",
+  "embeds.group": "\u30E1\u30C7\u30A3\u30A2\u3068\u57CB\u3081\u8FBC\u307F\u306E\u5207\u308A\u66FF\u3048",
+  "embeds.groupDesc": "\u672C\u6587\u30FBCallout\u30FB\u898B\u51FA\u3057\u76F4\u5F8C\u306E\u9593\u9694\u306B\u308F\u305F\u308A\u3001\u30E1\u30C7\u30A3\u30A2\u30AB\u30FC\u30C9\u3068\u305D\u306E\u4ED6\u306E\u72EC\u7ACB\u57CB\u3081\u8FBC\u307F\u306E\u66F8\u5F0F\u3092\u500B\u5225\u306B\u5207\u308A\u66FF\u3048\u307E\u3059\u3002",
+  "embeds.media": "\u52D5\u753B\u30FB\u97F3\u58F0\u30FB\u30ED\u30FC\u30AB\u30EB\u30E1\u30C7\u30A3\u30A2",
+  "embeds.mediaDesc": "\u30ED\u30FC\u30AB\u30EB\u52D5\u753B\u30FB\u97F3\u58F0\u3001\u5916\u90E8\u52D5\u753B\u3001\u5BFE\u5FDC\u3059\u308B\u52D5\u753B\u30FB\u97F3\u697D\u30FB\u30DD\u30C3\u30C9\u30AD\u30E3\u30B9\u30C8\u57CB\u3081\u8FBC\u307F\u306E\u66F8\u5F0F\u3092\u6709\u52B9\u306B\u3057\u307E\u3059\u3002\u753B\u50CF\u306B\u306F\u5F71\u97FF\u3057\u307E\u305B\u3093\u3002",
+  "embeds.generic": "\u305D\u306E\u4ED6\u306E\u72EC\u7ACB\u57CB\u3081\u8FBC\u307F\u3092\u4E2D\u592E\u63C3\u3048",
+  "embeds.genericDesc": "\u5358\u72EC\u884C\u306E\u305D\u306E\u4ED6\u306E Web iframe\uFF08\u5730\u56F3\u30FB\u30AB\u30EC\u30F3\u30C0\u30FC\u30FB\u6295\u7A3F\u30FB\u6587\u66F8\u306A\u3069\uFF09\u306B\u4E2D\u592E\u63C3\u3048\u3068\u4E0A\u4E0B\u4F59\u767D\u3092\u9069\u7528\u3057\u3001\u72ED\u3044\u9818\u57DF\u3067\u306F\u307F\u51FA\u3055\u306A\u3044\u7BC4\u56F2\u306E\u307F\u7E2E\u5C0F\u3057\u307E\u3059\uFF08\u5143\u306E\u67A0\u7DDA\u3068\u89D2\u4E38\u306F\u7DAD\u6301\uFF09\u3002",
   "video.group": "\u672C\u6587\u306E\u52D5\u753B\u306E\u30B5\u30A4\u30BA\u3068\u5916\u89B3",
   "video.groupDesc": "\u901A\u5E38\u306E\u672C\u6587\u306E\u57CB\u3081\u8FBC\u307F\u52D5\u753B\u306E\u30B5\u30A4\u30BA\u3001\u89D2\u306E\u4E38\u307F\u3001\u67A0\u7DDA\u3001\u9593\u9694\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
   "video.marginTop": "\u52D5\u753B\u306E\u4E0A\u90E8\u9593\u9694",
@@ -1199,6 +1265,16 @@ var translations3 = {
   "video.radiusDesc": "\u52D5\u753B\u306E\u89D2\u306E\u534A\u5F84\u3002",
   "video.border": "\u52D5\u753B\u306E\u67A0\u7DDA",
   "video.borderDesc": "\u52D5\u753B\u306E\u67A0\u7DDA\u306E\u5E45\u3002",
+  "audio.group": "\u97F3\u697D\u30FB\u97F3\u58F0\u30AB\u30FC\u30C9",
+  "audio.groupDesc": "\u30ED\u30FC\u30AB\u30EB\u97F3\u58F0\u3084\u97F3\u697D\u30FB\u30DD\u30C3\u30C9\u30AD\u30E3\u30B9\u30C8\u30AB\u30FC\u30C9\u306E\u5E45\u3068\u4E0A\u4E0B\u4F59\u767D\u3092\u8A2D\u5B9A\u3057\u307E\u3059\uFF08\u5143\u306E\u9AD8\u3055\u3068\u5916\u89B3\u306F\u7DAD\u6301\uFF09\u3002\u305D\u306E\u4ED6\u306E\u72EC\u7ACB\u57CB\u3081\u8FBC\u307F\u3082\u4E0A\u4E0B\u4F59\u767D\u3092\u5171\u6709\u3057\u307E\u3059\u3002",
+  "audio.maxWidth": "\u6700\u5927\u5E45",
+  "audio.maxWidthDesc": "\u30EC\u30B9\u30DD\u30F3\u30B7\u30D6\u97F3\u697D\u30AB\u30FC\u30C9\u3068\u30ED\u30FC\u30AB\u30EB\u97F3\u58F0\u306E\u9818\u57DF\u306B\u5BFE\u3059\u308B\u6700\u5927\u5E45\u3002Apple Music \u306A\u3069\u306E\u4E0A\u9650\u3084\u56FA\u5B9A\u5E45\u30D7\u30EC\u30FC\u30E4\u30FC\u306E\u5236\u7D04\u306F\u7DAD\u6301\u3055\u308C\u307E\u3059\u3002",
+  "audio.marginTop": "\u30AB\u30FC\u30C9\u306E\u4E0A\u90E8\u9593\u9694",
+  "audio.marginBottom": "\u30AB\u30FC\u30C9\u306E\u4E0B\u90E8\u9593\u9694",
+  "audio.marginTopEditDesc": "\u97F3\u697D\u30FB\u97F3\u58F0\u307E\u305F\u306F\u6709\u52B9\u306A\u305D\u306E\u4ED6\u57CB\u3081\u8FBC\u307F\u30AB\u30FC\u30C9\u306E\u4E0A\u5074\u306E\u4F59\u767D\u3002\u30BD\u30FC\u30B9\u5185\u306E\u7A7A\u884C\u306F\u300C\u672C\u6587 \u2192 \u7A7A\u884C\u306E\u9AD8\u3055\u300D\u3067\u8ABF\u6574\u3057\u307E\u3059\u3002",
+  "audio.marginBottomEditDesc": "\u97F3\u697D\u30FB\u97F3\u58F0\u307E\u305F\u306F\u6709\u52B9\u306A\u305D\u306E\u4ED6\u57CB\u3081\u8FBC\u307F\u30AB\u30FC\u30C9\u306E\u4E0B\u5074\u306E\u4F59\u767D\u3002\u30BD\u30FC\u30B9\u5185\u306E\u7A7A\u884C\u306F\u300C\u672C\u6587 \u2192 \u7A7A\u884C\u306E\u9AD8\u3055\u300D\u3067\u8ABF\u6574\u3057\u307E\u3059\u3002",
+  "audio.marginTopReadDesc": "\u672C\u6587\u306E\u97F3\u697D\u30FB\u97F3\u58F0\u307E\u305F\u306F\u6709\u52B9\u306A\u305D\u306E\u4ED6\u57CB\u3081\u8FBC\u307F\u30AB\u30FC\u30C9\u306E\u4E0A\u30DE\u30FC\u30B8\u30F3\u3002\u901A\u5E38\u306E\u6BB5\u843D\u306E\u4E0A\u30DE\u30FC\u30B8\u30F3\u306B\u4EE3\u308F\u3063\u3066\u9069\u7528\u3057\u307E\u3059\u3002",
+  "audio.marginBottomReadDesc": "\u672C\u6587\u306E\u97F3\u697D\u30FB\u97F3\u58F0\u307E\u305F\u306F\u6709\u52B9\u306A\u305D\u306E\u4ED6\u57CB\u3081\u8FBC\u307F\u30AB\u30FC\u30C9\u306E\u4E0B\u30DE\u30FC\u30B8\u30F3\u3002\u901A\u5E38\u306E\u6BB5\u843D\u306E\u4E0B\u30DE\u30FC\u30B8\u30F3\u306B\u4EE3\u308F\u3063\u3066\u9069\u7528\u3057\u307E\u3059\u3002",
   "mermaid.group": "\u56F3\u306E\u5E45\u306E\u81EA\u52D5\u8ABF\u6574",
   "mermaid.groupDesc": "SVG \u306E\u5143\u306E viewBox \u306E\u7E26\u6A2A\u6BD4\u306B\u57FA\u3065\u3044\u3066\u3001\u7E26\u9577\u306E\u56F3\u3068\u901A\u5E38\u30FB\u6A2A\u9577\u306E\u56F3\u3092\u533A\u5225\u3057\u307E\u3059\u3002",
   "mermaid.portraitWidth": "\u7E26\u9577\u306E\u56F3\u306E\u6700\u5927\u5E45",
@@ -1256,8 +1332,8 @@ var translations3 = {
   "gap.tableDesc": "\u672C\u6587\u306E\u898B\u51FA\u3057\u306E\u76F4\u5F8C\u306B\u8868\u304C\u7D9A\u304F\u5834\u5408\u306E\u4E0A\u90E8\u306E\u9593\u9694\u8ABF\u6574\u3002",
   "gap.image": "\u76F4\u5F8C\u306E\u753B\u50CF\u3068\u306E\u9593\u9694",
   "gap.imageDesc": "\u672C\u6587\u306E\u898B\u51FA\u3057\u306E\u76F4\u5F8C\u306B\u753B\u50CF\u304C\u7D9A\u304F\u5834\u5408\u306E\u4E0A\u90E8\u306E\u9593\u9694\u8ABF\u6574\u3002",
-  "gap.video": "\u76F4\u5F8C\u306E\u52D5\u753B\u3068\u306E\u9593\u9694",
-  "gap.videoDesc": "\u672C\u6587\u306E\u898B\u51FA\u3057\u306E\u76F4\u5F8C\u306B\u52D5\u753B\u304C\u7D9A\u304F\u5834\u5408\u306E\u4E0A\u90E8\u306E\u9593\u9694\u8ABF\u6574\u3002",
+  "gap.video": "\u76F4\u5F8C\u306E\u30E1\u30C7\u30A3\u30A2\u30AB\u30FC\u30C9\u3068\u306E\u9593\u9694",
+  "gap.videoDesc": "\u672C\u6587\u306E\u898B\u51FA\u3057\u306E\u76F4\u5F8C\u306B\u52D5\u753B\u30FB\u97F3\u58F0\u30FB\u6709\u52B9\u306A\u57CB\u3081\u8FBC\u307F\u30AB\u30FC\u30C9\u304C\u7D9A\u304F\u5834\u5408\u306E\u4E0A\u90E8\u306E\u9593\u9694\u8ABF\u6574\u3002",
   "gap.callout": "\u76F4\u5F8C\u306E Callout \u3068\u306E\u9593\u9694",
   "gap.calloutDesc": "\u672C\u6587\u306E\u898B\u51FA\u3057\u306E\u76F4\u5F8C\u306B Callout \u304C\u7D9A\u304F\u5834\u5408\u306E\u4E0A\u90E8\u306E\u9593\u9694\u8ABF\u6574\u3002",
   "gap.contextEmptyLine": "{context}\u5185\u306E\u898B\u51FA\u3057\u5F8C\u306E\u7A7A\u884C\u306E\u9AD8\u3055\u3002",
@@ -1267,7 +1343,7 @@ var translations3 = {
   "gap.contextCode": "{context}\u5185\u306E\u898B\u51FA\u3057\u306E\u76F4\u5F8C\u306B\u30B3\u30FC\u30C9\u30D6\u30ED\u30C3\u30AF\u304C\u7D9A\u304F\u5834\u5408\u306E\u9593\u9694\u3002",
   "gap.contextTable": "{context}\u5185\u306E\u898B\u51FA\u3057\u306E\u76F4\u5F8C\u306B\u8868\u304C\u7D9A\u304F\u5834\u5408\u306E\u9593\u9694\u3002",
   "gap.contextImage": "{context}\u5185\u306E\u898B\u51FA\u3057\u306E\u76F4\u5F8C\u306B\u753B\u50CF\u304C\u7D9A\u304F\u5834\u5408\u306E\u9593\u9694\u3002",
-  "gap.contextVideo": "{context}\u5185\u306E\u898B\u51FA\u3057\u306E\u76F4\u5F8C\u306B\u52D5\u753B\u304C\u7D9A\u304F\u5834\u5408\u306E\u9593\u9694\u3002",
+  "gap.contextVideo": "{context}\u5185\u306E\u898B\u51FA\u3057\u306E\u76F4\u5F8C\u306B\u30E1\u30C7\u30A3\u30A2\u30AB\u30FC\u30C9\u304C\u7D9A\u304F\u5834\u5408\u306E\u9593\u9694\u3002",
   "gap.contextCallout": "{context}\u5185\u306E\u898B\u51FA\u3057\u306E\u76F4\u5F8C\u306B Callout \u304C\u7D9A\u304F\u5834\u5408\u306E\u9593\u9694\u3002",
   "unit.ratio": "\u500D",
   "notice.exported": "Refined Layout\uFF1A\u8A2D\u5B9A\u3092\u30A8\u30AF\u30B9\u30DD\u30FC\u30C8\u3057\u307E\u3057\u305F\u3002",
@@ -1486,6 +1562,7 @@ var DEFAULT_SETTINGS = {
       headings: EDIT_CALLOUT_HEADINGS,
       image: { ...EDIT_IMAGE },
       video: { ...EDIT_VIDEO },
+      audio: { maxWidthPct: 85 },
       table: { ...EDIT_TABLE, cellPaddingPx: 8 }
     },
     blockquote: {
@@ -1500,6 +1577,8 @@ var DEFAULT_SETTINGS = {
     },
     image: { ...EDIT_IMAGE, marginTopPx: 5, marginBottomPx: 10 },
     video: { ...EDIT_VIDEO, marginTopPx: 5, marginBottomPx: 10 },
+    audio: { maxWidthPct: 85, marginTopPx: 5, marginBottomPx: 10 },
+    embeds: { mediaEnabled: true, genericEnabled: false },
     mermaid: {
       portraitMaxWidthPct: 55,
       portraitAspectRatio: 0.8,
@@ -1595,6 +1674,7 @@ var DEFAULT_SETTINGS = {
       headings: READ_CALLOUT_HEADINGS,
       image: { ...READ_IMAGE },
       video: { ...READ_VIDEO },
+      audio: { maxWidthPct: 85 },
       table: { ...READ_TABLE }
     },
     blockquote: {
@@ -1609,6 +1689,8 @@ var DEFAULT_SETTINGS = {
     },
     image: { ...READ_IMAGE, marginTopPx: 0, marginBottomPx: 10 },
     video: { ...READ_VIDEO, marginTopPx: 0, marginBottomPx: 10 },
+    audio: { maxWidthPct: 85, marginTopPx: 8, marginBottomPx: 10 },
+    embeds: { mediaEnabled: true, genericEnabled: false },
     mermaid: {
       portraitMaxWidthPct: 55,
       portraitAspectRatio: 0.8,
@@ -1961,6 +2043,9 @@ var SettingsCatalog = class {
     }
     fields.push(field);
   }
+  addToggle(fields, key, name, description) {
+    fields.push({ kind: "toggle", path: ["embeds", key], name, description });
+  }
   renderBodySection(container) {
     const content = container;
     const bodyCard = this.addGroup(content, this.t("body.group"), this.t("body.groupDesc"));
@@ -2049,6 +2134,7 @@ var SettingsCatalog = class {
     this.addNumber(bodyCard, ["callout", "lastListEndEm"], this.t("callout.lastList"), this.t("callout.lastListDesc"));
     this.renderImageFields(content, ["callout", "image"], this.t("callout.image"), this.t("callout.imageDesc"));
     this.renderVideoFields(content, ["callout", "video"], this.t("callout.video"), this.t("callout.videoDesc"));
+    this.renderAudioFields(content, ["callout", "audio"], this.t("callout.audio"), this.t("callout.audioDesc"));
     this.renderTableFields(content, ["callout", "table"], this.t("callout.table"), this.t("callout.tableDesc"));
     this.renderContextHeadings(content, "callout", this.mode === "read");
   }
@@ -2084,7 +2170,11 @@ var SettingsCatalog = class {
   renderImageSection(container) {
     const content = container;
     this.renderImageFields(content, ["image"], this.t("image.group"), this.t("image.groupDesc"));
+    const embedsCard = this.addGroup(content, this.t("embeds.group"), this.t("embeds.groupDesc"));
+    this.addToggle(embedsCard, "mediaEnabled", this.t("embeds.media"), this.t("embeds.mediaDesc"));
+    this.addToggle(embedsCard, "genericEnabled", this.t("embeds.generic"), this.t("embeds.genericDesc"));
     this.renderVideoFields(content, ["video"], this.t("video.group"), this.t("video.groupDesc"));
+    this.renderAudioFields(content, ["audio"], this.t("audio.group"), this.t("audio.groupDesc"));
   }
   renderImageFields(container, prefix, label, description) {
     const card = this.addGroup(container, label, description);
@@ -2104,6 +2194,14 @@ var SettingsCatalog = class {
     if (prefix.length === 1 && prefix[0] === "video") {
       this.addNumber(card, [...prefix, "marginTopPx"], this.t("video.marginTop"), this.t(this.mode === "edit" ? "video.marginTopEditDesc" : "video.marginTopReadDesc"), { min: 0 });
       this.addNumber(card, [...prefix, "marginBottomPx"], this.t("video.marginBottom"), this.t(this.mode === "edit" ? "video.marginBottomEditDesc" : "video.marginBottomReadDesc"), { min: 0 });
+    }
+  }
+  renderAudioFields(container, prefix, label, description) {
+    const card = this.addGroup(container, label, description);
+    this.addNumber(card, [...prefix, "maxWidthPct"], this.t("audio.maxWidth"), this.t("audio.maxWidthDesc"));
+    if (prefix.length === 1 && prefix[0] === "audio") {
+      this.addNumber(card, [...prefix, "marginTopPx"], this.t("audio.marginTop"), this.t(this.mode === "edit" ? "audio.marginTopEditDesc" : "audio.marginTopReadDesc"), { min: 0 });
+      this.addNumber(card, [...prefix, "marginBottomPx"], this.t("audio.marginBottom"), this.t(this.mode === "edit" ? "audio.marginBottomEditDesc" : "audio.marginBottomReadDesc"), { min: 0 });
     }
   }
   renderMermaidSection(container) {
@@ -2279,8 +2377,11 @@ var RefinedLayoutSettingTab = class extends import_obsidian2.PluginSettingTab {
               desc: field.description,
               aliases: [modes[mode], tab.label, group.title, field.path.join(" ")],
               render: (setting) => {
-                this.renderNumber(setting, mode, field);
-                setting.setDisabled(Boolean(field.disabled) || !this.plugin.settings[mode].modules[tab.module]);
+                if (field.kind === "toggle") {
+                  this.renderEmbedToggle(setting, mode, field, () => this.refresh());
+                } else {
+                  this.renderNumber(setting, mode, field, this.isNumberDisabled(mode, tab, field));
+                }
               }
             }))
           });
@@ -2439,8 +2540,35 @@ var RefinedLayoutSettingTab = class extends import_obsidian2.PluginSettingTab {
       text: message
     });
   }
-  renderNumber(setting, mode, field) {
-    const { path, name, description, options: config, disabled } = field;
+  isNumberDisabled(mode, tab, field) {
+    if (Boolean(field.disabled) || !this.plugin.settings[mode].modules[tab.module]) {
+      return true;
+    }
+    const { mediaEnabled, genericEnabled } = this.plugin.settings[mode].embeds;
+    const [root, second, third] = field.path;
+    if (root === "video" || root === "callout" && (second === "video" || second === "audio")) {
+      return !mediaEnabled;
+    }
+    if (root === "audio") {
+      return second === "maxWidthPct" ? !mediaEnabled : !mediaEnabled && !genericEnabled;
+    }
+    if (root === "headingGap" && (third === "videoEm" || third === "videoPx")) {
+      return second === "blockquote" ? !mediaEnabled : !mediaEnabled && !genericEnabled;
+    }
+    return false;
+  }
+  renderEmbedToggle(setting, mode, field, onToggle) {
+    const [, key] = field.path;
+    setting.setName(field.name).setDesc(field.description).addToggle((toggle) => {
+      toggle.setValue(this.plugin.getEmbedEnabled(mode, key)).onChange((value) => {
+        this.plugin.setEmbedEnabled(mode, key, value);
+        onToggle();
+      });
+    });
+  }
+  renderNumber(setting, mode, field, disabledOverride) {
+    const { path, name, description, options: config } = field;
+    const disabled = disabledOverride ?? Boolean(field.disabled);
     setting.setName(name).setDesc(description);
     setting.addText((text) => {
       text.setValue(String(this.plugin.getNumber(mode, path)));
@@ -2462,9 +2590,7 @@ var RefinedLayoutSettingTab = class extends import_obsidian2.PluginSettingTab {
     if (config.unit !== "") {
       setting.controlEl.createSpan({ cls: "rl-settings-unit", text: config.unit === "ratio" ? this.t("unit.ratio") : config.unit });
     }
-    if (disabled) {
-      setting.setDisabled(true);
-    }
+    setting.setDisabled(disabled);
   }
 };
 function setDestructiveButton(button) {
@@ -2715,8 +2841,16 @@ var TableTypography = class {
 // src/video-embed.ts
 var VIDEO_EMBED_ATTRIBUTE = "data-rl-video-embed";
 var VIDEO_ASPECT_RATIO_PROPERTY = "--rl-video-aspect-ratio";
-var NOTE_VIEWS = ".markdown-source-view.mod-cm6, .markdown-preview-view.markdown-rendered";
-var EXCLUDED3 = ".canvas-wrapper, .canvas-node, .mermaid, .block-language-dataviewjs";
+var EDIT_VIEW = ".markdown-source-view.mod-cm6";
+var NOTE_VIEWS = `${EDIT_VIEW}, .markdown-preview-view.markdown-rendered`;
+var EXCLUDED3 = ".canvas-wrapper, .canvas-node, .canvas-embed, .markdown-embed, .pdf-embed, .mermaid, .block-language-dataviewjs, .block-language-dataview, .cm-table-widget, table";
+var KIND = "data-rl-embed-kind";
+var SIZED = "data-rl-embed-sized";
+var AUDIO = "data-rl-audio-embed";
+var WRAPPER = "data-rl-embed-wrapper";
+var AUTHOR_MAX = "--rl-embed-author-max-width";
+var AUTHOR_CAP = "data-rl-embed-author-cap";
+var ORIGINAL = "--rl-embed-original-width";
 var NUMERIC_DIMENSION = /^\d+(?:\.\d+)?(?:px)?$/i;
 var DIRECT_VIDEO_EXTENSION = /\.(?:mp4|webm|mov|m4v|ogv)$/;
 var GOOGLE_DRIVE_PREVIEW = /^\/file\/d\/[^/]+\/preview(?:\/|$)/;
@@ -2725,21 +2859,17 @@ var MAX_ASPECT_RATIO = 4;
 function hostIs(host, domain) {
   return host === domain || host.endsWith(`.${domain}`);
 }
-function isVideoIframeSrc(rawSrc) {
+function parseSource(rawSrc) {
   const trimmed = rawSrc.trim();
-  if (!/^(?:https?:)?\/\//i.test(trimmed)) {
-    return false;
-  }
-  let url;
+  if (!/^(?:https?:)?\/\/[^/\s\\]/i.test(trimmed)) return null;
   try {
-    url = new URL(trimmed, "https://example.invalid");
+    return new URL(trimmed, "https://example.invalid");
   } catch {
-    return false;
+    return null;
   }
-  if (url.protocol !== "http:" && url.protocol !== "https:") {
-    return false;
-  }
-  const host = url.hostname.toLowerCase();
+}
+function isVideoUrl(url) {
+  const host = url.hostname;
   const path = url.pathname.toLowerCase();
   if (DIRECT_VIDEO_EXTENSION.test(path)) {
     return true;
@@ -2748,7 +2878,7 @@ function isVideoIframeSrc(rawSrc) {
     return path === "/youtube" || path.startsWith("/youtube/") || path === "/vimeo" || path.startsWith("/vimeo/") || path === "/video" || path.startsWith("/video/");
   }
   if (hostIs(host, "youtube.com")) {
-    return path.startsWith("/embed/") || path.startsWith("/watch") || path.startsWith("/shorts/");
+    return path.startsWith("/embed/") || path === "/watch" || path.startsWith("/watch/") || path.startsWith("/shorts/");
   }
   if (hostIs(host, "youtube-nocookie.com")) {
     return path.startsWith("/embed/") || path.startsWith("/shorts/");
@@ -2836,6 +2966,85 @@ function isVideoIframeSrc(rawSrc) {
   }
   return false;
 }
+function audioKind(url) {
+  const { hostname, pathname: path, searchParams: params } = url;
+  const responsive = "responsive-audio";
+  switch (hostname) {
+    case "open.spotify.com":
+      if (/^\/embed\/?$/.test(path)) {
+        return /^spotify:(?:track|album|playlist|artist|show|episode):[A-Za-z0-9]+$/.test(params.get("uri") ?? "") ? responsive : null;
+      }
+      return /^\/(?:embed(?:-legacy)?\/(?:track|album|playlist|artist|show|episode)|embed-podcast\/(?:episode|show))\/[A-Za-z0-9]+\/?$/.test(path) ? responsive : null;
+    case "embed.music.apple.com":
+      return /^\/(?:[A-Za-z]{2}\/)?(?:album|playlist|song|station|music-video)\/[^/]+(?:\/[^/]+)?\/?$/.test(path) ? responsive : null;
+    case "embed.podcasts.apple.com":
+      return /^\/(?:[A-Za-z]{2}\/)?podcast\/[^/]+(?:\/[^/]+)?\/?$/.test(path) ? responsive : null;
+    case "w.soundcloud.com":
+      return /^\/player\/?$/.test(path) && params.get("url")?.trim() ? responsive : null;
+    case "bandcamp.com":
+    case "www.bandcamp.com":
+      return /^\/EmbeddedPlayer\/(?:[^/]+\/)*(?:album|track)=\d+(?:\/|$)/.test(path) ? "fixed-audio" : null;
+    case "music.163.com":
+      return /^\/outchain\/player\/?$/.test(path) && /^[1-9]\d*$/.test(params.get("id") ?? "") && /^\d+$/.test(params.get("type") ?? "") ? "fixed-audio" : null;
+    case "i.y.qq.com":
+      return /^\/n2\/m\/outchain\/player\/(?:[^/]+\/)*[^/]+\/?$/.test(path) && ["songid", "mid", "id"].some((key) => /^[A-Za-z0-9]+$/.test(params.get(key) ?? "")) ? "fixed-audio" : null;
+    case "embed.tidal.com":
+      return /^\/(?:tracks|albums|playlists|mix|videos)\/[\w-]+\/?$/.test(path) ? responsive : null;
+    case "widget.deezer.com":
+      return /^\/widget\/(?:dark|light|auto)\/(?:track|album|playlist|artist|episode|podcast)\/\d+\/?$/.test(path) ? responsive : null;
+    case "www.mixcloud.com":
+    case "player-widget.mixcloud.com":
+      return /^\/widget\/iframe\/?$/.test(path) && params.get("feed")?.trim() ? responsive : null;
+    case "audiomack.com":
+    case "www.audiomack.com":
+      return /^\/embed\/(?:song|album|playlist)\/[^/]+(?:\/[^/]+)*\/?$/.test(path) ? responsive : null;
+    case "podcasters.spotify.com":
+    case "anchor.fm":
+      return /^\/(?:[^/]+\/)*embed\/episodes\/[^/]+\/?$/.test(path) ? responsive : null;
+    case "player.simplecast.com":
+      return /^\/[\w-]+\/?$/.test(path) ? responsive : null;
+    case "share.transistor.fm":
+      return /^\/e\/[\w-]+\/?$/.test(path) ? responsive : null;
+    case "embed.acast.com":
+      return /^\/[^/]+/.test(path) ? responsive : null;
+    case "www.podbean.com":
+      return /^\/player-v2\/[\w-]+\/?$/.test(path) || path === "/player-v2/" && ["i", "id", "episode", "podcast"].some((key) => /^[\w-]+$/.test(params.get(key) ?? "")) ? responsive : null;
+    case "widget.spreaker.com":
+      return /^\/player\/?$/.test(path) && ["episode_id", "show_id"].some((key) => /^\d+$/.test(params.get(key) ?? "")) ? responsive : null;
+    case "html5-player.libsyn.com":
+      return /^\/embed\/episode\/id\/\d+(?:\/|$)/.test(path) ? responsive : null;
+    case "playlist.megaphone.fm":
+      return params.get("e")?.trim() || params.get("p")?.trim() ? responsive : null;
+    case "omny.fm":
+      return /^\/shows\/(?:[^/]+\/)+embed\/?$/.test(path) ? responsive : null;
+    default:
+      return null;
+  }
+}
+function classifyUrl(url) {
+  return audioKind(url) ?? (isVideoUrl(url) ? "video" : null);
+}
+function positiveLength(raw, pattern) {
+  const value = raw?.trim().toLowerCase();
+  if (!value || !pattern.test(value)) return null;
+  const number = Number.parseFloat(value);
+  if (!Number.isFinite(number) || number <= 0) return null;
+  return `${number}${value.match(/[a-z%]+$/)?.[0] ?? "px"}`;
+}
+function readIframeAuthorMaxWidth(iframe) {
+  return positiveLength(iframe.style.maxWidth, /^(?:\d*\.)?\d+(?:px|%|em|rem|ch|vw|vh|vmin|vmax)$/);
+}
+function hasCustomAuthorCap(iframe, parsed = readIframeAuthorMaxWidth(iframe)) {
+  const raw = iframe.style.maxWidth.trim();
+  return parsed === null && raw !== "" && raw.toLowerCase() !== "none";
+}
+function readIframeOriginalWidth(iframe) {
+  return positiveLength(iframe.style.width, /^(?:\d*\.)?\d+px$/) ?? positiveLength(iframe.getAttribute("width"), NUMERIC_DIMENSION);
+}
+function resolveBandcampKind(iframe) {
+  const width = iframe.style.width || iframe.getAttribute("width");
+  return positiveLength(width, /^(?:\d*\.)?\d+%$/) ? "responsive-audio" : "fixed-audio";
+}
 function readIframeAspectRatio(iframe) {
   const rawWidth = iframe.getAttribute("width")?.trim();
   const rawHeight = iframe.getAttribute("height")?.trim();
@@ -2853,81 +3062,233 @@ function readIframeAspectRatio(iframe) {
   }
   return `${width} / ${height}`;
 }
+var TARGETS = `iframe, audio, .audio-embed, [${AUDIO}], [${WRAPPER}]`;
+var BLOCKS = ".cm-line, .cm-html-embed, .el-p, .el-iframe, .el-audio, .el-div, .audio-embed, .callout-content > p";
+var MULTI_BLOCK = ".cm-content, .callout-content";
+var EDIT_LINE = ".cm-content > .cm-line:not(.HyperMD-header, .HyperMD-list-line, .HyperMD-quote, .HyperMD-codeblock)";
+var INLINE_HTML = `${EDIT_LINE} > .cm-html-embed`;
+var EXCLUDED_CLASSES = new Set(EXCLUDED3.split(", ").filter((selector) => selector.startsWith(".")).map((selector) => selector.slice(1)));
+var HIDDEN = '[hidden], [aria-hidden="true"]';
+function onlyContent(parent, child, allowBuffers = true) {
+  for (const node of parent.childNodes) {
+    if (node === child || node.nodeType === Node.COMMENT_NODE) continue;
+    if (node.nodeType === Node.TEXT_NODE && !node.textContent?.trim()) continue;
+    if (allowBuffers && node.nodeType === Node.ELEMENT_NODE && node.matches('img.cm-widgetBuffer[aria-hidden="true"]')) continue;
+    return false;
+  }
+  return true;
+}
+function plainWrapper(element) {
+  for (let i = 0; i < element.style.length; i++) {
+    if (/^(?:width|height|padding|border|background|position|display)(?:-|$)/.test(element.style.item(i))) return false;
+  }
+  const style = getComputedStyle(element);
+  return style.display === "block" && style.position === "static";
+}
+var ZERO_SIZE = /^(?:0+(?:\.0+)?|\.0+)(?:[a-z]+|%)?$/i;
+function visiblePlayer(element) {
+  if (element.matches(HIDDEN) || element.style.display === "none") return false;
+  for (const key of ["width", "height"]) {
+    if (ZERO_SIZE.test(element.style[key]) || ZERO_SIZE.test(element.getAttribute(key)?.trim() ?? "")) return false;
+  }
+  const collapsed = element.closest(".callout.is-collapsed");
+  const hidden = element.parentElement?.closest(HIDDEN);
+  if (hidden && !(collapsed && collapsed.contains(hidden))) return false;
+  const style = getComputedStyle(element);
+  if (style.position === "absolute" || style.position === "fixed" || style.cssFloat !== "none") return false;
+  if (element.style.visibility === "hidden") return false;
+  return !!collapsed || style.display !== "none" && style.visibility !== "hidden";
+}
+function ordinaryLayout(element) {
+  return !/^(?:inline-)?(?:flex|grid)$/.test(getComputedStyle(element).display);
+}
+function independentInlineHtml(html, child) {
+  const line = html.parentElement;
+  return !!line && html.matches(INLINE_HTML) && onlyContent(html, child, false) && onlyContent(line, html) && ordinaryLayout(line) && ordinaryLayout(html);
+}
+function mediaWrapper(wrapper, frame, edit) {
+  const html = wrapper.parentElement;
+  if (!html || !wrapper.matches("div") || !onlyContent(wrapper, frame, false)) return false;
+  const standalone = html.matches(edit ? ".cm-content > .cm-html-embed" : ".markdown-preview-section > .el-div");
+  return (standalone ? onlyContent(html, wrapper, false) : edit && independentInlineHtml(html, wrapper)) && plainWrapper(wrapper);
+}
+function supportedSlot(element, kind, iframe) {
+  const parent = element.parentElement;
+  if (!parent) return false;
+  const edit = element.closest(NOTE_VIEWS)?.matches(EDIT_VIEW) === true;
+  const outer = parent.parentElement;
+  if (parent.matches(".cm-html-embed > div, .el-div > div")) {
+    if (!iframe || kind === "generic" || !mediaWrapper(parent, element, edit)) return false;
+  } else if (edit && parent.matches(".cm-line > .cm-html-embed")) {
+    return independentInlineHtml(parent, element) && visiblePlayer(element);
+  } else if (edit && parent.matches("p") && outer?.matches(".cm-line > .cm-html-embed")) {
+    if (!onlyContent(parent, element, false) || !independentInlineHtml(outer, parent)) return false;
+  } else {
+    const slot = edit ? `.cm-content, ${EDIT_LINE}, .cm-content > .cm-html-embed, .cm-content > .cm-html-embed > p` : iframe ? ".markdown-preview-section > .el-p > p, .markdown-preview-section > .el-iframe" : ".markdown-preview-section > .el-p > p, .markdown-preview-section > .el-audio";
+    if (!parent.matches(slot) && !parent.matches(".callout-content, .callout-content > p")) return false;
+    if (parent.matches(MULTI_BLOCK)) {
+      for (const node of parent.childNodes) {
+        if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim()) return false;
+      }
+    } else if (!onlyContent(parent, element) || parent.matches("p") && outer?.matches(".cm-html-embed, .el-p") && !onlyContent(outer, parent)) return false;
+  }
+  return visiblePlayer(element) && ordinaryLayout(parent);
+}
+function classifyIframeSource(iframe) {
+  if (iframe.getAttribute("srcdoc") !== null) return null;
+  const url = parseSource(iframe.getAttribute("src") ?? "");
+  if (!url) return null;
+  const kind = classifyUrl(url) ?? "generic";
+  if (kind === "fixed-audio" && (url.hostname === "bandcamp.com" || url.hostname === "www.bandcamp.com")) {
+    return resolveBandcampKind(iframe);
+  }
+  return kind;
+}
+function iframeKind(iframe) {
+  const kind = classifyIframeSource(iframe);
+  if (!kind) return null;
+  if (kind === "video") return visiblePlayer(iframe) ? kind : null;
+  return supportedSlot(iframe, kind, true) ? kind : null;
+}
+function nativePlayer(element) {
+  const wrapped = element.matches(".audio-embed");
+  if (!wrapped && element.closest(".audio-embed")) return false;
+  const player = wrapped ? element.querySelector("audio[controls]") : element;
+  return !!player?.matches("audio[controls]") && supportedSlot(element, "responsive-audio", false) && (!wrapped || visiblePlayer(player));
+}
+function attribute(element, name, value) {
+  if (element.getAttribute(name) === value) return false;
+  if (value === null) element.removeAttribute(name);
+  else element.setAttribute(name, value);
+  return true;
+}
+function property(element, name, value) {
+  if (element.style.getPropertyValue(name) === (value ?? "")) return false;
+  if (value === null) element.style.removeProperty(name);
+  else element.style.setProperty(name, value);
+  return true;
+}
+function markFrame(element, kind) {
+  let changed = attribute(element, VIDEO_EMBED_ATTRIBUTE, kind === "video" ? "" : null);
+  changed = attribute(element, KIND, kind === "video" ? null : kind) || changed;
+  changed = property(element, VIDEO_ASPECT_RATIO_PROPERTY, kind === "video" ? readIframeAspectRatio(element) : null) || changed;
+  const capped = kind !== null && kind !== "video";
+  const maxWidth = capped ? readIframeAuthorMaxWidth(element) : null;
+  changed = property(element, AUTHOR_MAX, maxWidth) || changed;
+  changed = attribute(element, AUTHOR_CAP, capped && hasCustomAuthorCap(element, maxWidth) ? "custom" : null) || changed;
+  const width = kind === "fixed-audio" ? readIframeOriginalWidth(element) : null;
+  changed = attribute(element, SIZED, width ? "fixed" : null) || changed;
+  return property(element, ORIGINAL, width) || changed;
+}
 var VideoEmbedClassifier = class {
-  constructor() {
+  constructor(requestMeasure) {
+    this.requestMeasure = requestMeasure;
     this.observer = null;
+    this.measureFrame = null;
   }
   start() {
+    if (this.observer) return;
     this.observer = new MutationObserver((records) => {
-      const iframes = /* @__PURE__ */ new Set();
+      const targets = /* @__PURE__ */ new Set();
+      const blocks = /* @__PURE__ */ new Set();
       const collect = (node) => {
         if (node.nodeType !== Node.ELEMENT_NODE) return;
         const element = node;
-        if (element.tagName === "IFRAME") {
-          iframes.add(element);
-        }
-        for (const nested of element.querySelectorAll("iframe")) {
-          iframes.add(nested);
-        }
+        if (element.matches(TARGETS)) targets.add(element);
+        for (const child of element.querySelectorAll(TARGETS)) targets.add(child);
       };
       for (const record of records) {
+        const target = record.type === "characterData" ? record.target.parentElement : record.target;
+        if (!target) continue;
+        if (record.attributeName === "class") {
+          if (!target.closest(NOTE_VIEWS)) continue;
+          if (target.matches(TARGETS) || target.matches(".cm-html-embed > div, .el-div > div")) {
+            blocks.add(target.closest(".audio-embed") ?? target);
+          } else if ((target.matches(`${EXCLUDED3}, .cm-line, .callout, .callout-content, .cm-line > .cm-html-embed, .cm-html-embed > p`) || record.oldValue?.split(/\s+/).some((name) => EXCLUDED_CLASSES.has(name) || name === "cm-html-embed" || name === "cm-line")) && target.querySelector(TARGETS)) {
+            blocks.add(target);
+          }
+          continue;
+        }
         if (record.type === "attributes") {
-          collect(record.target);
-        } else {
-          for (const node of record.addedNodes) {
-            collect(node);
+          if (target.matches(TARGETS)) {
+            blocks.add(target.closest(".audio-embed") ?? target);
+            continue;
+          }
+          if ((record.attributeName === "aria-hidden" || record.attributeName === "hidden") && target.closest(NOTE_VIEWS)) {
+            blocks.add(target);
           }
         }
-      }
-      for (const iframe of iframes) {
-        if (iframe.isConnected) {
-          this.updateIframe(iframe);
+        if (record.type === "childList") {
+          for (const node of record.addedNodes) {
+            if (node.nodeType === Node.ELEMENT_NODE) blocks.add(node);
+          }
+          for (const node of record.removedNodes) {
+            if (node.nodeType === Node.ELEMENT_NODE) blocks.add(node);
+          }
+        }
+        if (record.type === "characterData" && !target.querySelector(TARGETS)) continue;
+        if (target.matches(MULTI_BLOCK)) {
+          for (const child of target.querySelectorAll(":scope > :is(iframe, audio, .audio-embed)")) targets.add(child);
+        } else {
+          const block = target.closest(BLOCKS);
+          if (block) blocks.add(block);
         }
       }
+      for (const block of blocks) collect(block);
+      if (targets.size) this.update(targets);
     });
     this.observer.observe(document.body, {
       childList: true,
       subtree: true,
+      characterData: true,
       attributes: true,
-      attributeFilter: ["src", "width", "height"]
+      attributeOldValue: true,
+      attributeFilter: ["src", "srcdoc", "width", "height", "hidden", "aria-hidden", "controls", "style", "class"]
     });
     this.refresh();
   }
   refresh() {
-    if (!this.observer) return;
-    for (const iframe of document.querySelectorAll("iframe")) {
-      this.updateIframe(iframe);
+    if (this.observer) this.update(document.querySelectorAll(TARGETS));
+  }
+  update(targets) {
+    let measure = false;
+    const wrappers = /* @__PURE__ */ new Set();
+    for (const element of targets) {
+      if (element.hasAttribute(WRAPPER)) wrappers.add(element);
+      const view = element.isConnected && element.closest(NOTE_VIEWS);
+      const eligible = view && !element.closest(EXCLUDED3);
+      let changed = false;
+      if (element.tagName === "IFRAME") {
+        const kind = eligible ? iframeKind(element) : null;
+        changed = markFrame(element, kind);
+        const parent = element.parentElement;
+        if (parent?.matches(".cm-html-embed > div, .el-div > div")) wrappers.add(parent);
+      } else if (element.matches(`audio, .audio-embed, [${AUDIO}]`)) {
+        changed = attribute(element, AUDIO, eligible && nativePlayer(element) ? "" : null);
+      }
+      if (changed && view && view.matches(EDIT_VIEW)) measure = true;
+    }
+    for (const wrapper of wrappers) {
+      const mediaIframe = wrapper.querySelector(`:scope > iframe[${VIDEO_EMBED_ATTRIBUTE}], :scope > iframe[${KIND}]:not([${KIND}="generic"])`);
+      const active = mediaIframe && mediaWrapper(wrapper, mediaIframe, !!wrapper.closest(EDIT_VIEW));
+      if (attribute(wrapper, WRAPPER, active ? "media" : null) && wrapper.closest(EDIT_VIEW)) measure = true;
+    }
+    if (measure && this.requestMeasure && this.measureFrame === null) {
+      this.measureFrame = requestAnimationFrame(() => {
+        this.measureFrame = null;
+        this.requestMeasure?.();
+      });
     }
   }
   stop() {
     this.observer?.disconnect();
     this.observer = null;
-    for (const iframe of document.querySelectorAll(`iframe[${VIDEO_EMBED_ATTRIBUTE}]`)) {
-      iframe.removeAttribute(VIDEO_EMBED_ATTRIBUTE);
-      iframe.style.removeProperty(VIDEO_ASPECT_RATIO_PROPERTY);
-    }
-  }
-  updateIframe(iframe) {
-    const eligible = iframe.closest(NOTE_VIEWS) !== null && iframe.closest(EXCLUDED3) === null && isVideoIframeSrc(iframe.getAttribute("src") ?? "");
-    if (!eligible) {
-      if (iframe.hasAttribute(VIDEO_EMBED_ATTRIBUTE)) {
-        iframe.removeAttribute(VIDEO_EMBED_ATTRIBUTE);
-      }
-      if (iframe.style.getPropertyValue(VIDEO_ASPECT_RATIO_PROPERTY) !== "") {
-        iframe.style.removeProperty(VIDEO_ASPECT_RATIO_PROPERTY);
-      }
-      return;
-    }
-    if (!iframe.hasAttribute(VIDEO_EMBED_ATTRIBUTE)) {
-      iframe.setAttribute(VIDEO_EMBED_ATTRIBUTE, "");
-    }
-    const ratio = readIframeAspectRatio(iframe);
-    if (ratio !== null) {
-      if (iframe.style.getPropertyValue(VIDEO_ASPECT_RATIO_PROPERTY) !== ratio) {
-        iframe.style.setProperty(VIDEO_ASPECT_RATIO_PROPERTY, ratio);
-      }
-    } else if (iframe.style.getPropertyValue(VIDEO_ASPECT_RATIO_PROPERTY) !== "") {
-      iframe.style.removeProperty(VIDEO_ASPECT_RATIO_PROPERTY);
+    if (this.measureFrame !== null) cancelAnimationFrame(this.measureFrame);
+    this.measureFrame = null;
+    for (const element of document.querySelectorAll(TARGETS)) {
+      if (element.tagName === "IFRAME") markFrame(element, null);
+      attribute(element, AUDIO, null);
+      attribute(element, WRAPPER, null);
     }
   }
 };
@@ -3009,7 +3370,7 @@ var RefinedLayoutPlugin = class extends import_obsidian4.Plugin {
     this.invalidMermaidSvgs = /* @__PURE__ */ new WeakSet();
     this.blankLineNavigation = createBlankLineNavigation();
     this.tableTypography = new TableTypography(() => this.settings);
-    this.videoEmbeds = new VideoEmbedClassifier();
+    this.videoEmbeds = new VideoEmbedClassifier(() => this.blankLineNavigation.requestMeasure());
     this.saveQueue = Promise.resolve();
     this.unloaded = false;
     this.updateNotesModal = null;
@@ -3070,6 +3431,13 @@ var RefinedLayoutPlugin = class extends import_obsidian4.Plugin {
     writeNestedNumber(this.settings[mode], path, value);
     this.applyAndScheduleSave();
   }
+  getEmbedEnabled(mode, key) {
+    return this.settings[mode].embeds[key];
+  }
+  setEmbedEnabled(mode, key, enabled) {
+    this.settings[mode].embeds[key] = enabled;
+    this.applyAndScheduleSave();
+  }
   setModule(mode, module2, enabled) {
     this.settings[mode].modules[module2] = enabled;
     this.applyAndScheduleSave();
@@ -3089,8 +3457,10 @@ var RefinedLayoutPlugin = class extends import_obsidian4.Plugin {
       }
       this.settings[mode].headingDecoration.firstHeadingPaddingTopPx = defaults[mode].headingDecoration.firstHeadingPaddingTopPx;
     } else if (section === "image") {
-      this.settings[mode].image = structuredClone(defaults[mode].image);
-      this.settings[mode].video = structuredClone(defaults[mode].video);
+      this.settings[mode].image = defaults[mode].image;
+      this.settings[mode].video = defaults[mode].video;
+      this.settings[mode].audio = defaults[mode].audio;
+      this.settings[mode].embeds = defaults[mode].embeds;
     } else {
       this.settings[mode][section] = structuredClone(defaults[mode][section]);
     }
@@ -3166,25 +3536,24 @@ var RefinedLayoutPlugin = class extends import_obsidian4.Plugin {
     }
     this.appliedModuleClasses.clear();
     for (const mode of ["edit", "read"]) {
+      const { modules, embeds } = this.settings[mode];
       for (const module2 of MODULE_KEYS) {
-        if (!this.settings[mode].modules[module2]) {
-          continue;
-        }
-        const className = `rl-${mode}-${toKebabCase(module2)}`;
-        body.classList.add(className);
-        this.appliedModuleClasses.add(className);
+        if (modules[module2]) this.appliedModuleClasses.add(`rl-${mode}-${toKebabCase(module2)}`);
       }
+      if (embeds.mediaEnabled) this.appliedModuleClasses.add(`rl-${mode}-media`);
+      if (embeds.genericEnabled) this.appliedModuleClasses.add(`rl-${mode}-generic-embeds`);
     }
+    for (const className of this.appliedModuleClasses) body.classList.add(className);
     const variables = /* @__PURE__ */ new Map();
     collectVariables("edit", this.settings.edit, [], variables);
     collectVariables("read", this.settings.read, [], variables);
-    for (const property of this.appliedProperties) {
-      if (!variables.has(property)) {
-        body.style.removeProperty(property);
+    for (const property2 of this.appliedProperties) {
+      if (!variables.has(property2)) {
+        body.style.removeProperty(property2);
       }
     }
-    for (const [property, value] of variables) {
-      body.style.setProperty(property, value);
+    for (const [property2, value] of variables) {
+      body.style.setProperty(property2, value);
     }
     this.appliedProperties = new Set(variables.keys());
     this.refreshMermaidClassifications();
@@ -3275,8 +3644,8 @@ var RefinedLayoutPlugin = class extends import_obsidian4.Plugin {
     for (const className of this.appliedModuleClasses) {
       body.classList.remove(className);
     }
-    for (const property of this.appliedProperties) {
-      body.style.removeProperty(property);
+    for (const property2 of this.appliedProperties) {
+      body.style.removeProperty(property2);
     }
     this.appliedModuleClasses.clear();
     this.appliedProperties.clear();
