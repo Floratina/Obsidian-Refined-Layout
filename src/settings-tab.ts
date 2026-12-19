@@ -73,6 +73,7 @@ interface RegisteredPanel {
   mode: ModeKey;
   groupId: string;
   headingLevel?: HeadingLevel;
+  headingTitle?: string;
   infoSlot?: "top" | "bottom";
 }
 
@@ -154,6 +155,40 @@ function renderVerifiedTitle(
 
   wrapper.appendChild(iconWrap);
   wrapper.appendChild(label);
+  nameEl.appendChild(wrapper);
+}
+
+function renderTitleWithBadge(
+  nameEl: HTMLElement | null | undefined,
+  text: string,
+  badgeText: string,
+  fallback?: () => void,
+): void {
+  const doc = nameEl?.ownerDocument;
+  if (!nameEl || !doc || typeof doc.createElement !== "function") {
+    fallback?.();
+    return;
+  }
+
+  if (typeof nameEl.empty === "function") {
+    nameEl.empty();
+  } else {
+    nameEl.textContent = "";
+  }
+
+  const wrapper = doc.createElement("span");
+  wrapper.className = "rl-settings-title-with-badge";
+
+  const label = doc.createElement("span");
+  label.className = "rl-settings-title-text";
+  label.textContent = text;
+
+  const badge = doc.createElement("span");
+  badge.className = "rl-badge rl-badge-sm";
+  badge.textContent = badgeText;
+
+  wrapper.appendChild(label);
+  wrapper.appendChild(badge);
   nameEl.appendChild(wrapper);
 }
 
@@ -354,6 +389,11 @@ class CategoryPageController {
       const expectedId = this.panelDomId(panel.mode, panel.groupId, panel.headingLevel, panel.infoSlot);
       if (!panel.el.id && typeof panel.el.setAttribute === "function") {
         panel.el.setAttribute("id", expectedId);
+      }
+      if (panel.headingLevel && panel.headingTitle) {
+        const headingNameEl = panel.el.querySelector<HTMLElement>(".setting-item-heading")?.querySelector<HTMLElement>(".setting-item-name")
+          ?? panel.el.querySelector<HTMLElement>(".setting-group-heading");
+        renderTitleWithBadge(headingNameEl, panel.headingTitle, HEADING_LABELS[panel.headingLevel]);
       }
       this.panels.set(panel.el, { panel, count: 1 });
       this.syncPanels();
@@ -839,6 +879,7 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
                       mode,
                       groupId: catalogGroup.id,
                       headingLevel,
+                      headingTitle: headingLevel ? catalogGroup.title : undefined,
                     }));
                   }
 
@@ -916,7 +957,7 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
           } else {
             for (const level of HEADING_LEVELS) {
               businessGroups.push(
-                makeNativeGroup(`${catalogGroup.title} · ${HEADING_LABELS[level]}`, catalogGroup.levels[level], level),
+                makeNativeGroup(catalogGroup.title, catalogGroup.levels[level], level),
               );
             }
           }
@@ -1150,9 +1191,11 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
 
     const sync = () => {
       const activeMode = getActiveMode();
+      const modeLabel = getModeLabels(this.t)[activeMode];
       setting
         .setName(tab.label)
-        .setDesc(`${getModeLabels(this.t)[activeMode]} · ${tab.description}`);
+        .setDesc(tab.description);
+      renderTitleWithBadge(setting.nameEl, tab.label, modeLabel);
       if (toggleComponent) {
         syncing = true;
         toggleComponent.setValue(this.plugin.settings[activeMode].modules[tab.module]);
@@ -1160,12 +1203,13 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
       }
     };
 
+    const initialMode = getActiveMode();
     setting
       .setName(tab.label)
-      .setDesc(`${getModeLabels(this.t)[getActiveMode()]} · ${tab.description}`)
+      .setDesc(tab.description)
       .addToggle((toggle: ToggleComponent) => {
         toggleComponent = toggle;
-        toggle.setValue(this.plugin.settings[getActiveMode()].modules[tab.module]).onChange((value) => {
+        toggle.setValue(this.plugin.settings[initialMode].modules[tab.module]).onChange((value) => {
           if (syncing) return;
           this.plugin.setModule(getActiveMode(), tab.module, value);
           onMutate();
@@ -1185,6 +1229,7 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
             onMutate();
           });
       });
+    renderTitleWithBadge(setting.nameEl, tab.label, getModeLabels(this.t)[initialMode]);
 
     return sync;
   }

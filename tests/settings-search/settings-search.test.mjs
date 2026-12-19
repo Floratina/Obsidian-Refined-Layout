@@ -211,7 +211,19 @@ const result = await build({
             this.groupEl = containerEl.createDiv({ cls: "setting-group" });
             this.listEl = this.groupEl.createDiv({ cls: "setting-items" });
           }
-          setHeading(text) { this.heading = text; return this; }
+          setHeading(text) {
+            this.heading = text;
+            const headingEl = this.groupEl.querySelector(".setting-item-heading")
+              ?? this.groupEl.createDiv({ cls: "setting-item setting-item-heading" });
+            let nameEl = headingEl.querySelector(".setting-item-name");
+            if (!nameEl) {
+              nameEl = headingEl.createDiv({ cls: "setting-item-name" });
+            }
+            nameEl.empty();
+            nameEl.textContent = text;
+            this.headingNameEl = nameEl;
+            return this;
+          }
           addClass(...classes) { this.groupEl.addClass(...classes); return this; }
           addSetting(cb) {
             const setting = new Setting(this.listEl);
@@ -227,6 +239,9 @@ const result = await build({
               ? container.createDiv({ cls: "setting-item" })
               : makeElement({ cls: "setting-item" });
             this.settingEl._setting = this;
+            this.infoEl = this.settingEl.createDiv({ cls: "setting-item-info" });
+            this.nameEl = this.infoEl.createDiv({ cls: "setting-item-name" });
+            this.descEl = this.infoEl.createDiv({ cls: "setting-item-description" });
             this.controlEl = this.settingEl.createDiv({ cls: "setting-item-control" });
             const origCreateSpan = this.controlEl.createSpan.bind(this.controlEl);
             this.controlEl.createSpan = (value = {}) => {
@@ -235,8 +250,8 @@ const result = await build({
               return this.span;
             };
           }
-          setName(value) { this.name = value; return this; }
-          setDesc(value) { this.desc = value; return this; }
+          setName(value) { this.name = value; this.nameEl.empty(); this.nameEl.textContent = value; return this; }
+          setDesc(value) { this.desc = value; this.descEl.empty(); this.descEl.textContent = value; return this; }
           setClass() { return this; }
           setHeading() { return this; }
           setDisabled(value) { this.disabled = value; return this; }
@@ -612,23 +627,30 @@ test("in-page navigation shares mode across categories, remembers groups, falls 
   assert.equal(headingsView.headingTabShell.hidden, true);
   assert.equal(headingsView.visiblePanels().length, 1);
   assert.equal(headingsView.visiblePanels()[0].group.heading, "First document line");
+  assert.equal(headingsView.moduleSetting.nameEl.querySelector(".rl-badge")?.textContent, "Editing view");
+  assert.ok(!headingsView.moduleSetting.desc.includes("·"), "Module description no longer contains middle dot");
   // In-page field uses concise name without mode suffix.
   assert.equal(headingsView.settingsByAlias.get("Editing view::headingDecoration firstHeadingPaddingTopPx").name, "First-line heading top adjustment");
 
   // Click "Reading view" mode button
   headingsView.modeButtons[1].click();
+  assert.equal(headingsView.moduleSetting.nameEl.querySelector(".rl-badge")?.textContent, "Reading view");
+  assert.ok(!headingsView.moduleSetting.desc.includes("·"));
   assert.equal(headingsView.subTabShell.hidden, true, "Reading view has only 1 heading group so subtabs hide");
   assert.equal(headingsView.headingTabShell.hidden, false, "H1-H6 selector stays visible");
   assert.equal(headingsView.subTabsGroupEl.hidden, false);
   assert.equal(headingsView.visiblePanels().length, 1);
-  assert.equal(headingsView.visiblePanels()[0].group.heading, "Heading typography & spacing · H1");
+  assert.equal(headingsView.visiblePanels()[0].group.heading, "Heading typography & spacing");
+  assert.equal(headingsView.visiblePanels()[0].group.headingNameEl.querySelector(".rl-badge")?.textContent, "H1");
 
   // Select H3 in reading view
   headingsView.headingTabButtons()[2].click();
-  assert.equal(headingsView.visiblePanels()[0].group.heading, "Heading typography & spacing · H3");
+  assert.equal(headingsView.visiblePanels()[0].group.heading, "Heading typography & spacing");
+  assert.equal(headingsView.visiblePanels()[0].group.headingNameEl.querySelector(".rl-badge")?.textContent, "H3");
 
   // Switch back to Editing view -> restores "firstLine"!
   headingsView.modeButtons[0].click();
+  assert.equal(headingsView.moduleSetting.nameEl.querySelector(".rl-badge")?.textContent, "Editing view");
   assert.equal(headingsView.subTabShell.hidden, false);
   assert.equal(headingsView.visiblePanels()[0].group.heading, "First document line");
 
@@ -639,14 +661,17 @@ test("in-page navigation shares mode across categories, remembers groups, falls 
   // 2. Callout page inherits Reading view, displays 9 sub-tabs, and switches cleanly without rebuilding.
   const calloutView = renderDeclarativePage(calloutPageDef);
   assert.equal(calloutView.modeButtons[1].getAttribute("aria-checked"), "true");
+  assert.equal(calloutView.moduleSetting.nameEl.querySelector(".rl-badge")?.textContent, "Reading view");
   assert.equal(calloutView.subTabButtons().length, 9);
   assert.equal(calloutView.visiblePanels()[0].group.heading, "Card appearance & margins");
   // Switch sub-tab to Callout Headings (last tab)
   calloutView.subTabButtons()[8].click();
   assert.equal(calloutView.headingTabShell.hidden, false);
-  assert.equal(calloutView.visiblePanels()[0].group.heading, "Headings inside Callout (H1–H6) · H1");
+  assert.equal(calloutView.visiblePanels()[0].group.heading, "Headings inside Callout (H1–H6)");
+  assert.equal(calloutView.visiblePanels()[0].group.headingNameEl.querySelector(".rl-badge")?.textContent, "H1");
   calloutView.headingTabButtons()[5].click();
-  assert.equal(calloutView.visiblePanels()[0].group.heading, "Headings inside Callout (H1–H6) · H6");
+  assert.equal(calloutView.visiblePanels()[0].group.heading, "Headings inside Callout (H1–H6)");
+  assert.equal(calloutView.visiblePanels()[0].group.headingNameEl.querySelector(".rl-badge")?.textContent, "H6");
   // Edit H6 bottom px in reading view without affecting edit view.
   const editBefore = structuredClone(plugin.settings.edit);
   calloutView.settingsByAlias.get("Reading view::callout headings h6 bottomPx").text.change("11");

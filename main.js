@@ -3890,6 +3890,29 @@ function renderVerifiedTitle(setting, text) {
   wrapper.appendChild(label);
   nameEl.appendChild(wrapper);
 }
+function renderTitleWithBadge(nameEl, text, badgeText, fallback) {
+  const doc = nameEl?.ownerDocument;
+  if (!nameEl || !doc || typeof doc.createElement !== "function") {
+    fallback?.();
+    return;
+  }
+  if (typeof nameEl.empty === "function") {
+    nameEl.empty();
+  } else {
+    nameEl.textContent = "";
+  }
+  const wrapper = doc.createElement("span");
+  wrapper.className = "rl-settings-title-with-badge";
+  const label = doc.createElement("span");
+  label.className = "rl-settings-title-text";
+  label.textContent = text;
+  const badge = doc.createElement("span");
+  badge.className = "rl-badge rl-badge-sm";
+  badge.textContent = badgeText;
+  wrapper.appendChild(label);
+  wrapper.appendChild(badge);
+  nameEl.appendChild(wrapper);
+}
 function setElementHidden(el, hidden) {
   if (!el) return;
   el.hidden = hidden;
@@ -4069,6 +4092,10 @@ var CategoryPageController = class {
       const expectedId = this.panelDomId(panel.mode, panel.groupId, panel.headingLevel, panel.infoSlot);
       if (!panel.el.id && typeof panel.el.setAttribute === "function") {
         panel.el.setAttribute("id", expectedId);
+      }
+      if (panel.headingLevel && panel.headingTitle) {
+        const headingNameEl = panel.el.querySelector(".setting-item-heading")?.querySelector(".setting-item-name") ?? panel.el.querySelector(".setting-group-heading");
+        renderTitleWithBadge(headingNameEl, panel.headingTitle, HEADING_LABELS[panel.headingLevel]);
       }
       this.panels.set(panel.el, { panel, count: 1 });
       this.syncPanels();
@@ -4473,7 +4500,8 @@ var RefinedLayoutSettingTab = class extends import_obsidian5.PluginSettingTab {
                       el: panelEl,
                       mode,
                       groupId: catalogGroup.id,
-                      headingLevel
+                      headingLevel,
+                      headingTitle: headingLevel ? catalogGroup.title : void 0
                     }));
                   }
                   let handle;
@@ -4541,7 +4569,7 @@ var RefinedLayoutSettingTab = class extends import_obsidian5.PluginSettingTab {
           } else {
             for (const level of HEADING_LEVELS) {
               businessGroups.push(
-                makeNativeGroup(`${catalogGroup.title} \xB7 ${HEADING_LABELS[level]}`, catalogGroup.levels[level], level)
+                makeNativeGroup(catalogGroup.title, catalogGroup.levels[level], level)
               );
             }
           }
@@ -4737,16 +4765,19 @@ var RefinedLayoutSettingTab = class extends import_obsidian5.PluginSettingTab {
     let syncing = false;
     const sync = () => {
       const activeMode = getActiveMode();
-      setting.setName(tab.label).setDesc(`${getModeLabels(this.t)[activeMode]} \xB7 ${tab.description}`);
+      const modeLabel = getModeLabels(this.t)[activeMode];
+      setting.setName(tab.label).setDesc(tab.description);
+      renderTitleWithBadge(setting.nameEl, tab.label, modeLabel);
       if (toggleComponent) {
         syncing = true;
         toggleComponent.setValue(this.plugin.settings[activeMode].modules[tab.module]);
         syncing = false;
       }
     };
-    setting.setName(tab.label).setDesc(`${getModeLabels(this.t)[getActiveMode()]} \xB7 ${tab.description}`).addToggle((toggle) => {
+    const initialMode = getActiveMode();
+    setting.setName(tab.label).setDesc(tab.description).addToggle((toggle) => {
       toggleComponent = toggle;
-      toggle.setValue(this.plugin.settings[getActiveMode()].modules[tab.module]).onChange((value) => {
+      toggle.setValue(this.plugin.settings[initialMode].modules[tab.module]).onChange((value) => {
         if (syncing) return;
         this.plugin.setModule(getActiveMode(), tab.module, value);
         onMutate();
@@ -4762,6 +4793,7 @@ var RefinedLayoutSettingTab = class extends import_obsidian5.PluginSettingTab {
         onMutate();
       });
     });
+    renderTitleWithBadge(setting.nameEl, tab.label, getModeLabels(this.t)[initialMode]);
     return sync;
   }
   renderInfoBox(container, message) {
