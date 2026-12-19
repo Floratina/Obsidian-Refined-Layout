@@ -13,7 +13,16 @@
 
 同步过程不会覆盖 `data.json`。本地插件目录在 `esbuild.config.mjs` 中配置；其他开发者应使用无同步命令，或先将目录改为自己的开发库。
 
-## 准备发布资产
+## 自动创建草稿 Release
+
+GitHub Actions 的 **Create draft release** 工作流（`.github/workflows/release.yml`）会在推送版本标签时自动运行：
+
+1. 确认待发布的提交已同步更新 `manifest.json`、`package.json`、`versions.json`（版本号与 `minAppVersion` 一致）。
+2. 为该提交打上不带 `v` 前缀的版本标签并推送到 GitHub（例如 `git tag 1.2.0` 与 `git push origin 1.2.0`）。
+3. 工作流自动检出该标签源码、核对版本一致性、运行 `npm run check`、为 `main.js`、`styles.css`、`manifest.json` 生成构建来源证明（GitHub artifact attestations），并创建同名的草稿 Release（正文留空，不自动生成发行说明）且自动上传上述三个附件。
+4. 在 GitHub Releases 页面补充发行说明、确认附件无误后手动点击发布即可。若同名草稿或正式 Release 已存在，工作流会中止而不会覆盖已有资产。
+
+## 准备发布资产（手动方式）
 
 GitHub Actions 的 **Prepare release assets** 工作流通过手动触发运行。工作流文件需要先存在于默认分支中，并包含在待构建版本的标签中。
 
