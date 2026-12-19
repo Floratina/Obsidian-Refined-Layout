@@ -24,7 +24,7 @@ __export(main_exports, {
   default: () => RefinedLayoutPlugin
 });
 module.exports = __toCommonJS(main_exports);
-var import_obsidian6 = require("obsidian");
+var import_obsidian7 = require("obsidian");
 
 // src/blank-line-navigation.ts
 var import_state = require("@codemirror/state");
@@ -1170,8 +1170,22 @@ var en = {
   "resetAll.description": "This will restore defaults for both views and all module switches, replacing your current layout adjustments.",
   "aria.mode": "Settings view",
   "aria.sections": "Settings sections",
+  "aria.groups": "Setting groups",
+  "aria.scrollLeft": "Scroll tabs left",
+  "aria.scrollRight": "Scroll tabs right",
+  "search.fieldWithMode": "{name} ({mode})",
   "actions.resetSection": "Reset this section",
   "aria.headingLevel": "Heading level",
+  "short.headings": "H1\u2013H6",
+  "short.decorationLevels": "H1\u2013H6 sizes",
+  "short.calloutAppearance": "Card & margins",
+  "short.calloutTitle": "Title bar",
+  "short.calloutSpecialTitle": "Special titles",
+  "short.calloutBody": "Body & lists",
+  "short.calloutHr": "Divider",
+  "short.calloutEmbeds": "Embeds",
+  "short.calloutTable": "Tables",
+  "short.imageSize": "Size & look",
   "body.group": "Body typography",
   "body.groupDesc": "Line height, paragraph spacing, and blank line height in the main body.",
   "body.lineHeight": "Body line height",
@@ -1479,8 +1493,22 @@ var translations = {
   "resetAll.description": "\u8FD9\u4F1A\u5C06\u7F16\u8F91\u548C\u9605\u8BFB\u4E24\u5957\u914D\u7F6E\u53CA\u5168\u90E8\u6A21\u5757\u5F00\u5173\u6062\u590D\u4E3A\u9ED8\u8BA4\u503C\uFF0C\u66FF\u6362\u4F60\u5F53\u524D\u7684\u6392\u7248\u8C03\u6574\u3002",
   "aria.mode": "\u8BBE\u7F6E\u6A21\u5F0F",
   "aria.sections": "\u8BBE\u7F6E\u5206\u533A",
+  "aria.groups": "\u8BBE\u7F6E\u5206\u7EC4",
+  "aria.scrollLeft": "\u5411\u5DE6\u6EDA\u52A8\u6807\u7B7E",
+  "aria.scrollRight": "\u5411\u53F3\u6EDA\u52A8\u6807\u7B7E",
+  "search.fieldWithMode": "{name}\uFF08{mode}\uFF09",
   "actions.resetSection": "\u6062\u590D\u672C\u533A\u9ED8\u8BA4\u503C",
   "aria.headingLevel": "\u6807\u9898\u7EA7\u522B",
+  "short.headings": "\u5404\u7EA7\u6807\u9898",
+  "short.decorationLevels": "\u5404\u7EA7\u9AD8\u5EA6\u4E0E\u8865\u507F",
+  "short.calloutAppearance": "\u5916\u89C2\u4E0E\u5916\u8FB9\u8DDD",
+  "short.calloutTitle": "\u6807\u9898\u680F",
+  "short.calloutSpecialTitle": "\u7279\u6B8A\u6807\u9898",
+  "short.calloutBody": "\u6B63\u6587\u4E0E\u5217\u8868",
+  "short.calloutHr": "\u5206\u9694\u7EBF",
+  "short.calloutEmbeds": "\u5D4C\u5165\u5F0F\u5185\u5BB9",
+  "short.calloutTable": "\u8868\u683C",
+  "short.imageSize": "\u5C3A\u5BF8\u4E0E\u5916\u89C2",
   "body.group": "\u6B63\u6587\u6392\u7248",
   "body.groupDesc": "\u666E\u901A\u6B63\u6587\u884C\u9AD8\u3001\u6BB5\u843D\u6216\u7A7A\u884C\u9AD8\u5EA6\u8BBE\u7F6E\u3002",
   "body.lineHeight": "\u6B63\u6587\u884C\u9AD8",
@@ -1788,8 +1816,22 @@ var translations2 = {
   "resetAll.description": "\u9019\u6703\u5C07\u7DE8\u8F2F\u8207\u95B1\u8B80\u5169\u5957\u8A2D\u5B9A\u53CA\u6240\u6709\u6A21\u7D44\u958B\u95DC\u9084\u539F\u70BA\u9810\u8A2D\u503C\uFF0C\u53D6\u4EE3\u4F60\u76EE\u524D\u7684\u6392\u7248\u8ABF\u6574\u3002",
   "aria.mode": "\u8A2D\u5B9A\u6A21\u5F0F",
   "aria.sections": "\u8A2D\u5B9A\u5206\u5340",
+  "aria.groups": "\u8A2D\u5B9A\u5206\u7D44",
+  "aria.scrollLeft": "\u5411\u5DE6\u6372\u52D5\u5206\u9801",
+  "aria.scrollRight": "\u5411\u53F3\u6372\u52D5\u5206\u9801",
+  "search.fieldWithMode": "{name}\uFF08{mode}\uFF09",
   "actions.resetSection": "\u9084\u539F\u6B64\u5340\u9810\u8A2D\u503C",
   "aria.headingLevel": "\u6A19\u984C\u5C64\u7D1A",
+  "short.headings": "\u5404\u5C64\u7D1A\u6A19\u984C",
+  "short.decorationLevels": "\u5404\u5C64\u7D1A\u9AD8\u5EA6\u8207\u88DC\u511F",
+  "short.calloutAppearance": "\u5916\u89C0\u8207\u5916\u8DDD",
+  "short.calloutTitle": "\u6A19\u984C\u5217",
+  "short.calloutSpecialTitle": "\u7279\u6B8A\u6A19\u984C",
+  "short.calloutBody": "\u5167\u6587\u8207\u6E05\u55AE",
+  "short.calloutHr": "\u5206\u9694\u7DDA",
+  "short.calloutEmbeds": "\u5D4C\u5165\u5F0F\u5167\u5BB9",
+  "short.calloutTable": "\u8868\u683C",
+  "short.imageSize": "\u5C3A\u5BF8\u8207\u5916\u89C0",
   "body.group": "\u5167\u6587\u6392\u7248",
   "body.groupDesc": "\u4E00\u822C\u5167\u6587\u884C\u9AD8\u3001\u6BB5\u843D\u9593\u8DDD\u8207\u7A7A\u767D\u884C\u9AD8\u5EA6\u8A2D\u5B9A\u3002",
   "body.lineHeight": "\u5167\u6587\u884C\u9AD8",
@@ -2097,8 +2139,22 @@ var translations3 = {
   "resetAll.description": "\u4E21\u30D3\u30E5\u30FC\u306E\u8A2D\u5B9A\u3068\u3059\u3079\u3066\u306E\u30E2\u30B8\u30E5\u30FC\u30EB\u5207\u308A\u66FF\u3048\u3092\u521D\u671F\u5024\u306B\u623B\u3057\u3001\u73FE\u5728\u306E\u30EC\u30A4\u30A2\u30A6\u30C8\u8ABF\u6574\u3092\u7F6E\u304D\u63DB\u3048\u307E\u3059\u3002",
   "aria.mode": "\u8A2D\u5B9A\u5BFE\u8C61\u306E\u30D3\u30E5\u30FC",
   "aria.sections": "\u8A2D\u5B9A\u30AB\u30C6\u30B4\u30EA\u30FC",
+  "aria.groups": "\u8A2D\u5B9A\u30B0\u30EB\u30FC\u30D7",
+  "aria.scrollLeft": "\u30BF\u30D6\u3092\u5DE6\u3078\u30B9\u30AF\u30ED\u30FC\u30EB",
+  "aria.scrollRight": "\u30BF\u30D6\u3092\u53F3\u3078\u30B9\u30AF\u30ED\u30FC\u30EB",
+  "search.fieldWithMode": "{name}\uFF08{mode}\uFF09",
   "actions.resetSection": "\u3053\u306E\u30AB\u30C6\u30B4\u30EA\u30FC\u3092\u30EA\u30BB\u30C3\u30C8",
   "aria.headingLevel": "\u898B\u51FA\u3057\u30EC\u30D9\u30EB",
+  "short.headings": "\u5404\u898B\u51FA\u3057",
+  "short.decorationLevels": "\u5404\u30EC\u30D9\u30EB\u306E\u9AD8\u3055",
+  "short.calloutAppearance": "\u5916\u89B3\u3068\u4F59\u767D",
+  "short.calloutTitle": "\u30BF\u30A4\u30C8\u30EB\u30D0\u30FC",
+  "short.calloutSpecialTitle": "\u7279\u6B8A\u30BF\u30A4\u30C8\u30EB",
+  "short.calloutBody": "\u672C\u6587\u3068\u30EA\u30B9\u30C8",
+  "short.calloutHr": "\u6C34\u5E73\u7DDA",
+  "short.calloutEmbeds": "\u57CB\u3081\u8FBC\u307F",
+  "short.calloutTable": "\u8868",
+  "short.imageSize": "\u30B5\u30A4\u30BA\u3068\u5916\u89B3",
   "body.group": "\u672C\u6587\u306E\u66F8\u5F0F",
   "body.groupDesc": "\u901A\u5E38\u306E\u672C\u6587\u306E\u884C\u306E\u9AD8\u3055\u3001\u6BB5\u843D\u9593\u9694\u3001\u7A7A\u884C\u306E\u9AD8\u3055\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
   "body.lineHeight": "\u672C\u6587\u306E\u884C\u306E\u9AD8\u3055",
@@ -2636,7 +2692,7 @@ function isPortraitMermaid(width, height, portraitAspectRatio) {
 }
 
 // src/settings-tab.ts
-var import_obsidian4 = require("obsidian");
+var import_obsidian5 = require("obsidian");
 
 // src/settings-catalog.ts
 function getModeLabels(t) {
@@ -2693,6 +2749,15 @@ function inferNumberOptions(path, mode) {
   }
   return { unit, min: allowsNegative ? -10 : 0, max: 100, step: 0.01 };
 }
+function getGroupTabLabel(group) {
+  return group.shortLabel ?? group.title;
+}
+function resolveActiveGroupId(groups, preferredGroupId) {
+  if (preferredGroupId !== void 0 && groups.some((group) => group.id === preferredGroupId)) {
+    return preferredGroupId;
+  }
+  return groups[0]?.id ?? null;
+}
 var SettingsCatalog = class {
   constructor(t, mode, options = {}) {
     this.t = t;
@@ -2735,14 +2800,19 @@ var SettingsCatalog = class {
     }
     return panel;
   }
-  addGroup(groups, title, description, infoBox) {
+  addGroup(groups, id, title, description, options) {
     const fields = [];
-    groups.push(infoBox === void 0 ? { title, description, fields } : { title, description, infoBox, fields });
+    const group = { id, title, description, fields };
+    if (options?.shortLabel !== void 0) group.shortLabel = options.shortLabel;
+    if (options?.infoBox !== void 0) group.infoBox = options.infoBox;
+    groups.push(group);
     return fields;
   }
-  addHeadingGroup(groups, title, description, context) {
+  addHeadingGroup(groups, id, title, description, context, shortLabel) {
     const levels = { h1: [], h2: [], h3: [], h4: [], h5: [], h6: [] };
-    groups.push({ title, description, context, levels });
+    const group = { id, title, description, context, levels };
+    if (shortLabel !== void 0) group.shortLabel = shortLabel;
+    groups.push(group);
     return levels;
   }
   addNumber(fields, path, name, description, options = {}, disabled = false) {
@@ -2760,14 +2830,14 @@ var SettingsCatalog = class {
   }
   renderBodySection(container) {
     const content = container;
-    const bodyCard = this.addGroup(content, this.t("body.group"), this.t("body.groupDesc"));
+    const bodyCard = this.addGroup(content, "body", this.t("body.group"), this.t("body.groupDesc"));
     this.addNumber(bodyCard, ["body", "lineHeight"], this.t("body.lineHeight"), this.t("body.lineHeightDesc"));
     if (this.mode === "edit") {
       this.addNumber(bodyCard, ["body", "emptyLineHeightEm"], this.t("body.emptyLine"), this.t("body.emptyLineDesc"));
     } else {
       this.addNumber(bodyCard, ["body", "paragraphSpacingEm"], this.t("body.paragraphSpacing"), this.t("body.paragraphSpacingDesc"));
     }
-    const listCard = this.addGroup(content, this.t("list.group"), this.t("list.groupDesc"));
+    const listCard = this.addGroup(content, "list", this.t("list.group"), this.t("list.groupDesc"));
     this.addNumber(listCard, ["body", "listItemStartEm"], this.t("list.itemTop"), this.t("body.listItemTopDesc"));
     this.addNumber(listCard, ["body", "listItemEndEm"], this.t("list.itemBottom"), this.t("body.listItemBottomDesc"));
     this.addNumber(listCard, ["body", "listBlockStartEm"], this.t("list.blockTop"), this.t("body.listBlockTopDesc"));
@@ -2776,14 +2846,16 @@ var SettingsCatalog = class {
   renderHeadingsSection(container) {
     const content = container;
     if (this.mode === "edit") {
-      const firstHeadingCard = this.addGroup(content, this.t("headings.firstLine"), this.t("headings.firstLineDesc"));
+      const firstHeadingCard = this.addGroup(content, "firstLine", this.t("headings.firstLine"), this.t("headings.firstLineDesc"));
       this.addNumber(firstHeadingCard, ["headingDecoration", "firstHeadingPaddingTopPx"], this.t("headings.firstTop"), this.t("headings.firstTopDesc"));
     }
     const levels = this.addHeadingGroup(
       content,
+      "headings",
       this.t("headings.group"),
       this.t("headings.groupDesc"),
-      "headings"
+      "headings",
+      this.t("short.headings")
     );
     for (const level of HEADING_LEVELS) {
       const fieldsContainer = levels[level];
@@ -2794,7 +2866,7 @@ var SettingsCatalog = class {
   }
   renderHeadingDecorationSection(container) {
     const content = container;
-    const appearanceCard = this.addGroup(content, this.t("decoration.group"), this.t("decoration.groupDesc"));
+    const appearanceCard = this.addGroup(content, "appearance", this.t("decoration.group"), this.t("decoration.groupDesc"));
     this.addNumber(appearanceCard, ["headingDecoration", "leftPx"], this.t("decoration.left"), this.t("decoration.leftDesc"));
     this.addNumber(appearanceCard, ["headingDecoration", "widthPx"], this.t("decoration.width"), this.t("decoration.widthDesc"));
     this.addNumber(appearanceCard, ["headingDecoration", "radiusPx"], this.t("decoration.radius"), this.t("decoration.radiusDesc"));
@@ -2804,9 +2876,11 @@ var SettingsCatalog = class {
     }
     const levels = this.addHeadingGroup(
       content,
+      "levels",
       this.t("decoration.levels"),
       this.t("decoration.levelsDesc"),
-      "headingDecoration"
+      "headingDecoration",
+      this.t("short.decorationLevels")
     );
     for (const level of HEADING_LEVELS) {
       const fieldsContainer = levels[level];
@@ -2816,29 +2890,37 @@ var SettingsCatalog = class {
   }
   renderCalloutSection(container) {
     const content = container;
-    const appearanceCard = this.addGroup(content, this.t("callout.appearance"), this.t("callout.appearanceDesc"));
+    const appearanceCard = this.addGroup(content, "appearance", this.t("callout.appearance"), this.t("callout.appearanceDesc"), {
+      shortLabel: this.t("short.calloutAppearance")
+    });
     this.addNumber(appearanceCard, ["callout", "radiusPx"], this.t("callout.radius"), this.t("callout.radiusDesc"));
     this.addNumber(appearanceCard, ["callout", "marginTopPx"], this.t("callout.marginTop"), this.t("callout.marginTopDesc"));
     this.addNumber(appearanceCard, ["callout", "marginBottomPx"], this.t("callout.marginBottom"), this.t("callout.marginBottomDesc"));
     this.addNumber(appearanceCard, ["callout", "nestedMarginTopPx"], this.t("callout.nestedMarginTop"), this.t("callout.nestedMarginTopDesc"));
     this.addNumber(appearanceCard, ["callout", "nestedMarginBottomPx"], this.t("callout.nestedMarginBottom"), this.t("callout.nestedMarginBottomDesc"));
-    const paddingCard = this.addGroup(content, this.t("callout.padding"), this.t("callout.paddingDesc"));
+    const paddingCard = this.addGroup(content, "padding", this.t("callout.padding"), this.t("callout.paddingDesc"));
     this.addNumber(paddingCard, ["callout", "paddingTopPx"], this.t("callout.paddingTop"), this.t("callout.paddingTopDesc"));
     this.addNumber(paddingCard, ["callout", "paddingBottomPx"], this.t("callout.paddingBottom"), this.t("callout.paddingBottomDesc"));
     this.addNumber(paddingCard, ["callout", "paddingLeftPx"], this.t("callout.paddingLeft"), this.t("callout.paddingLeftDesc"));
     this.addNumber(paddingCard, ["callout", "paddingRightPx"], this.t("callout.paddingRight"), this.t("callout.paddingRightDesc"));
-    const titleCard = this.addGroup(content, this.t("callout.title"), this.t("callout.titleDesc"));
+    const titleCard = this.addGroup(content, "title", this.t("callout.title"), this.t("callout.titleDesc"), {
+      shortLabel: this.t("short.calloutTitle")
+    });
     this.addNumber(titleCard, ["callout", "titleLineHeight"], this.t("callout.titleLineHeight"), this.t("callout.titleLineHeightDesc"));
     this.addNumber(titleCard, ["callout", "titlePaddingTopEm"], this.t("callout.titleTop"), this.t("callout.titleTopDesc"));
     this.addNumber(titleCard, ["callout", "titlePaddingBottomEm"], this.t("callout.titleBottom"), this.t("callout.titleBottomDesc"));
     this.addNumber(titleCard, ["callout", "titlePaddingLeftPx"], this.t("callout.titleLeft"), this.t("callout.titleLeftDesc"));
     this.addNumber(titleCard, ["callout", "titlePaddingRightPx"], this.t("callout.titleRight"), this.t("callout.titleRightDesc"));
-    const specialTitleCard = this.addGroup(content, this.t("callout.specialTitle"), this.t("callout.specialTitleDesc"));
+    const specialTitleCard = this.addGroup(content, "specialTitle", this.t("callout.specialTitle"), this.t("callout.specialTitleDesc"), {
+      shortLabel: this.t("short.calloutSpecialTitle")
+    });
     this.addNumber(specialTitleCard, ["callout", "titleOnlyPaddingTopEm"], this.t("callout.titleOnlyTop"), this.t("callout.titleOnlyTopDesc"));
     this.addNumber(specialTitleCard, ["callout", "titleOnlyPaddingBottomEm"], this.t("callout.titleOnlyBottom"), this.t("callout.titleOnlyBottomDesc"));
     this.addNumber(specialTitleCard, ["callout", "collapsedPaddingTopEm"], this.t("callout.collapsedTop"), this.t("callout.collapsedTopDesc"));
     this.addNumber(specialTitleCard, ["callout", "collapsedPaddingBottomEm"], this.t("callout.collapsedBottom"), this.t("callout.collapsedBottomDesc"));
-    const bodyCard = this.addGroup(content, this.t("context.bodyGroup"), this.t("callout.bodyDesc"));
+    const bodyCard = this.addGroup(content, "body", this.t("context.bodyGroup"), this.t("callout.bodyDesc"), {
+      shortLabel: this.t("short.calloutBody")
+    });
     this.addNumber(bodyCard, ["callout", "paragraphLineHeight"], this.t("context.lineHeight"), this.t("callout.lineHeightDesc"));
     this.addNumber(bodyCard, ["callout", "paragraphSpacingEm"], this.t("context.paragraphSpacing"), this.t("callout.paragraphSpacingDesc"));
     this.addNumber(bodyCard, ["callout", "listItemStartEm"], this.t("list.itemTop"), this.t("callout.listItemTopDesc"));
@@ -2846,33 +2928,53 @@ var SettingsCatalog = class {
     this.addNumber(bodyCard, ["callout", "listBlockStartEm"], this.t("list.blockTop"), this.t("callout.listBlockTopDesc"));
     this.addNumber(bodyCard, ["callout", "listBlockEndEm"], this.t("list.blockBottom"), this.t("callout.listBlockBottomDesc"));
     this.addNumber(bodyCard, ["callout", "lastListEndEm"], this.t("callout.lastList"), this.t("callout.lastListDesc"));
-    const hrCard = this.addGroup(content, this.t("callout.hr"), this.t("callout.hrDesc"));
+    const hrCard = this.addGroup(content, "hr", this.t("callout.hr"), this.t("callout.hrDesc"), {
+      shortLabel: this.t("short.calloutHr")
+    });
     this.addNumber(hrCard, ["callout", "hrMarginTopEm"], this.t("callout.hrMarginTop"), this.t("callout.hrMarginTopDesc"));
     this.addNumber(hrCard, ["callout", "hrMarginBottomEm"], this.t("callout.hrMarginBottom"), this.t("callout.hrMarginBottomDesc"));
     this.renderCalloutEmbedFields(content);
-    const calloutTableCard = this.renderTableFields(content, ["callout", "table"], this.t("callout.table"), this.t("callout.tableDesc"));
+    const calloutTableCard = this.renderTableFields(
+      content,
+      "table",
+      ["callout", "table"],
+      this.t("callout.table"),
+      this.t("callout.tableDesc"),
+      this.t("short.calloutTable")
+    );
     this.addNumber(calloutTableCard, ["callout", "lastTableEndPx"], this.t("callout.lastTable"), this.t("callout.lastTableDesc"), { min: -64 });
     this.renderContextHeadings(content, "callout", this.mode === "read");
   }
   renderBlockquoteSection(container) {
     const content = container;
-    const bodyCard = this.addGroup(content, this.t("context.bodyGroup"), this.t("blockquote.bodyDesc"));
+    const bodyCard = this.addGroup(content, "body", this.t("context.bodyGroup"), this.t("blockquote.bodyDesc"), {
+      shortLabel: this.t("short.calloutBody")
+    });
     this.addNumber(bodyCard, ["blockquote", "paragraphLineHeight"], this.t("context.lineHeight"), this.t("blockquote.lineHeightDesc"));
     this.addNumber(bodyCard, ["blockquote", "paragraphSpacingEm"], this.t("context.paragraphSpacing"), this.t("blockquote.paragraphSpacingDesc"));
     this.addNumber(bodyCard, ["blockquote", "listItemStartEm"], this.t("list.itemTop"), this.t("blockquote.listItemTopDesc"));
     this.addNumber(bodyCard, ["blockquote", "listItemEndEm"], this.t("list.itemBottom"), this.t("blockquote.listItemBottomDesc"));
     this.addNumber(bodyCard, ["blockquote", "listBlockStartEm"], this.t("list.blockTop"), this.t("blockquote.listBlockTopDesc"));
     this.addNumber(bodyCard, ["blockquote", "listBlockEndEm"], this.t("list.blockBottom"), this.t("blockquote.listBlockBottomDesc"));
-    this.renderTableFields(content, ["blockquote", "table"], this.t("blockquote.table"), this.t("blockquote.tableDesc"));
+    this.renderTableFields(
+      content,
+      "table",
+      ["blockquote", "table"],
+      this.t("blockquote.table"),
+      this.t("blockquote.tableDesc"),
+      this.t("short.calloutTable")
+    );
     this.renderContextHeadings(content, "blockquote", false);
   }
   renderContextHeadings(container, context, bottomUsesPx) {
     const label = context === "callout" ? "Callout" : this.t("context.blockquote");
     const levels = this.addHeadingGroup(
       container,
+      "headings",
       this.t("context.headings", { context: label }),
       this.t("context.headingsDesc", { context: label }),
-      `${context}-headings`
+      `${context}-headings`,
+      this.t("short.headings")
     );
     for (const level of HEADING_LEVELS) {
       const fieldsContainer = levels[level];
@@ -2886,17 +2988,19 @@ var SettingsCatalog = class {
   renderImageSection(container) {
     const content = container;
     this.renderImageFields(content, ["image"], this.t("image.group"), this.t("image.groupDesc"));
-    const embedsCard = this.addGroup(content, this.t("embeds.group"), this.t("embeds.groupDesc"));
+    const embedsCard = this.addGroup(content, "embeds", this.t("embeds.group"), this.t("embeds.groupDesc"));
     this.addToggle(embedsCard, ["embeds", "mediaEnabled"], this.t("embeds.media"), this.t("embeds.mediaDesc"));
     this.addToggle(embedsCard, ["embeds", "genericEnabled"], this.t("embeds.generic"), this.t("embeds.genericDesc"));
-    const imageBgCard = this.addGroup(content, this.t("imageBg.group"), this.t("imageBg.groupDesc"));
+    const imageBgCard = this.addGroup(content, "imageBackground", this.t("imageBg.group"), this.t("imageBg.groupDesc"));
     this.addToggle(imageBgCard, ["imageBackground", "enabled"], this.t("imageBg.enabled"), this.t("imageBg.enabledDesc"));
     this.addImageBackgroundSlot(imageBgCard, "dark", this.t("imageBg.dark"), this.t("imageBg.darkDesc"));
     this.addImageBackgroundSlot(imageBgCard, "light", this.t("imageBg.light"), this.t("imageBg.lightDesc"));
     this.addImageBackgroundSlot(imageBgCard, "corsFallback", this.t("imageBg.corsFallback"), this.t("imageBg.corsFallbackDesc"));
   }
   renderCalloutEmbedFields(container) {
-    const card = this.addGroup(container, this.t("callout.image"), this.t("callout.imageDesc"));
+    const card = this.addGroup(container, "embeds", this.t("callout.image"), this.t("callout.imageDesc"), {
+      shortLabel: this.t("short.calloutEmbeds")
+    });
     this.addNumber(card, ["callout", "image", "maxWidthPct"], this.t("image.maxWidth"), this.t("image.maxWidthDesc"));
     this.addNumber(card, ["callout", "image", "radiusPx"], this.t("image.radius"), this.t("image.radiusDesc"));
     this.addNumber(card, ["callout", "embedMarginTopPx"], this.t("callout.embedMarginTop"), this.t("callout.embedMarginTopDesc"));
@@ -2904,7 +3008,9 @@ var SettingsCatalog = class {
     this.addNumber(card, ["callout", "lastEmbedEndPx"], this.t("callout.lastEmbed"), this.t("callout.lastEmbedDesc"), { min: -64 });
   }
   renderImageFields(container, prefix, label, description) {
-    const card = this.addGroup(container, label, description);
+    const card = this.addGroup(container, "size", label, description, {
+      shortLabel: this.t("short.imageSize")
+    });
     this.addNumber(card, [...prefix, "maxWidthPct"], this.t("image.maxWidth"), this.t("image.maxWidthDesc"));
     this.addNumber(card, [...prefix, "radiusPx"], this.t("image.radius"), this.t("image.radiusDesc"));
     this.addNumber(card, [...prefix, "marginTopPx"], this.t("image.marginTop"), this.t(this.mode === "edit" ? "image.marginTopEditDesc" : "image.marginTopReadDesc"), { min: 0 });
@@ -2914,9 +3020,10 @@ var SettingsCatalog = class {
     const content = container;
     const card = this.addGroup(
       content,
+      "mermaid",
       this.t("mermaid.group"),
       this.t("mermaid.groupDesc"),
-      this.nativeMermaidZoom ? this.t("mermaid.landscapeWidthDisabledNotice") : void 0
+      this.nativeMermaidZoom ? { infoBox: this.t("mermaid.landscapeWidthDisabledNotice") } : void 0
     );
     this.addNumber(card, ["mermaid", "portraitMaxWidthPct"], this.t("mermaid.portraitWidth"), this.t("mermaid.portraitWidthDesc"));
     this.addNumber(card, ["mermaid", "portraitAspectRatio"], this.t("mermaid.portraitRatio"), this.t("mermaid.portraitRatioDesc"), { min: 0.05, max: 5, step: 0.05 });
@@ -2931,10 +3038,16 @@ var SettingsCatalog = class {
   }
   renderTableSection(container) {
     const content = container;
-    this.renderTableFields(content, ["table"], this.t("table.group"), this.t("table.groupDesc"));
+    this.renderTableFields(content, "table", ["table"], this.t("table.group"), this.t("table.groupDesc"));
   }
-  renderTableFields(container, prefix, label, description) {
-    const card = this.addGroup(container, label, description);
+  renderTableFields(container, id, prefix, label, description, shortLabel) {
+    const card = this.addGroup(
+      container,
+      id,
+      label,
+      description,
+      shortLabel === void 0 ? void 0 : { shortLabel }
+    );
     this.addNumber(card, [...prefix, "fontSizePx"], this.t("table.fontSize"), this.t("table.fontSizeDesc"), { min: 1, max: 128, step: 0.5 });
     this.addNumber(card, [...prefix, "lineHeight"], this.t("table.lineHeight"), this.t("table.lineHeightDesc"));
     this.addNumber(card, [...prefix, "emptyLineHeightEm"], this.t("table.emptyLine"), this.t("table.emptyLineDesc"));
@@ -2948,7 +3061,7 @@ var SettingsCatalog = class {
   }
   renderCodeBlockSection(container) {
     const content = container;
-    const card = this.addGroup(content, this.t("code.group"), this.t("code.groupDesc"));
+    const card = this.addGroup(content, "codeBlock", this.t("code.group"), this.t("code.groupDesc"));
     this.addNumber(card, ["codeBlock", "lineHeight"], this.t("code.lineHeight"), this.t("code.lineHeightDesc"));
     if (this.mode === "edit") {
       this.addNumber(card, ["codeBlock", "innerSpacingEm"], this.t("code.emptyLine"), this.t("code.emptyLineDesc"));
@@ -2959,12 +3072,18 @@ var SettingsCatalog = class {
   }
   renderHeadingGapSection(container) {
     const content = container;
-    this.renderHeadingGapGroup(content, "body", this.t("context.body"));
-    this.renderHeadingGapGroup(content, "callout", "Callout");
-    this.renderHeadingGapGroup(content, "blockquote", this.t("context.quote"));
+    this.renderHeadingGapGroup(content, "body", this.t("context.body"), this.t("context.body"));
+    this.renderHeadingGapGroup(content, "callout", "Callout", "Callout");
+    this.renderHeadingGapGroup(content, "blockquote", this.t("context.quote"), this.t("context.blockquote"));
   }
-  renderHeadingGapGroup(container, context, label) {
-    const card = this.addGroup(container, this.t("gap.group", { context: label }), this.t("gap.groupDesc", { context: label }));
+  renderHeadingGapGroup(container, context, label, shortLabel) {
+    const card = this.addGroup(
+      container,
+      `gap-${context}`,
+      this.t("gap.group", { context: label }),
+      this.t("gap.groupDesc", { context: label }),
+      { shortLabel }
+    );
     if (context === "body") {
       const bodyFields = [
         ["emptyLineEm", this.t("gap.emptyLine"), this.t("gap.emptyLineDesc")],
@@ -3001,35 +3120,1175 @@ var SettingsCatalog = class {
   }
 };
 
+// src/settings-tabs-ui.ts
+var import_obsidian4 = require("obsidian");
+var MODIFIER_KEYS = /* @__PURE__ */ new Set(["Shift", "Control", "Alt", "Meta", "CapsLock"]);
+var documentModality = /* @__PURE__ */ new WeakMap();
+var installedDocs = /* @__PURE__ */ new WeakSet();
+function ensureFocusModalityTracking(doc) {
+  if (!doc || typeof doc.addEventListener !== "function" || installedDocs.has(doc)) {
+    return;
+  }
+  installedDocs.add(doc);
+  documentModality.set(doc, false);
+  doc.addEventListener(
+    "keydown",
+    (event) => {
+      if (!MODIFIER_KEYS.has(event.key)) {
+        documentModality.set(doc, true);
+      }
+    },
+    true
+  );
+  const markPointer = () => {
+    documentModality.set(doc, false);
+  };
+  doc.addEventListener("pointerdown", markPointer, true);
+  doc.addEventListener("mousedown", markPointer, true);
+}
+function isKeyboardFocus(doc) {
+  return doc ? documentModality.get(doc) === true : false;
+}
+function prefersReducedMotion(win) {
+  if (!win || typeof win.matchMedia !== "function") return false;
+  try {
+    return win.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    return false;
+  }
+}
+function isRtl(el, win) {
+  if (!win || typeof win.getComputedStyle !== "function") return false;
+  try {
+    return win.getComputedStyle(el).direction === "rtl";
+  } catch {
+    return false;
+  }
+}
+function measureRelativeRect(container, item) {
+  if (typeof container.getBoundingClientRect !== "function" || typeof item.getBoundingClientRect !== "function") {
+    return null;
+  }
+  const outer = container.getBoundingClientRect();
+  const inner = item.getBoundingClientRect();
+  if (!(outer.width > 0 && outer.height > 0 && inner.width > 0 && inner.height > 0)) {
+    return null;
+  }
+  const clientLeft = typeof container.clientLeft === "number" ? container.clientLeft : 0;
+  const clientTop = typeof container.clientTop === "number" ? container.clientTop : 0;
+  const scrollLeft = typeof container.scrollLeft === "number" ? container.scrollLeft : 0;
+  const scrollTop = typeof container.scrollTop === "number" ? container.scrollTop : 0;
+  return {
+    x: inner.left - outer.left - clientLeft + scrollLeft,
+    y: inner.top - outer.top - clientTop + scrollTop,
+    width: inner.width,
+    height: inner.height
+  };
+}
+function setNodeAttribute(el, name, value) {
+  if (typeof el.setAttribute !== "function") return;
+  if (value === null) {
+    el.removeAttribute?.(name);
+  } else {
+    el.setAttribute(name, value);
+  }
+}
+function createDomElement(parent, tag, options) {
+  const anyParent = parent;
+  if (typeof anyParent.createEl === "function") {
+    return anyParent.createEl(tag, options);
+  }
+  const doc = parent.ownerDocument;
+  const el = doc.createElement(tag);
+  if (options?.cls) el.className = options.cls;
+  if (options?.text !== void 0) el.textContent = options.text;
+  if (options?.attr) {
+    for (const [k, v] of Object.entries(options.attr)) {
+      el.setAttribute(k, v);
+    }
+  }
+  parent.appendChild(el);
+  return el;
+}
+function createLabelStack(parent, label) {
+  const stack = createDomElement(parent, "span", { cls: "rl-label-stack" });
+  const labelEl = createDomElement(stack, "span", { cls: "rl-label", text: label });
+  const ghostEl = createDomElement(stack, "span", {
+    cls: "rl-label-ghost",
+    text: label,
+    attr: { "aria-hidden": "true" }
+  });
+  return { labelEl, ghostEl };
+}
+function resolveNavDirection(event, rtl) {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) {
+    return null;
+  }
+  switch (event.key) {
+    case "Home":
+      return "first";
+    case "End":
+      return "last";
+    case "ArrowLeft":
+      return rtl ? "next" : "prev";
+    case "ArrowRight":
+      return rtl ? "prev" : "next";
+    default:
+      return null;
+  }
+}
+function scrollChildIntoView(list, item, reduced) {
+  if (typeof list.clientWidth !== "number" || typeof list.scrollWidth !== "number") return;
+  if (list.scrollWidth <= list.clientWidth + 1) return;
+  const rect = measureRelativeRect(list, item);
+  if (!rect) return;
+  const margin = 36;
+  const visibleLeft = list.scrollLeft + margin;
+  const visibleRight = list.scrollLeft + list.clientWidth - margin;
+  let nextScrollLeft = null;
+  if (rect.x < visibleLeft) {
+    nextScrollLeft = Math.max(0, rect.x - margin);
+  } else if (rect.x + rect.width > visibleRight) {
+    nextScrollLeft = Math.min(list.scrollWidth - list.clientWidth, rect.x + rect.width - list.clientWidth + margin);
+  }
+  if (nextScrollLeft === null) return;
+  if (typeof list.scrollTo === "function") {
+    list.scrollTo({ left: nextScrollLeft, behavior: reduced ? "auto" : "smooth" });
+  } else {
+    list.scrollLeft = nextScrollLeft;
+  }
+}
+function updateScrollOverflowState(list, leftBtn, rightBtn) {
+  if (typeof list.scrollWidth !== "number" || typeof list.clientWidth !== "number") {
+    setNodeAttribute(list, "data-fade-left", null);
+    setNodeAttribute(list, "data-fade-right", null);
+    leftBtn.hidden = true;
+    rightBtn.hidden = true;
+    return;
+  }
+  const maxScroll = Math.max(0, list.scrollWidth - list.clientWidth);
+  const canLeft = maxScroll > 1 && list.scrollLeft > 1;
+  const canRight = maxScroll > 1 && list.scrollLeft < maxScroll - 1;
+  setNodeAttribute(list, "data-fade-left", canLeft ? "true" : null);
+  setNodeAttribute(list, "data-fade-right", canRight ? "true" : null);
+  leftBtn.hidden = !canLeft;
+  rightBtn.hidden = !canRight;
+}
+function createSegmentedControl(options) {
+  const { container, ariaLabel, items, onChange, cls } = options;
+  const doc = container.ownerDocument;
+  const win = doc?.defaultView ?? null;
+  ensureFocusModalityTracking(doc);
+  const root = createDomElement(container, "div", {
+    cls: `rl-segmented rl-settings-mode-switch${cls ? ` ${cls}` : ""}`,
+    attr: {
+      role: "radiogroup",
+      "aria-orientation": "horizontal",
+      "aria-label": ariaLabel
+    }
+  });
+  const thumb = createDomElement(root, "div", {
+    cls: "rl-segmented__thumb",
+    attr: { "aria-hidden": "true", "data-animate": "false" }
+  });
+  let currentValue = options.value;
+  let destroyed = false;
+  let rafId = null;
+  let retryCount = 0;
+  const maxRetries = 15;
+  const buttons = /* @__PURE__ */ new Map();
+  const orderedValues = [];
+  const cleanups = [];
+  const applyThumb = (animate) => {
+    if (destroyed) return false;
+    const activeBtn = buttons.get(currentValue);
+    const rect = activeBtn ? measureRelativeRect(root, activeBtn) : null;
+    if (!rect) {
+      setNodeAttribute(root, "data-indicator-ready", "false");
+      thumb.style.opacity = "0";
+      return false;
+    }
+    setNodeAttribute(root, "data-indicator-ready", "true");
+    const shouldAnimate = animate && !prefersReducedMotion(win);
+    setNodeAttribute(thumb, "data-animate", shouldAnimate ? "true" : "false");
+    thumb.style.opacity = "1";
+    thumb.style.width = `${rect.width}px`;
+    thumb.style.transform = `translate3d(${rect.x}px, 0, 0)`;
+    return true;
+  };
+  const queueMeasure = (animate) => {
+    if (destroyed) return;
+    if (rafId !== null && win && typeof win.cancelAnimationFrame === "function") {
+      win.cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    if (win && typeof win.requestAnimationFrame === "function") {
+      rafId = win.requestAnimationFrame(() => {
+        rafId = null;
+        if (!applyThumb(animate) && retryCount < maxRetries) {
+          retryCount++;
+          queueMeasure(false);
+        }
+      });
+    } else {
+      applyThumb(animate);
+    }
+  };
+  const scheduleMeasure = (animate) => {
+    retryCount = 0;
+    queueMeasure(animate);
+  };
+  const syncButtons = () => {
+    for (const [val, btn] of buttons) {
+      const active = val === currentValue;
+      setNodeAttribute(btn, "aria-checked", String(active));
+      setNodeAttribute(btn, "data-active", active ? "true" : "false");
+      btn.tabIndex = active ? 0 : -1;
+      if (btn.classList) {
+        btn.classList.toggle("rl-settings-mode-active", active);
+      }
+    }
+  };
+  for (const item of items) {
+    orderedValues.push(item.value);
+    const button = createDomElement(root, "button", {
+      cls: "rl-segmented__item rl-settings-mode-button",
+      attr: {
+        type: "button",
+        role: "radio",
+        "aria-checked": String(item.value === currentValue),
+        "data-active": String(item.value === currentValue)
+      }
+    });
+    const content = createDomElement(button, "span", { cls: "rl-segmented__content" });
+    createLabelStack(content, item.label);
+    buttons.set(item.value, button);
+    const onClick = () => {
+      if (destroyed || item.value === currentValue) return;
+      currentValue = item.value;
+      syncButtons();
+      applyThumb(true);
+      onChange(item.value);
+    };
+    const onFocus = () => {
+      setNodeAttribute(button, "data-focus-visible", isKeyboardFocus(doc) ? "true" : null);
+    };
+    const onBlur = () => {
+      setNodeAttribute(button, "data-focus-visible", null);
+    };
+    const onKeyDown = (event) => {
+      if (destroyed) return;
+      const step = resolveNavDirection(event, isRtl(root, win));
+      if (step !== null && orderedValues.length > 0) {
+        event.preventDefault();
+        const idx = orderedValues.indexOf(item.value);
+        let nextIdx;
+        if (step === "first") nextIdx = 0;
+        else if (step === "last") nextIdx = orderedValues.length - 1;
+        else if (step === "prev") nextIdx = (idx - 1 + orderedValues.length) % orderedValues.length;
+        else nextIdx = (idx + 1) % orderedValues.length;
+        const nextVal = orderedValues[nextIdx];
+        if (nextVal !== void 0) {
+          currentValue = nextVal;
+          syncButtons();
+          applyThumb(true);
+          const targetBtn = buttons.get(nextVal);
+          setNodeAttribute(targetBtn, "data-focus-visible", "true");
+          targetBtn?.focus();
+          onChange(nextVal);
+        }
+        return;
+      }
+      if ((event.key === " " || event.key === "Enter") && (event.ctrlKey || event.metaKey || event.altKey)) {
+        event.preventDefault();
+      }
+    };
+    button.addEventListener("click", onClick);
+    button.addEventListener("focus", onFocus);
+    button.addEventListener("blur", onBlur);
+    button.addEventListener("keydown", onKeyDown);
+    cleanups.push(() => {
+      button.removeEventListener("click", onClick);
+      button.removeEventListener("focus", onFocus);
+      button.removeEventListener("blur", onBlur);
+      button.removeEventListener("keydown", onKeyDown);
+    });
+  }
+  syncButtons();
+  scheduleMeasure(false);
+  const ResizeObs = win && "ResizeObserver" in win ? win.ResizeObserver : void 0;
+  if (typeof ResizeObs === "function") {
+    const observer = new ResizeObs(() => applyThumb(false));
+    observer.observe(root);
+    for (const btn of buttons.values()) observer.observe(btn);
+    cleanups.push(() => observer.disconnect());
+  }
+  const fontSet = doc?.fonts;
+  if (fontSet?.ready && typeof fontSet.ready.then === "function") {
+    void fontSet.ready.then(() => {
+      if (!destroyed) scheduleMeasure(false);
+    });
+  }
+  return {
+    el: root,
+    setValue(next, opts) {
+      if (destroyed) return;
+      const changed = next !== currentValue;
+      currentValue = next;
+      syncButtons();
+      if (!applyThumb(opts?.animate ?? changed)) {
+        scheduleMeasure(false);
+      }
+      if (opts?.focus) {
+        buttons.get(next)?.focus();
+      }
+    },
+    remeasure() {
+      scheduleMeasure(false);
+    },
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      if (rafId !== null && win && typeof win.cancelAnimationFrame === "function") {
+        win.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      for (const cleanup of cleanups) cleanup();
+      cleanups.length = 0;
+    }
+  };
+}
+function createTabsControl(options) {
+  const { container, variant, size, ariaLabel, onChange } = options;
+  const doc = container.ownerDocument;
+  const win = doc?.defaultView ?? null;
+  ensureFocusModalityTracking(doc);
+  const shell = createDomElement(container, "div", {
+    cls: "rl-tabs__shell",
+    attr: { "data-variant": variant, "data-size": size }
+  });
+  const list = createDomElement(shell, "div", {
+    cls: "rl-tabs__list",
+    attr: {
+      role: "tablist",
+      "aria-orientation": "horizontal",
+      "aria-label": ariaLabel,
+      "data-variant": variant
+    }
+  });
+  const indicator = createDomElement(list, "div", {
+    cls: "rl-tabs__indicator",
+    attr: {
+      "data-variant": variant,
+      "aria-hidden": "true",
+      "data-animate": "false"
+    }
+  });
+  const makeScrollBtn = (edge, iconName, label) => {
+    const btn = createDomElement(shell, "button", {
+      cls: "rl-tabs__scroll-btn",
+      attr: {
+        type: "button",
+        "data-edge": edge,
+        "data-variant": variant,
+        tabindex: "-1",
+        "aria-hidden": "true",
+        ...label ? { title: label } : {}
+      }
+    });
+    btn.hidden = true;
+    const iconSpan = createDomElement(btn, "span", { cls: "rl-tabs__scroll-btn-icon" });
+    (0, import_obsidian4.setIcon)(iconSpan, iconName);
+    return btn;
+  };
+  const leftBtn = makeScrollBtn("left", "chevron-left", options.scrollLeftLabel);
+  const rightBtn = makeScrollBtn("right", "chevron-right", options.scrollRightLabel);
+  let currentValue = options.value;
+  let orderedEntries = [];
+  const entriesByValue = /* @__PURE__ */ new Map();
+  let destroyed = false;
+  let rafId = null;
+  let retryCount = 0;
+  const maxRetries = 15;
+  let resizeObserver = null;
+  const applyIndicator = (animate) => {
+    if (destroyed) return false;
+    const activeEntry = currentValue !== null ? entriesByValue.get(currentValue) : void 0;
+    const rect = activeEntry ? measureRelativeRect(list, activeEntry.button) : null;
+    if (!rect) {
+      setNodeAttribute(list, "data-indicator-ready", "false");
+      indicator.style.opacity = "0";
+      return false;
+    }
+    setNodeAttribute(list, "data-indicator-ready", "true");
+    const shouldAnimate = animate && !prefersReducedMotion(win);
+    setNodeAttribute(indicator, "data-animate", shouldAnimate ? "true" : "false");
+    indicator.style.opacity = "1";
+    indicator.style.width = `${rect.width}px`;
+    if (variant === "soft") {
+      indicator.style.height = `${rect.height}px`;
+      indicator.style.transform = `translate3d(${rect.x}px, ${rect.y}px, 0)`;
+    } else {
+      indicator.style.transform = `translate3d(${rect.x}px, 0, 0)`;
+    }
+    return true;
+  };
+  const syncOverflow = () => {
+    if (destroyed) return;
+    updateScrollOverflowState(list, leftBtn, rightBtn);
+  };
+  const queueMeasure = (animate) => {
+    if (destroyed) return;
+    if (rafId !== null && win && typeof win.cancelAnimationFrame === "function") {
+      win.cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    if (win && typeof win.requestAnimationFrame === "function") {
+      rafId = win.requestAnimationFrame(() => {
+        rafId = null;
+        const measured = applyIndicator(animate);
+        syncOverflow();
+        if (!measured && retryCount < maxRetries) {
+          retryCount++;
+          queueMeasure(false);
+        }
+      });
+    } else {
+      applyIndicator(animate);
+      syncOverflow();
+    }
+  };
+  const scheduleMeasure = (animate) => {
+    retryCount = 0;
+    queueMeasure(animate);
+  };
+  const syncTriggers = () => {
+    let tabStop = null;
+    for (const entry of orderedEntries) {
+      if (entry.value === currentValue) {
+        tabStop = entry.value;
+        break;
+      }
+    }
+    if (tabStop === null && orderedEntries[0] !== void 0) {
+      tabStop = orderedEntries[0].value;
+    }
+    for (const entry of orderedEntries) {
+      const active = entry.value === currentValue;
+      setNodeAttribute(entry.button, "aria-selected", String(active));
+      setNodeAttribute(entry.button, "data-active", active ? "true" : "false");
+      entry.button.tabIndex = entry.value === tabStop ? 0 : -1;
+    }
+  };
+  const selectValue = (next, focusButton, scrollVisible) => {
+    if (destroyed) return;
+    const changed = next !== currentValue;
+    currentValue = next;
+    syncTriggers();
+    applyIndicator(changed);
+    const entry = entriesByValue.get(next);
+    if (entry) {
+      if (scrollVisible) {
+        scrollChildIntoView(list, entry.button, prefersReducedMotion(win));
+      }
+      if (focusButton) {
+        setNodeAttribute(entry.button, "data-focus-visible", "true");
+        entry.button.focus();
+      }
+    }
+    syncOverflow();
+    if (changed) {
+      onChange(next);
+    }
+  };
+  const createEntry = (item) => {
+    const button = createDomElement(list, "button", {
+      cls: "rl-tabs__trigger",
+      attr: {
+        type: "button",
+        role: "tab",
+        "data-variant": variant,
+        "aria-selected": String(item.value === currentValue),
+        "data-active": String(item.value === currentValue),
+        ...item.controlsId ? { "aria-controls": item.controlsId } : {},
+        ...item.title ? { title: item.title } : {}
+      }
+    });
+    const inner = createDomElement(button, "span", { cls: "rl-tabs__trigger-inner" });
+    const { labelEl, ghostEl } = createLabelStack(inner, item.label);
+    const onClick = () => {
+      if (destroyed) return;
+      selectValue(item.value, false, true);
+    };
+    const onFocus = () => {
+      setNodeAttribute(button, "data-focus-visible", isKeyboardFocus(doc) ? "true" : null);
+      scrollChildIntoView(list, button, prefersReducedMotion(win));
+    };
+    const onBlur = () => {
+      setNodeAttribute(button, "data-focus-visible", null);
+    };
+    const onKeyDown = (event) => {
+      if (destroyed) return;
+      const step = resolveNavDirection(event, isRtl(list, win));
+      if (step !== null && orderedEntries.length > 0) {
+        event.preventDefault();
+        const idx = orderedEntries.findIndex((entry) => entry.value === item.value);
+        let nextIdx;
+        if (step === "first") nextIdx = 0;
+        else if (step === "last") nextIdx = orderedEntries.length - 1;
+        else if (step === "prev") nextIdx = (idx - 1 + orderedEntries.length) % orderedEntries.length;
+        else nextIdx = (idx + 1) % orderedEntries.length;
+        const nextEntry = orderedEntries[nextIdx];
+        if (nextEntry) {
+          selectValue(nextEntry.value, true, true);
+        }
+        return;
+      }
+      if ((event.key === " " || event.key === "Enter") && (event.ctrlKey || event.metaKey || event.altKey)) {
+        event.preventDefault();
+      }
+    };
+    button.addEventListener("click", onClick);
+    button.addEventListener("focus", onFocus);
+    button.addEventListener("blur", onBlur);
+    button.addEventListener("keydown", onKeyDown);
+    resizeObserver?.observe(button);
+    const dispose = () => {
+      button.removeEventListener("click", onClick);
+      button.removeEventListener("focus", onFocus);
+      button.removeEventListener("blur", onBlur);
+      button.removeEventListener("keydown", onKeyDown);
+      resizeObserver?.unobserve?.(button);
+      button.remove?.();
+    };
+    return { value: item.value, button, labelEl, ghostEl, dispose };
+  };
+  const renderItems = (items, nextValue) => {
+    const nextKeys = new Set(items.map((item) => item.value));
+    for (const [val, entry] of [...entriesByValue.entries()]) {
+      if (!nextKeys.has(val)) {
+        entry.dispose();
+        entriesByValue.delete(val);
+      }
+    }
+    const nextOrdered = [];
+    for (const item of items) {
+      let entry = entriesByValue.get(item.value);
+      if (!entry) {
+        entry = createEntry(item);
+        entriesByValue.set(item.value, entry);
+      } else {
+        if (entry.labelEl.textContent !== item.label) {
+          entry.labelEl.textContent = item.label;
+          entry.ghostEl.textContent = item.label;
+        }
+        setNodeAttribute(entry.button, "aria-controls", item.controlsId ?? null);
+        setNodeAttribute(entry.button, "title", item.title ?? null);
+      }
+      list.appendChild?.(entry.button);
+      nextOrdered.push(entry);
+    }
+    orderedEntries = nextOrdered;
+    currentValue = nextValue;
+    syncTriggers();
+    scheduleMeasure(false);
+  };
+  const scrollByStep = (direction) => {
+    if (destroyed || typeof list.clientWidth !== "number") return;
+    const step = Math.max(list.clientWidth * 0.65, 120);
+    const target = list.scrollLeft + direction * step;
+    if (typeof list.scrollTo === "function") {
+      list.scrollTo({ left: target, behavior: prefersReducedMotion(win) ? "auto" : "smooth" });
+    } else {
+      list.scrollLeft = target;
+    }
+  };
+  const onLeftClick = () => scrollByStep(-1);
+  const onRightClick = () => scrollByStep(1);
+  const onListScroll = () => syncOverflow();
+  const onListWheel = (event) => {
+    if (destroyed || event.ctrlKey || event.metaKey) return;
+    if (typeof list.scrollWidth !== "number" || typeof list.clientWidth !== "number") return;
+    if (list.scrollWidth <= list.clientWidth + 1) return;
+    if (Math.abs(event.deltaY) <= Math.abs(event.deltaX) || event.deltaY === 0) return;
+    const maxScroll = list.scrollWidth - list.clientWidth;
+    const movingRight = event.deltaY > 0;
+    const canScroll = movingRight ? list.scrollLeft < maxScroll - 1 : list.scrollLeft > 1;
+    if (!canScroll) return;
+    event.preventDefault();
+    list.scrollLeft += event.deltaY;
+    syncOverflow();
+  };
+  leftBtn.addEventListener("click", onLeftClick);
+  rightBtn.addEventListener("click", onRightClick);
+  list.addEventListener("scroll", onListScroll, { passive: true });
+  list.addEventListener("wheel", onListWheel, { passive: false });
+  const ResizeObs = win && "ResizeObserver" in win ? win.ResizeObserver : void 0;
+  if (typeof ResizeObs === "function") {
+    resizeObserver = new ResizeObs(() => {
+      applyIndicator(false);
+      syncOverflow();
+    });
+    resizeObserver.observe(shell);
+    resizeObserver.observe(list);
+  }
+  renderItems(options.items, options.value);
+  const fontSet = doc?.fonts;
+  if (fontSet?.ready && typeof fontSet.ready.then === "function") {
+    void fontSet.ready.then(() => {
+      if (!destroyed) scheduleMeasure(false);
+    });
+  }
+  return {
+    el: shell,
+    listEl: list,
+    setItems(items, value) {
+      if (destroyed) return;
+      renderItems(items, value);
+    },
+    setValue(next, opts) {
+      if (destroyed) return;
+      const changed = next !== currentValue;
+      currentValue = next;
+      syncTriggers();
+      if (!applyIndicator(opts?.animate ?? changed)) {
+        scheduleMeasure(false);
+      }
+      if (next !== null) {
+        const entry = entriesByValue.get(next);
+        if (entry && opts?.scrollIntoView) {
+          scrollChildIntoView(list, entry.button, prefersReducedMotion(win));
+        }
+        if (entry && opts?.focus) {
+          setNodeAttribute(entry.button, "data-focus-visible", "true");
+          entry.button.focus();
+        }
+      }
+      syncOverflow();
+    },
+    setVisible(visible) {
+      if (destroyed) return;
+      shell.hidden = !visible;
+      if (shell.classList) {
+        shell.classList.toggle("rl-settings-panel-hidden", !visible);
+      }
+      if (visible) {
+        scheduleMeasure(false);
+      }
+    },
+    focusActive() {
+      if (destroyed || currentValue === null) return;
+      const entry = entriesByValue.get(currentValue);
+      if (entry) {
+        setNodeAttribute(entry.button, "data-focus-visible", "true");
+        entry.button.focus();
+      }
+    },
+    getScrollLeft() {
+      return typeof list.scrollLeft === "number" ? list.scrollLeft : 0;
+    },
+    setScrollLeft(x) {
+      if (typeof list.scrollLeft === "number") {
+        list.scrollLeft = x;
+        syncOverflow();
+      }
+    },
+    remeasure() {
+      scheduleMeasure(false);
+    },
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      if (rafId !== null && win && typeof win.cancelAnimationFrame === "function") {
+        win.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      leftBtn.removeEventListener("click", onLeftClick);
+      rightBtn.removeEventListener("click", onRightClick);
+      list.removeEventListener("scroll", onListScroll);
+      list.removeEventListener("wheel", onListWheel);
+      resizeObserver?.disconnect();
+      resizeObserver = null;
+      for (const entry of orderedEntries) {
+        entry.dispose();
+      }
+      orderedEntries = [];
+      entriesByValue.clear();
+    }
+  };
+}
+
 // src/settings-tab.ts
-var RefinedLayoutSettingTab = class extends import_obsidian4.PluginSettingTab {
+function findAncestorByClass(start, className) {
+  if (!start) return null;
+  if (typeof start.closest === "function") {
+    return start.closest(`.${className}`);
+  }
+  let cursor = start;
+  while (cursor) {
+    if (cursor.classList?.contains(className)) {
+      return cursor;
+    }
+    cursor = cursor.parentElement;
+  }
+  return null;
+}
+function setElementHidden(el, hidden) {
+  if (!el) return;
+  el.hidden = hidden;
+  if (el.classList) {
+    el.classList.toggle("rl-settings-panel-hidden", hidden);
+  }
+}
+var CategoryPageController = class {
+  constructor(hostEl, tab, t, groupsByMode, getMode, onModeChange, getPreferredGroupId, onGroupChange, getHeadingLevel, onHeadingChange, getSavedScrollLeft, saveScrollLeft, onRelease) {
+    this.hostEl = hostEl;
+    this.tab = tab;
+    this.t = t;
+    this.groupsByMode = groupsByMode;
+    this.getMode = getMode;
+    this.onModeChange = onModeChange;
+    this.getPreferredGroupId = getPreferredGroupId;
+    this.onGroupChange = onGroupChange;
+    this.getHeadingLevel = getHeadingLevel;
+    this.onHeadingChange = onHeadingChange;
+    this.getSavedScrollLeft = getSavedScrollLeft;
+    this.saveScrollLeft = saveScrollLeft;
+    this.onRelease = onRelease;
+    this.modeControl = null;
+    this.subTabsControl = null;
+    this.headingTabsControl = null;
+    this.subTabsGroupEl = null;
+    this.subWrapEl = null;
+    this.headingWrapEl = null;
+    this.moduleSync = null;
+    this.panels = [];
+    this.fieldSyncs = [];
+    this.hasNav = false;
+    this.focusInListener = null;
+    this.transitionTimer = null;
+    this.enterCleanupTimer = null;
+    this.destroyed = false;
+    if (typeof hostEl.addEventListener === "function") {
+      this.focusInListener = (event) => {
+        if (this.destroyed) return;
+        const target = event.target;
+        const panelEl = findAncestorByClass(target, "rl-settings-panel");
+        if (!panelEl) return;
+        const match = this.panels.find((panel) => panel.el === panelEl);
+        if (!match) return;
+        const currentMode = this.getMode();
+        const currentGroups = this.groupsByMode[currentMode];
+        const currentGroupId = resolveActiveGroupId(currentGroups, this.getPreferredGroupId(this.tab.id));
+        const currentHeading = this.getHeadingLevel(this.tab.id);
+        const needsMode = match.mode !== currentMode;
+        const needsGroup = match.groupId !== currentGroupId;
+        const needsHeading = match.headingLevel !== void 0 && match.headingLevel !== currentHeading;
+        if (!needsMode && !needsGroup && !needsHeading) return;
+        if (needsMode) this.onModeChange(match.mode);
+        if (needsGroup) this.onGroupChange(this.tab.id, match.groupId);
+        if (needsHeading && match.headingLevel) this.onHeadingChange(this.tab.id, match.headingLevel);
+        this.syncAll(false);
+      };
+      hostEl.addEventListener("focusin", this.focusInListener);
+    }
+  }
+  isNavAttached() {
+    return this.hasNav;
+  }
+  matchesTab(tabId) {
+    return !this.destroyed && this.tab.id === tabId;
+  }
+  attachModeControl(container) {
+    this.hasNav = true;
+    const modes = getModeLabels(this.t);
+    this.modeControl?.destroy();
+    const control = createSegmentedControl({
+      container,
+      ariaLabel: this.t("aria.mode"),
+      items: [
+        { value: "edit", label: modes.edit },
+        { value: "read", label: modes.read }
+      ],
+      value: this.getMode(),
+      onChange: (nextMode) => {
+        const prevMode = this.getMode();
+        this.onModeChange(nextMode);
+        const transition = prevMode === nextMode ? "none" : nextMode === "read" ? "mode-right" : "mode-left";
+        this.syncAll(true, transition);
+      }
+    });
+    this.modeControl = control;
+    this.refreshFieldLabels();
+    this.syncAll(false);
+    return () => {
+      if (this.modeControl === control) {
+        this.modeControl = null;
+      }
+      control.destroy();
+      this.checkEmpty();
+    };
+  }
+  attachModuleSync(sync) {
+    this.hasNav = true;
+    this.moduleSync = sync;
+    this.refreshFieldLabels();
+    sync();
+    return () => {
+      if (this.moduleSync === sync) {
+        this.moduleSync = null;
+      }
+      this.checkEmpty();
+    };
+  }
+  attachSubTabs(container, subTabsGroupEl) {
+    this.hasNav = true;
+    this.subTabsGroupEl = subTabsGroupEl;
+    this.subTabsControl?.destroy();
+    this.headingTabsControl?.destroy();
+    const subWrap = container.createDiv({ cls: "rl-settings-subtabs-row" });
+    const headingWrap = container.createDiv({ cls: "rl-settings-heading-tabs-row" });
+    this.subWrapEl = subWrap;
+    this.headingWrapEl = headingWrap;
+    const subTabs = createTabsControl({
+      container: subWrap,
+      variant: "line",
+      size: "md",
+      ariaLabel: this.t("aria.groups"),
+      scrollLeftLabel: this.t("aria.scrollLeft"),
+      scrollRightLabel: this.t("aria.scrollRight"),
+      items: this.buildSubTabItems(this.getMode()),
+      value: this.resolveGroupId(this.getMode()),
+      onChange: (groupId) => {
+        this.onGroupChange(this.tab.id, groupId);
+        this.syncPanelsAndHeadingTabs(true, "group");
+      }
+    });
+    const headingTabs = createTabsControl({
+      container: headingWrap,
+      variant: "soft",
+      size: "sm",
+      ariaLabel: this.t("aria.headingLevel"),
+      scrollLeftLabel: this.t("aria.scrollLeft"),
+      scrollRightLabel: this.t("aria.scrollRight"),
+      items: HEADING_LEVELS.map((level) => ({
+        value: level,
+        label: HEADING_LABELS[level],
+        controlsId: this.findPanelId(this.getMode(), this.resolveGroupId(this.getMode()) ?? "", level)
+      })),
+      value: this.getHeadingLevel(this.tab.id),
+      onChange: (level) => {
+        this.onHeadingChange(this.tab.id, level);
+        this.syncPanels();
+      }
+    });
+    const savedScroll = this.getSavedScrollLeft(this.tab.id);
+    if (savedScroll > 0) {
+      subTabs.setScrollLeft(savedScroll);
+    }
+    const onSubScroll = () => {
+      this.saveScrollLeft(this.tab.id, subTabs.getScrollLeft());
+    };
+    subTabs.listEl.addEventListener?.("scroll", onSubScroll, { passive: true });
+    this.subTabsControl = subTabs;
+    this.headingTabsControl = headingTabs;
+    this.refreshFieldLabels();
+    this.syncAll(false);
+    return () => {
+      this.saveScrollLeft(this.tab.id, subTabs.getScrollLeft());
+      subTabs.listEl.removeEventListener?.("scroll", onSubScroll);
+      if (this.subTabsControl === subTabs) this.subTabsControl = null;
+      if (this.headingTabsControl === headingTabs) this.headingTabsControl = null;
+      if (this.subTabsGroupEl === subTabsGroupEl) this.subTabsGroupEl = null;
+      if (this.subWrapEl === subWrap) this.subWrapEl = null;
+      if (this.headingWrapEl === headingWrap) this.headingWrapEl = null;
+      subTabs.destroy();
+      headingTabs.destroy();
+      this.checkEmpty();
+    };
+  }
+  registerPanel(panel) {
+    const expectedId = this.panelDomId(panel.mode, panel.groupId, panel.headingLevel);
+    if (!panel.el.id && typeof panel.el.setAttribute === "function") {
+      panel.el.setAttribute("id", expectedId);
+    }
+    this.panels.push(panel);
+    this.syncPanels();
+    return () => {
+      this.panels = this.panels.filter((entry) => entry !== panel);
+      this.checkEmpty();
+    };
+  }
+  registerFieldSync(entry) {
+    this.fieldSyncs.push(entry);
+    entry.sync(!this.hasNav);
+    return () => {
+      this.fieldSyncs = this.fieldSyncs.filter((item) => item !== entry);
+      this.checkEmpty();
+    };
+  }
+  syncModuleRow() {
+    this.moduleSync?.();
+  }
+  syncAll(animate, transition = "none") {
+    const mode = this.getMode();
+    this.modeControl?.setValue(mode, { animate });
+    this.moduleSync?.();
+    this.syncSubTabs(mode);
+    this.syncPanelsAndHeadingTabs(animate, transition);
+    this.refreshFieldLabels();
+  }
+  resolveGroupId(mode) {
+    return resolveActiveGroupId(this.groupsByMode[mode], this.getPreferredGroupId(this.tab.id));
+  }
+  buildSubTabItems(mode) {
+    const headingLevel = this.getHeadingLevel(this.tab.id);
+    return this.groupsByMode[mode].map((group) => ({
+      value: group.id,
+      label: getGroupTabLabel(group),
+      title: group.shortLabel ? group.title : void 0,
+      controlsId: this.findPanelId(mode, group.id, "levels" in group ? headingLevel : void 0)
+    }));
+  }
+  panelDomId(mode, groupId, headingLevel) {
+    return headingLevel ? `rl-panel-${this.tab.id}-${mode}-${groupId}-${headingLevel}` : `rl-panel-${this.tab.id}-${mode}-${groupId}`;
+  }
+  findPanelId(mode, groupId, headingLevel) {
+    const existing = this.panels.find(
+      (panel) => panel.mode === mode && panel.groupId === groupId && panel.headingLevel === headingLevel
+    );
+    return existing?.el.id || this.panelDomId(mode, groupId, headingLevel);
+  }
+  syncSubTabs(mode) {
+    if (!this.subTabsControl) return;
+    const groups = this.groupsByMode[mode];
+    const activeGroupId = this.resolveGroupId(mode);
+    const items = this.buildSubTabItems(mode);
+    this.subTabsControl.setItems(items, activeGroupId);
+    const showSubTabs = groups.length > 1;
+    this.subTabsControl.setVisible(showSubTabs);
+    setElementHidden(this.subWrapEl, !showSubTabs);
+  }
+  syncPanelsAndHeadingTabs(animate, transition = "none") {
+    const mode = this.getMode();
+    const groups = this.groupsByMode[mode];
+    const activeGroupId = this.resolveGroupId(mode);
+    const activeGroup = groups.find((group) => group.id === activeGroupId) ?? groups[0];
+    const isHeadingGroup = Boolean(activeGroup && "levels" in activeGroup);
+    const showSubTabs = groups.length > 1;
+    if (this.headingTabsControl) {
+      const headingLevel = this.getHeadingLevel(this.tab.id);
+      this.headingTabsControl.setItems(
+        HEADING_LEVELS.map((level) => ({
+          value: level,
+          label: HEADING_LABELS[level],
+          controlsId: this.findPanelId(mode, activeGroup?.id ?? "", level)
+        })),
+        headingLevel
+      );
+      this.headingTabsControl.setVisible(isHeadingGroup);
+      setElementHidden(this.headingWrapEl, !isHeadingGroup);
+      if (isHeadingGroup) {
+        this.headingTabsControl.setValue(headingLevel, { animate, scrollIntoView: true });
+      }
+    }
+    setElementHidden(this.subTabsGroupEl, !showSubTabs && !isHeadingGroup);
+    this.syncPanels(transition);
+  }
+  clearTransitionTimers() {
+    const win = this.hostEl.ownerDocument?.defaultView;
+    if (this.transitionTimer !== null) {
+      win?.clearTimeout?.(this.transitionTimer);
+      this.transitionTimer = null;
+    }
+    if (this.enterCleanupTimer !== null) {
+      win?.clearTimeout?.(this.enterCleanupTimer);
+      this.enterCleanupTimer = null;
+    }
+    for (const panel of this.panels) {
+      panel.el.removeAttribute?.("data-rl-transition");
+    }
+  }
+  syncPanels(transition = "none") {
+    this.clearTransitionTimers();
+    const mode = this.getMode();
+    const activeGroupId = this.resolveGroupId(mode);
+    const activeGroup = this.groupsByMode[mode].find((group) => group.id === activeGroupId);
+    const activeHeading = this.getHeadingLevel(this.tab.id);
+    const targetSet = /* @__PURE__ */ new Set();
+    for (const panel of this.panels) {
+      const matchesModeAndGroup = panel.mode === mode && panel.groupId === activeGroupId;
+      const matchesHeading = activeGroup && "levels" in activeGroup ? panel.headingLevel === activeHeading : panel.headingLevel === void 0;
+      if (matchesModeAndGroup && matchesHeading) {
+        targetSet.add(panel.el);
+      }
+    }
+    const win = this.hostEl.ownerDocument?.defaultView;
+    const reduced = Boolean(win?.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+    const canAnimate = transition !== "none" && !reduced && typeof win?.getComputedStyle === "function" && typeof win?.setTimeout === "function";
+    if (!canAnimate) {
+      for (const panel of this.panels) {
+        setElementHidden(panel.el, !targetSet.has(panel.el));
+      }
+      return;
+    }
+    const exiting = this.panels.filter((panel) => !panel.el.hidden && !targetSet.has(panel.el));
+    if (exiting.length === 0 || targetSet.size === 0) {
+      for (const panel of this.panels) {
+        setElementHidden(panel.el, !targetSet.has(panel.el));
+      }
+      return;
+    }
+    const exitState = transition === "group" ? "group-exit" : "mode-exit";
+    const enterState = transition === "group" ? "group-enter" : transition === "mode-right" ? "mode-enter-right" : "mode-enter-left";
+    const exitMs = transition === "group" ? 45 : 65;
+    const enterMs = transition === "group" ? 140 : 195;
+    for (const panel of exiting) {
+      panel.el.setAttribute("data-rl-transition", exitState);
+    }
+    this.transitionTimer = win.setTimeout(() => {
+      this.transitionTimer = null;
+      if (this.destroyed) return;
+      for (const panel of exiting) {
+        panel.el.removeAttribute("data-rl-transition");
+        setElementHidden(panel.el, true);
+      }
+      for (const panel of this.panels) {
+        if (targetSet.has(panel.el)) {
+          setElementHidden(panel.el, false);
+          panel.el.setAttribute("data-rl-transition", enterState);
+        } else {
+          setElementHidden(panel.el, true);
+        }
+      }
+      this.enterCleanupTimer = win.setTimeout(() => {
+        this.enterCleanupTimer = null;
+        if (this.destroyed) return;
+        for (const panel of this.panels) {
+          panel.el.removeAttribute("data-rl-transition");
+        }
+      }, enterMs);
+    }, exitMs);
+  }
+  refreshFieldLabels() {
+    const standalone = !this.hasNav;
+    for (const entry of this.fieldSyncs) {
+      entry.sync(standalone);
+    }
+  }
+  checkEmpty() {
+    if (!this.hasNavAlive() && this.panels.length === 0 && this.fieldSyncs.length === 0) {
+      this.destroy();
+    }
+  }
+  hasNavAlive() {
+    return this.modeControl !== null || this.subTabsControl !== null || this.moduleSync !== null;
+  }
+  destroy() {
+    if (this.destroyed) return;
+    this.destroyed = true;
+    this.clearTransitionTimers();
+    if (this.focusInListener && typeof this.hostEl.removeEventListener === "function") {
+      this.hostEl.removeEventListener("focusin", this.focusInListener);
+    }
+    this.focusInListener = null;
+    this.modeControl?.destroy();
+    this.subTabsControl?.destroy();
+    this.headingTabsControl?.destroy();
+    this.modeControl = null;
+    this.subTabsControl = null;
+    this.headingTabsControl = null;
+    this.panels = [];
+    this.fieldSyncs = [];
+    this.onRelease();
+  }
+};
+var RefinedLayoutSettingTab = class extends import_obsidian5.PluginSettingTab {
   constructor(app, plugin) {
     super(app, plugin);
     this.plugin = plugin;
     this.t = getTranslator();
     this.mode = "edit";
-    this.legacyPage = null;
+    this.activeGroupByTab = {};
+    this.activeHeadingByTab = {};
+    this.tabScrollLeftByTab = {};
+    this.legacyPageId = null;
+    this.legacyCleanups = [];
+    this.mountedControlSyncs = /* @__PURE__ */ new Set();
+    this.controllersByHost = /* @__PURE__ */ new WeakMap();
   }
   display() {
     this.renderHome(this.containerEl);
   }
+  hide() {
+    super.hide?.();
+    this.runLegacyCleanups();
+  }
   refresh() {
-    if ((0, import_obsidian4.requireApiVersion)("1.13.0")) {
+    if ((0, import_obsidian5.requireApiVersion)("1.13.0")) {
       this.update();
     } else {
       this.renderHome(this.containerEl);
     }
   }
+  runLegacyCleanups() {
+    for (const cleanup of this.legacyCleanups) {
+      cleanup();
+    }
+    this.legacyCleanups = [];
+  }
+  syncAllMountedControls() {
+    for (const sync of this.mountedControlSyncs) {
+      sync();
+    }
+  }
+  getOrCreateController(hostEl, tab, t, groupsByMode) {
+    const existing = this.controllersByHost.get(hostEl);
+    if (existing) {
+      if (existing.matchesTab(tab.id)) {
+        return existing;
+      }
+      existing.destroy();
+    }
+    const controller = new CategoryPageController(
+      hostEl,
+      tab,
+      t,
+      groupsByMode,
+      () => this.mode,
+      (nextMode) => {
+        this.mode = nextMode;
+      },
+      (tabId) => this.activeGroupByTab[tabId],
+      (tabId, groupId) => {
+        this.activeGroupByTab[tabId] = groupId;
+      },
+      (tabId) => this.activeHeadingByTab[tabId] ?? "h1",
+      (tabId, level) => {
+        this.activeHeadingByTab[tabId] = level;
+      },
+      (tabId) => this.tabScrollLeftByTab[tabId] ?? 0,
+      (tabId, x) => {
+        this.tabScrollLeftByTab[tabId] = x;
+      },
+      () => {
+        this.controllersByHost.delete(hostEl);
+      }
+    );
+    this.controllersByHost.set(hostEl, controller);
+    return controller;
+  }
   renderHome(containerEl) {
+    this.runLegacyCleanups();
     containerEl.empty();
     containerEl.addClass("refined-layout-settings");
-    const items = this.getSettingDefinitions();
+    const items = this.buildLegacyDefinitions();
     const pages = items.flatMap((item) => "items" in item ? item.items ?? [] : []);
-    const page = pages.find((item) => "type" in item && item.type === "page" && item.name === this.legacyPage);
+    const page = pages.find((item) => "type" in item && item.type === "page" && item.id === this.legacyPageId);
     if (page) {
-      new import_obsidian4.Setting(containerEl).setName(page.name).setHeading().addExtraButton((button) => {
+      new import_obsidian5.Setting(containerEl).setName(page.name).setHeading().addExtraButton((button) => {
         button.setIcon("arrow-left").setTooltip(this.t("actions.back")).onClick(() => {
-          this.legacyPage = null;
+          this.legacyPageId = null;
           this.refresh();
         });
       });
@@ -3041,83 +4300,269 @@ var RefinedLayoutSettingTab = class extends import_obsidian4.PluginSettingTab {
     for (const item of items) {
       if ("type" in item) {
         if (item.type === "page") {
-          new import_obsidian4.Setting(container).setName(item.name).setDesc(item.desc ?? "").addExtraButton((button) => button.setIcon("chevron-right").setTooltip(item.name).onClick(() => {
-            this.legacyPage = item.name;
+          new import_obsidian5.Setting(container).setName(item.name).setDesc(item.desc ?? "").addExtraButton((button) => button.setIcon("chevron-right").setTooltip(item.name).onClick(() => {
+            this.legacyPageId = item.id;
             this.refresh();
           }));
+        } else if (typeof import_obsidian5.SettingGroup === "function") {
+          const group = new import_obsidian5.SettingGroup(container);
+          if (item.heading) group.setHeading(item.heading);
+          if (item.cls) {
+            const classes = item.cls.split(/\s+/).filter(Boolean);
+            if (classes.length > 0) group.addClass(...classes);
+          }
+          for (const child of item.items ?? []) {
+            if ("type" in child && child.type === "page") {
+              group.addSetting((setting) => {
+                setting.setName(child.name).setDesc(child.desc ?? "").addExtraButton((button) => button.setIcon("chevron-right").setTooltip(child.name).onClick(() => {
+                  this.legacyPageId = child.id;
+                  this.refresh();
+                }));
+              });
+            } else if ("render" in child && child.render) {
+              group.addSetting((setting) => {
+                setting.setName(child.name).setDesc(child.desc ?? "");
+                const cleanup = child.render?.(setting, group);
+                if (typeof cleanup === "function") {
+                  this.legacyCleanups.push(cleanup);
+                }
+              });
+            }
+          }
         } else {
-          const group = container.createDiv({ cls: `setting-group ${item.cls ?? ""}` });
-          if (item.heading) new import_obsidian4.Setting(group).setName(item.heading).setHeading();
-          this.renderLegacyItems(group, item.items ?? []);
+          const groupEl = container.createDiv({ cls: `setting-group ${item.cls ?? ""}` });
+          if (item.heading) new import_obsidian5.Setting(groupEl).setName(item.heading).setHeading();
+          const fallbackGroup = { listEl: groupEl };
+          for (const child of item.items ?? []) {
+            if ("type" in child && child.type === "page") {
+              new import_obsidian5.Setting(groupEl).setName(child.name).setDesc(child.desc ?? "").addExtraButton((button) => button.setIcon("chevron-right").setTooltip(child.name).onClick(() => {
+                this.legacyPageId = child.id;
+                this.refresh();
+              }));
+            } else if ("render" in child && child.render) {
+              const setting = new import_obsidian5.Setting(groupEl).setName(child.name).setDesc(child.desc ?? "");
+              const cleanup = child.render(setting, fallbackGroup);
+              if (typeof cleanup === "function") {
+                this.legacyCleanups.push(cleanup);
+              }
+            }
+          }
         }
       } else if ("render" in item && item.render) {
-        const setting = new import_obsidian4.Setting(container).setName(item.name).setDesc(item.desc ?? "");
-        item.render(setting);
+        const setting = new import_obsidian5.Setting(container).setName(item.name).setDesc(item.desc ?? "");
+        const cleanup = item.render(setting);
+        if (typeof cleanup === "function") {
+          this.legacyCleanups.push(cleanup);
+        }
       }
     }
   }
   getSettingDefinitions() {
+    return this.buildDefinitions();
+  }
+  buildLegacyDefinitions() {
+    return this.buildDefinitions();
+  }
+  buildDefinitions() {
     this.t = getTranslator(this.plugin.settings.language);
     const t = this.t;
-    const mode = this.mode;
     const modes = getModeLabels(t);
-    const nativeMermaidZoom = (0, import_obsidian4.requireApiVersion)("1.15.0");
-    const pages = getSettingsTabs(t).map((tab) => ({
-      type: "page",
-      name: `${modes[mode]} \xB7 ${tab.label}`,
-      desc: tab.description,
-      items: [
-        {
-          name: tab.label,
-          desc: tab.description,
-          render: (setting) => {
-            this.renderModule(setting, mode, tab, () => this.refresh());
-          }
-        },
-        ...new SettingsCatalog(t, mode, { nativeMermaidZoom }).build(tab).flatMap((group) => {
-          const makeGroup = (heading, fields) => ({
+    const nativeMermaidZoom = (0, import_obsidian5.requireApiVersion)("1.15.0");
+    const pages = getSettingsTabs(t).map((tab) => {
+      const groupsByMode = {
+        edit: new SettingsCatalog(t, "edit", { nativeMermaidZoom }).build(tab),
+        read: new SettingsCatalog(t, "read", { nativeMermaidZoom }).build(tab)
+      };
+      const resolveHostController = (setting, group) => {
+        const scopeEl = findAncestorByClass(setting.settingEl, "rl-settings-scope") ?? findAncestorByClass(group?.listEl, "rl-settings-scope");
+        const hostEl = scopeEl?.parentElement ?? null;
+        if (!hostEl) return null;
+        return this.getOrCreateController(hostEl, tab, t, groupsByMode);
+      };
+      const businessGroups = [];
+      for (const mode of ["edit", "read"]) {
+        for (const catalogGroup of groupsByMode[mode]) {
+          const makeNativeGroup = (heading, fields, headingLevel) => ({
             type: "group",
             heading,
-            cls: "refined-layout-settings rl-settings-native-group",
-            items: fields.map((field) => ({
-              name: field.name,
-              desc: field.description,
-              aliases: [modes[mode], tab.label, group.title, field.path.join(" ")],
-              render: (setting) => {
-                if (field.kind === "toggle") {
-                  this.renderToggle(setting, mode, field, () => this.refresh());
-                } else if (field.kind === "imageBackgroundSlot") {
-                  this.renderImageBackgroundSlot(setting, mode, field);
-                } else {
-                  this.renderNumber(setting, mode, field, this.isNumberDisabled(mode, tab, field));
+            cls: `refined-layout-settings rl-settings-scope rl-settings-native-group rl-settings-panel rl-settings-panel-${mode}`,
+            items: fields.map((field) => {
+              const searchName = t("search.fieldWithMode", { name: field.name, mode: modes[mode] });
+              return {
+                name: searchName,
+                desc: field.description,
+                aliases: [modes[mode], tab.label, catalogGroup.title, field.name, field.path.join(" ")],
+                render: (setting, group) => {
+                  const controller = resolveHostController(setting, group);
+                  const panelEl = findAncestorByClass(group?.listEl, "rl-settings-panel") ?? findAncestorByClass(setting.settingEl, "rl-settings-panel");
+                  const isInsidePage = Boolean(controller && panelEl);
+                  const cleanups = [];
+                  if (controller && panelEl) {
+                    cleanups.push(controller.registerPanel({
+                      el: panelEl,
+                      mode,
+                      groupId: catalogGroup.id,
+                      headingLevel
+                    }));
+                  }
+                  let handle;
+                  if (field.kind === "toggle") {
+                    handle = this.renderToggle(setting, mode, field, () => {
+                      this.syncAllMountedControls();
+                    });
+                  } else if (field.kind === "imageBackgroundSlot") {
+                    handle = this.renderImageBackgroundSlot(setting, mode, field);
+                  } else {
+                    handle = this.renderNumber(setting, mode, tab, field);
+                  }
+                  if (handle.cleanup) cleanups.push(handle.cleanup);
+                  const syncControl = () => handle.sync();
+                  this.mountedControlSyncs.add(syncControl);
+                  cleanups.push(() => this.mountedControlSyncs.delete(syncControl));
+                  const updateLabel = (standalone) => {
+                    setting.setName(standalone ? searchName : field.name);
+                  };
+                  if (controller && isInsidePage) {
+                    cleanups.push(controller.registerFieldSync({
+                      sync: (standalone) => updateLabel(standalone)
+                    }));
+                  } else {
+                    updateLabel(true);
+                  }
+                  return () => {
+                    for (const fn of cleanups) fn();
+                  };
                 }
-              }
-            }))
+              };
+            })
           });
-          const groups = "fields" in group ? [makeGroup(group.title, group.fields)] : HEADING_LEVELS.map((level) => makeGroup(`${group.title} \xB7 ${HEADING_LABELS[level]}`, group.levels[level]));
-          if (group.infoBox !== void 0) {
-            const infoBox = group.infoBox;
-            groups.push({
+          if ("fields" in catalogGroup) {
+            businessGroups.push(makeNativeGroup(catalogGroup.title, catalogGroup.fields));
+          } else {
+            for (const level of HEADING_LEVELS) {
+              businessGroups.push(
+                makeNativeGroup(`${catalogGroup.title} \xB7 ${HEADING_LABELS[level]}`, catalogGroup.levels[level], level)
+              );
+            }
+          }
+          if (catalogGroup.infoBox !== void 0) {
+            const infoBox = catalogGroup.infoBox;
+            businessGroups.push({
               type: "group",
-              cls: "refined-layout-settings rl-settings-native-group rl-settings-infobox-group",
+              cls: `refined-layout-settings rl-settings-scope rl-settings-native-group rl-settings-infobox-group rl-settings-panel rl-settings-panel-${mode}`,
               items: [{
                 name: "",
                 searchable: false,
-                render: (setting) => {
+                render: (setting, group) => {
                   setting.settingEl.empty();
                   setting.settingEl.addClass("refined-layout-settings", "rl-settings-infobox-row");
                   this.renderInfoBox(setting.settingEl, infoBox);
+                  const controller = resolveHostController(setting, group);
+                  const panelEl = findAncestorByClass(group?.listEl, "rl-settings-panel") ?? findAncestorByClass(setting.settingEl, "rl-settings-panel");
+                  if (controller && panelEl) {
+                    return controller.registerPanel({
+                      el: panelEl,
+                      mode,
+                      groupId: catalogGroup.id
+                    });
+                  }
+                  return void 0;
                 }
               }]
             });
           }
-          return groups;
-        })
-      ]
-    }));
+        }
+      }
+      const modeGroup = {
+        type: "group",
+        cls: "refined-layout-settings rl-settings-scope rl-settings-mode-group",
+        items: [{
+          name: "",
+          searchable: false,
+          render: (setting, group) => {
+            setting.settingEl.empty();
+            setting.settingEl.addClass("refined-layout-settings", "rl-settings-mode-row");
+            const controller = resolveHostController(setting, group);
+            if (controller) {
+              return controller.attachModeControl(setting.settingEl);
+            }
+            const control = createSegmentedControl({
+              container: setting.settingEl,
+              ariaLabel: t("aria.mode"),
+              items: [
+                { value: "edit", label: modes.edit },
+                { value: "read", label: modes.read }
+              ],
+              value: this.mode,
+              onChange: (nextMode) => {
+                this.mode = nextMode;
+                this.refresh();
+              }
+            });
+            return () => control.destroy();
+          }
+        }]
+      };
+      const moduleGroup = {
+        type: "group",
+        cls: "refined-layout-settings rl-settings-scope rl-settings-module-group",
+        items: [{
+          name: tab.label,
+          desc: tab.description,
+          searchable: false,
+          render: (setting, group) => {
+            const controller = resolveHostController(setting, group);
+            const syncModule = this.renderModuleRow(
+              setting,
+              tab,
+              () => this.mode,
+              () => {
+                this.syncAllMountedControls();
+                controller?.syncModuleRow();
+              }
+            );
+            if (controller) {
+              return controller.attachModuleSync(syncModule);
+            }
+            return void 0;
+          }
+        }]
+      };
+      const subTabsGroup = {
+        type: "group",
+        cls: "refined-layout-settings rl-settings-scope rl-settings-subtabs-group",
+        items: [{
+          name: "",
+          searchable: false,
+          render: (setting, group) => {
+            setting.settingEl.empty();
+            setting.settingEl.addClass("refined-layout-settings", "rl-settings-subtabs-row-host");
+            const controller = resolveHostController(setting, group);
+            const subTabsGroupEl = findAncestorByClass(group?.listEl, "rl-settings-subtabs-group") ?? findAncestorByClass(setting.settingEl, "rl-settings-subtabs-group");
+            if (controller) {
+              return controller.attachSubTabs(setting.settingEl, subTabsGroupEl);
+            }
+            return void 0;
+          }
+        }]
+      };
+      return {
+        id: tab.id,
+        type: "page",
+        name: tab.label,
+        desc: tab.description,
+        items: [
+          modeGroup,
+          moduleGroup,
+          subTabsGroup,
+          ...businessGroups
+        ]
+      };
+    });
     return [
       {
         type: "group",
+        cls: "refined-layout-settings",
         items: [
           { name: t("language.name"), desc: t("language.description"), render: (setting) => {
             this.renderLanguage(setting);
@@ -3127,7 +4572,7 @@ var RefinedLayoutSettingTab = class extends import_obsidian4.PluginSettingTab {
             desc: t("actions.manageDesc"),
             aliases: [t("actions.import"), t("actions.export"), t("actions.resetAll")],
             render: (setting) => {
-              setting.setClass("rl-settings-config-actions").addButton((button) => button.setButtonText(t("actions.import")).setTooltip(t("actions.importDesc")).onClick(() => this.pickSettingsFile(setting.controlEl))).addButton((button) => button.setButtonText(t("actions.export")).setTooltip(t("actions.exportDesc")).onClick(() => this.plugin.exportSettings())).addButton((button) => setDestructiveButton(button).setButtonText(t("actions.resetAll")).setTooltip(t("actions.resetAllDesc")).onClick(() => this.confirmResetAll()));
+              setting.setClass("rl-settings-config-actions").addButton((button) => button.setButtonText(t("actions.import")).setTooltip(t("actions.importDesc")).onClick(() => this.pickSettingsFile(setting.controlEl))).addButton((button) => button.setButtonText(t("actions.export")).setTooltip(t("actions.exportDesc")).onClick(() => this.plugin.exportSettings(setting.controlEl.ownerDocument))).addButton((button) => setDestructiveButton(button).setButtonText(t("actions.resetAll")).setTooltip(t("actions.resetAllDesc")).onClick(() => this.confirmResetAll()));
             }
           },
           {
@@ -3139,40 +4584,8 @@ var RefinedLayoutSettingTab = class extends import_obsidian4.PluginSettingTab {
           }
         ]
       },
-      {
-        type: "group",
-        cls: "rl-settings-mode-group",
-        items: [{
-          name: "",
-          searchable: false,
-          render: (setting) => {
-            setting.settingEl.empty();
-            setting.settingEl.addClass("refined-layout-settings", "rl-settings-mode-row");
-            this.renderModeSwitch(setting.settingEl);
-          }
-        }]
-      },
-      { type: "group", items: pages }
+      { type: "group", cls: "refined-layout-settings", items: pages }
     ];
-  }
-  renderModeSwitch(container) {
-    const modeSwitch = container.createDiv({
-      cls: "rl-settings-mode-switch",
-      attr: { role: "group", "aria-label": this.t("aria.mode") }
-    });
-    for (const mode of ["edit", "read"]) {
-      const button = modeSwitch.createEl("button", {
-        cls: `rl-settings-mode-button ${this.mode === mode ? "rl-settings-mode-active" : ""}`,
-        text: getModeLabels(this.t)[mode],
-        attr: { type: "button", "aria-pressed": String(this.mode === mode) }
-      });
-      button.addEventListener("click", () => {
-        if (this.mode === mode) return;
-        this.mode = mode;
-        this.refresh();
-        this.containerEl.querySelector(".rl-settings-mode-active")?.focus();
-      });
-    }
   }
   renderLanguage(setting) {
     setting.setName(this.t("language.name")).setDesc(this.t("language.description")).addDropdown((dropdown) => {
@@ -3185,7 +4598,8 @@ var RefinedLayoutSettingTab = class extends import_obsidian4.PluginSettingTab {
       }).setValue(this.plugin.settings.language).onChange((value) => {
         this.plugin.setLanguage(value);
         this.refresh();
-        setting.settingEl.doc.querySelector(".rl-settings-language")?.focus();
+        const hostScope = findAncestorByClass(setting.settingEl, "refined-layout-settings") ?? setting.settingEl.doc;
+        hostScope?.querySelector(".rl-settings-language")?.focus();
       });
       dropdown.selectEl.addClass("rl-settings-language");
       dropdown.selectEl.setAttribute("aria-label", this.t("language.name"));
@@ -3217,22 +4631,37 @@ var RefinedLayoutSettingTab = class extends import_obsidian4.PluginSettingTab {
     }, { once: true });
     input.click();
   }
-  renderModule(setting, mode, tab, onToggle) {
-    setting.setName(tab.label).setDesc(`${getModeLabels(this.t)[mode]} \xB7 ${tab.description}`).addToggle((toggle) => {
-      toggle.setValue(this.plugin.settings[mode].modules[tab.module]).onChange((value) => {
-        this.plugin.setModule(mode, tab.module, value);
-        onToggle(value);
+  renderModuleRow(setting, tab, getActiveMode, onMutate) {
+    let toggleComponent = null;
+    let syncing = false;
+    const sync = () => {
+      const activeMode = getActiveMode();
+      setting.setName(tab.label).setDesc(`${getModeLabels(this.t)[activeMode]} \xB7 ${tab.description}`);
+      if (toggleComponent) {
+        syncing = true;
+        toggleComponent.setValue(this.plugin.settings[activeMode].modules[tab.module]);
+        syncing = false;
+      }
+    };
+    setting.setName(tab.label).setDesc(`${getModeLabels(this.t)[getActiveMode()]} \xB7 ${tab.description}`).addToggle((toggle) => {
+      toggleComponent = toggle;
+      toggle.setValue(this.plugin.settings[getActiveMode()].modules[tab.module]).onChange((value) => {
+        if (syncing) return;
+        this.plugin.setModule(getActiveMode(), tab.module, value);
+        onMutate();
       });
     }).addExtraButton((button) => {
       button.setIcon("reset").setTooltip(this.t("actions.resetSection")).onClick(() => {
+        const activeMode = getActiveMode();
         if (tab.reset === "headingDecoration") {
-          this.plugin.resetHeadingDecoration(mode);
+          this.plugin.resetHeadingDecoration(activeMode);
         } else {
-          this.plugin.resetSection(mode, tab.reset, tab.module);
+          this.plugin.resetSection(activeMode, tab.reset, tab.module);
         }
-        this.refresh();
+        onMutate();
       });
     });
+    return sync;
   }
   renderInfoBox(container, message) {
     const callout = container.createDiv({
@@ -3243,7 +4672,7 @@ var RefinedLayoutSettingTab = class extends import_obsidian4.PluginSettingTab {
       cls: "callout-icon",
       attr: { "aria-hidden": "true" }
     });
-    (0, import_obsidian4.setIcon)(icon, "lucide-info");
+    (0, import_obsidian5.setIcon)(icon, "lucide-info");
     callout.createDiv({
       cls: "rl-settings-infobox-content",
       text: message
@@ -3260,71 +4689,158 @@ var RefinedLayoutSettingTab = class extends import_obsidian4.PluginSettingTab {
     }
     return false;
   }
-  renderToggle(setting, mode, field, onToggle) {
+  renderToggle(setting, mode, field, onMutate) {
     const [section, key] = field.path;
     const isImageBg = section === "imageBackground";
-    const disabled = isImageBg && !this.plugin.settings[mode].modules.images;
+    const isDisabled = () => isImageBg && !this.plugin.settings[mode].modules.images;
+    let toggleRef = null;
+    let syncing = false;
+    const readValue = () => isImageBg ? this.plugin.getImageBackground(mode).enabled : this.plugin.getEmbedEnabled(mode, key);
+    const sync = () => {
+      const disabled = isDisabled();
+      if (toggleRef) {
+        syncing = true;
+        toggleRef.setValue(readValue()).setDisabled(disabled);
+        syncing = false;
+      }
+      setting.setDisabled(disabled);
+    };
     setting.setName(field.name).setDesc(field.description).addToggle((toggle) => {
-      const value = isImageBg ? this.plugin.getImageBackground(mode).enabled : this.plugin.getEmbedEnabled(mode, key);
-      toggle.setValue(value).setDisabled(disabled).onChange((next) => {
-        if (disabled) return;
+      toggleRef = toggle;
+      toggle.setValue(readValue()).setDisabled(isDisabled()).onChange((next) => {
+        if (syncing || isDisabled()) return;
         if (isImageBg) {
           this.plugin.setImageBackgroundEnabled(mode, next);
         } else {
           this.plugin.setEmbedEnabled(mode, key, next);
         }
-        onToggle();
+        onMutate();
       });
     });
-    setting.setDisabled(disabled);
+    setting.setDisabled(isDisabled());
+    return { sync };
   }
   renderImageBackgroundSlot(setting, mode, field) {
     const slotKey = field.path[1];
-    const imageBg = this.plugin.getImageBackground(mode);
-    const slot = imageBg[slotKey];
-    const disabled = !this.plugin.settings[mode].modules.images || !imageBg.enabled;
-    const normalizedColor = normalizeHexColor(slot.customColor, NEUTRAL_LIGHT_GRAY_HEX);
+    const isDisabled = () => {
+      const imageBg = this.plugin.getImageBackground(mode);
+      return !this.plugin.settings[mode].modules.images || !imageBg.enabled;
+    };
+    let dropdownRef = null;
+    let hexReadout = null;
+    let colorPickerRef = null;
+    let colorPickerEl = null;
+    let syncing = false;
+    const ensureCustomControls = (normalizedColor, disabled) => {
+      if (!hexReadout) {
+        hexReadout = setting.controlEl.createSpan({ cls: "rl-image-bg-hex", text: normalizedColor });
+      }
+      if (!colorPickerRef) {
+        const beforeLast = setting.controlEl.lastElementChild ?? null;
+        setting.addColorPicker((picker) => {
+          colorPickerRef = picker;
+          picker.setValue(normalizedColor).setDisabled(disabled).onChange((value) => {
+            if (syncing || isDisabled()) return;
+            const normalized = normalizeHexColor(value, NEUTRAL_LIGHT_GRAY_HEX);
+            if (hexReadout) hexReadout.textContent = normalized;
+            this.plugin.setImageBackgroundSlot(mode, slotKey, { customColor: normalized });
+          });
+        });
+        const afterLast = setting.controlEl.lastElementChild ?? null;
+        if (afterLast && afterLast !== beforeLast && afterLast !== hexReadout) {
+          colorPickerEl = afterLast;
+        }
+      }
+    };
+    const sync = () => {
+      const imageBg = this.plugin.getImageBackground(mode);
+      const slot = imageBg[slotKey];
+      const disabled = isDisabled();
+      const normalizedColor = normalizeHexColor(slot.customColor, NEUTRAL_LIGHT_GRAY_HEX);
+      if (dropdownRef) {
+        syncing = true;
+        dropdownRef.setValue(slot.preset);
+        dropdownRef.setDisabled(disabled);
+        syncing = false;
+      }
+      if (slot.preset === "custom") {
+        ensureCustomControls(normalizedColor, disabled);
+        if (hexReadout) {
+          hexReadout.textContent = normalizedColor;
+          setElementHidden(hexReadout, false);
+          hexReadout.classList?.toggle("is-hidden", false);
+        }
+        if (colorPickerRef) {
+          syncing = true;
+          colorPickerRef.setValue(normalizedColor);
+          colorPickerRef.setDisabled(disabled);
+          syncing = false;
+        }
+        if (colorPickerEl) {
+          setElementHidden(colorPickerEl, false);
+          colorPickerEl.classList?.toggle("is-hidden", false);
+        }
+      } else {
+        if (hexReadout) {
+          setElementHidden(hexReadout, true);
+          hexReadout.classList?.toggle("is-hidden", true);
+        }
+        if (colorPickerRef) {
+          colorPickerRef.setDisabled(true);
+        }
+        if (colorPickerEl) {
+          setElementHidden(colorPickerEl, true);
+          colorPickerEl.classList?.toggle("is-hidden", true);
+        }
+      }
+      setting.setDisabled(disabled);
+    };
     setting.setName(field.name).setDesc(field.description);
     setting.addDropdown((dropdown) => {
+      dropdownRef = dropdown;
+      const slot = this.plugin.getImageBackground(mode)[slotKey];
+      const disabled = isDisabled();
       dropdown.addOptions({
         off: this.t("imageBg.presetOff"),
         "neutral-light-gray": this.t("imageBg.presetNeutralGray"),
         custom: this.t("imageBg.presetCustom")
       }).setValue(slot.preset).setDisabled(disabled).onChange((value) => {
-        if (disabled) return;
+        if (syncing || isDisabled()) return;
         this.plugin.setImageBackgroundSlot(mode, slotKey, { preset: value });
-        this.refresh();
+        sync();
       });
     });
-    if (slot.preset === "custom") {
-      const hexReadout = setting.controlEl.createSpan({ cls: "rl-image-bg-hex", text: normalizedColor });
-      setting.addColorPicker((picker) => {
-        picker.setValue(normalizedColor).setDisabled(disabled).onChange((value) => {
-          if (disabled) return;
-          const normalized = normalizeHexColor(value, NEUTRAL_LIGHT_GRAY_HEX);
-          hexReadout.textContent = normalized;
-          this.plugin.setImageBackgroundSlot(mode, slotKey, { customColor: normalized });
-        });
-      });
-    }
-    setting.setDisabled(disabled);
+    sync();
+    return { sync };
   }
-  renderNumber(setting, mode, field, disabledOverride) {
+  renderNumber(setting, mode, tab, field, disabledOverride) {
     const { path, name, description, options: config } = field;
-    const disabled = disabledOverride ?? Boolean(field.disabled);
+    const isDisabled = () => disabledOverride ?? this.isNumberDisabled(mode, tab, field);
+    let textRef = null;
+    let syncing = false;
+    const sync = () => {
+      const disabled = isDisabled();
+      if (textRef) {
+        syncing = true;
+        textRef.setValue(String(this.plugin.getNumber(mode, path)));
+        textRef.inputEl.disabled = disabled;
+        syncing = false;
+      }
+      setting.setDisabled(disabled);
+    };
     setting.setName(name).setDesc(description);
     setting.addText((text) => {
+      textRef = text;
+      const disabled = isDisabled();
       text.setValue(String(this.plugin.getNumber(mode, path)));
       text.inputEl.type = "number";
       text.inputEl.step = String(config.step);
       text.inputEl.min = String(config.min);
       text.inputEl.max = String(config.max);
       text.inputEl.addClass("rl-settings-number");
-      if (disabled) {
-        text.inputEl.disabled = true;
-      }
+      text.inputEl.disabled = disabled;
       text.onChange((rawValue) => {
-        if (disabled) return;
+        if (syncing || isDisabled()) return;
         const parsed = Number(rawValue);
         if (!Number.isFinite(parsed) || parsed < config.min || parsed > config.max) return;
         this.plugin.setNumber(mode, path, parsed);
@@ -3333,13 +4849,14 @@ var RefinedLayoutSettingTab = class extends import_obsidian4.PluginSettingTab {
     if (config.unit !== "") {
       setting.controlEl.createSpan({ cls: "rl-settings-unit", text: config.unit === "ratio" ? this.t("unit.ratio") : config.unit });
     }
-    setting.setDisabled(disabled);
+    setting.setDisabled(isDisabled());
+    return { sync };
   }
 };
 function setDestructiveButton(button) {
-  return (0, import_obsidian4.requireApiVersion)("1.13.0") ? button.setDestructive().setCta() : button.setWarning();
+  return (0, import_obsidian5.requireApiVersion)("1.13.0") ? button.setDestructive().setCta() : button.setWarning();
 }
-var ResetAllModal = class extends import_obsidian4.Modal {
+var ResetAllModal = class extends import_obsidian5.Modal {
   constructor(app, t, onConfirm) {
     super(app);
     this.t = t;
@@ -3348,7 +4865,7 @@ var ResetAllModal = class extends import_obsidian4.Modal {
   onOpen() {
     this.setTitle(this.t("resetAll.title"));
     this.setContent(this.t("resetAll.description"));
-    new import_obsidian4.Setting(this.contentEl).addButton((button) => button.setButtonText(this.t("actions.cancel")).onClick(() => this.close())).addButton((button) => setDestructiveButton(button).setButtonText(this.t("actions.resetAll")).onClick(() => {
+    new import_obsidian5.Setting(this.contentEl).addButton((button) => button.setButtonText(this.t("actions.cancel")).onClick(() => this.close())).addButton((button) => setDestructiveButton(button).setButtonText(this.t("actions.resetAll")).onClick(() => {
       this.close();
       this.onConfirm();
     }));
@@ -3359,7 +4876,7 @@ var ResetAllModal = class extends import_obsidian4.Modal {
 };
 
 // src/update-notes.ts
-var import_obsidian5 = require("obsidian");
+var import_obsidian6 = require("obsidian");
 
 // RELEASE_NOTES.md
 var RELEASE_NOTES_default = '# Refined Layout \u2014 Release Notes\n\n**English** | [\u7B80\u4F53\u4E2D\u6587](RELEASE_NOTES_zh-CN.md) | [\u7E41\u9AD4\u4E2D\u6587](RELEASE_NOTES_zh-TW.md) | [\u65E5\u672C\u8A9E](RELEASE_NOTES_ja.md)\n\n## 1.0.4\n\n#### Obsidian 1.15 Mermaid compatibility\n\n- Added support for the new Mermaid rendering engine in Obsidian 1.15, preserving portrait diagram centering and maximum width controls while working with native responsive sizing, zoom, and pan.\n- On Obsidian 1.15 and later, "Landscape minimum width" is automatically disabled with an explanatory notice in settings, since Mermaid diagrams now natively resize, zoom, and pan. Earlier Obsidian versions retain this setting as before.\n- Changed the default "Portrait aspect ratio threshold" from `1` to `0.8`. Existing saved values are not overwritten.\n\n#### Other adjustments and fixes\n\n- Changed the default bottom spacing for H5 and H6 headings inside callouts in Reading view from `-4px` and `-2px` to `4px` and `2px`.\n- Fixed an extra divider line above the bottom button in the update notes dialog.\n\n## 1.0.3\n\n#### Added table layout settings\n\nYou can now adjust line height and paragraph spacing inside tables.\n\n#### UI updates\n\n- Updated the layout of the "Manage settings" buttons to be more compact.\n- You can now view the changelog at any time.\n- Updated the update notes dialog and added a "View full changelog" link.\n\n\n## 1.0.2\n\n#### Fixed list line height in Reading view\n\nRegular lists, nested lists, and task lists now follow the body line height setting. Lists inside callouts and blockquotes follow their respective inner body line height settings.\n\n#### Improved the update notes dialog\n\nRedesigned the update notes dialog and improved its text layout.\n\n## 1.0.1\n\n#### Fixed an issue where the cursor skipped some blank lines when moving up or down with the arrow keys.\n\nIn Live Preview Mode, Up/Down now stop at blank lines compressed by the plugin. Shift+Up/Down also extends selections across these lines.\n\n#### Other fixes\n\n- Fixed an issue that prevented settings from being imported.\n- Fixed missing confirmation and completion messages when resetting all settings.\n\n## 1.0.0\n\n#### Fixed an issue where the cursor skipped some blank lines when moving up or down with the arrow keys.\n\nIn Live Preview Mode, Up/Down now stop at blank lines compressed by the plugin. Shift+Up/Down also extends selections across these lines.\n\n## 0.2.0\n\n- **Native settings search:** On Obsidian 1.13 and later, search follows your selection of Live Preview Mode or Reading view and provides direct access to every heading level.\n- **Simpler settings navigation:** The home page brings together global controls, the view switcher, and category links. Each category opens its own detail page with native controls.\n- **Compatibility improvements:** Configuration import and export use native element helpers, and Mermaid diagram detection works more reliably across separate windows.\n\nExisting settings and configuration files remain compatible. The minimum supported Obsidian version is 1.12.7.\n\n## 0.1.0\n\nInitial release.\n\n- **Independent view settings:** Customize Live Preview Mode and Reading view separately, with module switches and layout values for each view. Changes apply immediately and save automatically.\n- **Typography and layout controls:** Adjust line height, spacing, and appearance for body text, lists, headings, callouts, blockquotes, images, tables, and code blocks. Set the gap after headings according to the content that follows.\n- **Mermaid diagram layout:** Control diagram width and centering, with horizontal scrolling for wide diagrams.\n- **Configuration management:** Reset individual sections or all layout settings, and import or export complete configurations as JSON files.\n- **Multilingual settings:** Choose English, Simplified Chinese, Traditional Chinese, or Japanese, or follow Obsidian\u2019s language.\n';
@@ -3433,7 +4950,7 @@ function extractVersionNotes(markdown, version) {
   }
   return content.join("\n").trim();
 }
-function getUpdateNotes(preference, version, readLanguage = import_obsidian5.getLanguage) {
+function getUpdateNotes(preference, version, readLanguage = import_obsidian6.getLanguage) {
   const locale = selectLocale(preference, readLanguage);
   const notes = localizedNotes[locale];
   const markdown = extractVersionNotes(notes.markdown, version);
@@ -3448,13 +4965,13 @@ function getUpdateNotes(preference, version, readLanguage = import_obsidian5.get
     fullLogUrl: `https://github.com/Floratina/Obsidian-Refined-Layout/blob/main/${notes.file}`
   };
 }
-var UpdateNotesModal = class extends import_obsidian5.Modal {
+var UpdateNotesModal = class extends import_obsidian6.Modal {
   constructor(app, notes, onShown, onClosed) {
     super(app);
     this.notes = notes;
     this.onShown = onShown;
     this.onClosed = onClosed;
-    this.renderComponent = new import_obsidian5.Component();
+    this.renderComponent = new import_obsidian6.Component();
   }
   async onOpen() {
     this.modalEl.addClass("rl-update-notes-modal");
@@ -3479,7 +4996,7 @@ var UpdateNotesModal = class extends import_obsidian5.Modal {
     }).addEventListener("click", () => this.close());
     this.renderComponent.load();
     try {
-      await import_obsidian5.MarkdownRenderer.render(this.app, this.notes.markdown, markdown, "", this.renderComponent);
+      await import_obsidian6.MarkdownRenderer.render(this.app, this.notes.markdown, markdown, "", this.renderComponent);
       if (!this.containerEl.isConnected) return;
       this.onShown();
     } catch (error) {
@@ -4131,7 +5648,7 @@ function writeNestedNumber(source, path, value) {
   }
   cursor[lastKey] = value;
 }
-var RefinedLayoutPlugin = class extends import_obsidian6.Plugin {
+var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
   constructor() {
     super(...arguments);
     this.settings = cloneDefaultSettings();
@@ -4314,19 +5831,21 @@ var RefinedLayoutPlugin = class extends import_obsidian6.Plugin {
     this.settings = cloneDefaultSettings();
     this.settings.language = language;
     this.applyAndScheduleSave();
-    new import_obsidian6.Notice(getTranslator(language)("notice.resetAll"));
+    new import_obsidian7.Notice(getTranslator(language)("notice.resetAll"));
   }
-  exportSettings() {
+  exportSettings(ownerDoc) {
+    const doc = ownerDoc ?? document;
+    const win = doc.defaultView ?? window;
     const blob = new Blob([JSON.stringify(this.settings, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
-    const anchor = createEl("a");
+    const anchor = typeof doc.createElement === "function" ? doc.createElement("a") : createEl("a");
     anchor.href = url;
     anchor.download = "refined-layout-settings.json";
-    document.body.appendChild(anchor);
+    doc.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 0);
-    new import_obsidian6.Notice(getTranslator(this.settings.language)("notice.exported"));
+    win.setTimeout(() => URL.revokeObjectURL(url), 0);
+    new import_obsidian7.Notice(getTranslator(this.settings.language)("notice.exported"));
   }
   async importSettings(file) {
     let json;
@@ -4334,7 +5853,7 @@ var RefinedLayoutPlugin = class extends import_obsidian6.Plugin {
       json = await file.text();
     } catch (error) {
       console.error("[Refined Layout] Failed to read settings file.", error);
-      new import_obsidian6.Notice(getTranslator(this.settings.language)("notice.readFailed"));
+      new import_obsidian7.Notice(getTranslator(this.settings.language)("notice.readFailed"));
       return false;
     }
     let imported;
@@ -4342,12 +5861,12 @@ var RefinedLayoutPlugin = class extends import_obsidian6.Plugin {
       imported = parseSettingsJson(json);
     } catch (error) {
       console.error("[Refined Layout] Invalid settings file.", error);
-      new import_obsidian6.Notice(formatImportError(error, getTranslator(this.settings.language)));
+      new import_obsidian7.Notice(formatImportError(error, getTranslator(this.settings.language)));
       return false;
     }
     this.settings = imported;
     this.applyAndScheduleSave();
-    new import_obsidian6.Notice(getTranslator(this.settings.language)("notice.imported"));
+    new import_obsidian7.Notice(getTranslator(this.settings.language)("notice.imported"));
     return true;
   }
   applyAndScheduleSave() {

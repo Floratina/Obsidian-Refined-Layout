@@ -56,6 +56,10 @@ if (settingsTabSource === undefined) {
 const requiredSettingsStyles = [
   ".rl-settings-mode-switch",
   ".rl-settings-mode-active",
+  ".rl-segmented",
+  ".rl-tabs__list",
+  ".rl-tabs__indicator",
+  ".rl-settings-panel-hidden",
   ".rl-settings-number",
   ".rl-settings-unit",
   ".rl-settings-infobox",

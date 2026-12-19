@@ -35,6 +35,7 @@ const result = await build({
             return this;
           }
         }
+        export class SettingGroup {}
         export class Component {
           load() {}
           unload() {}

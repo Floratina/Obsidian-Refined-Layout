@@ -152,11 +152,32 @@ export interface ImageBackgroundSlotField {
 
 export type SettingsField = NumberField | ToggleField | ImageBackgroundSlotField;
 
-export type SettingsFieldGroup = {
+export interface SettingsGroupMetadata {
+  id: string;
   title: string;
+  shortLabel?: string;
   description?: string;
   infoBox?: string;
-} & ({ fields: SettingsField[] } | { context: string; levels: Record<HeadingLevel, NumberField[]> });
+}
+
+export type SettingsFieldGroup = SettingsGroupMetadata & (
+  | { fields: SettingsField[] }
+  | { context: string; levels: Record<HeadingLevel, NumberField[]> }
+);
+
+export function getGroupTabLabel(group: SettingsFieldGroup): string {
+  return group.shortLabel ?? group.title;
+}
+
+export function resolveActiveGroupId(
+  groups: readonly SettingsFieldGroup[],
+  preferredGroupId: string | undefined,
+): string | null {
+  if (preferredGroupId !== undefined && groups.some((group) => group.id === preferredGroupId)) {
+    return preferredGroupId;
+  }
+  return groups[0]?.id ?? null;
+}
 
 export interface SettingsCatalogOptions {
   nativeMermaidZoom?: boolean;
@@ -210,15 +231,33 @@ export class SettingsCatalog {
     return panel;
   }
 
-  private addGroup(groups: SettingsFieldGroup[], title: string, description?: string, infoBox?: string): SettingsField[] {
+  private addGroup(
+    groups: SettingsFieldGroup[],
+    id: string,
+    title: string,
+    description?: string,
+    options?: { shortLabel?: string; infoBox?: string },
+  ): SettingsField[] {
     const fields: SettingsField[] = [];
-    groups.push(infoBox === undefined ? { title, description, fields } : { title, description, infoBox, fields });
+    const group: SettingsFieldGroup = { id, title, description, fields };
+    if (options?.shortLabel !== undefined) group.shortLabel = options.shortLabel;
+    if (options?.infoBox !== undefined) group.infoBox = options.infoBox;
+    groups.push(group);
     return fields;
   }
 
-  private addHeadingGroup(groups: SettingsFieldGroup[], title: string, description: string, context: string): Record<HeadingLevel, NumberField[]> {
+  private addHeadingGroup(
+    groups: SettingsFieldGroup[],
+    id: string,
+    title: string,
+    description: string,
+    context: string,
+    shortLabel?: string,
+  ): Record<HeadingLevel, NumberField[]> {
     const levels: Record<HeadingLevel, NumberField[]> = { h1: [], h2: [], h3: [], h4: [], h5: [], h6: [] };
-    groups.push({ title, description, context, levels });
+    const group: SettingsFieldGroup = { id, title, description, context, levels };
+    if (shortLabel !== undefined) group.shortLabel = shortLabel;
+    groups.push(group);
     return levels;
   }
 
@@ -258,7 +297,7 @@ export class SettingsCatalog {
   private renderBodySection(container: SettingsFieldGroup[]): void {
     const content = container;
 
-    const bodyCard = this.addGroup(content, this.t("body.group"), this.t("body.groupDesc"));
+    const bodyCard = this.addGroup(content, "body", this.t("body.group"), this.t("body.groupDesc"));
     this.addNumber(bodyCard, ["body", "lineHeight"], this.t("body.lineHeight"), this.t("body.lineHeightDesc"));
     if (this.mode === "edit") {
       this.addNumber(bodyCard, ["body", "emptyLineHeightEm"], this.t("body.emptyLine"), this.t("body.emptyLineDesc"));
@@ -266,7 +305,7 @@ export class SettingsCatalog {
       this.addNumber(bodyCard, ["body", "paragraphSpacingEm"], this.t("body.paragraphSpacing"), this.t("body.paragraphSpacingDesc"));
     }
 
-    const listCard = this.addGroup(content, this.t("list.group"), this.t("list.groupDesc"));
+    const listCard = this.addGroup(content, "list", this.t("list.group"), this.t("list.groupDesc"));
     this.addNumber(listCard, ["body", "listItemStartEm"], this.t("list.itemTop"), this.t("body.listItemTopDesc"));
     this.addNumber(listCard, ["body", "listItemEndEm"], this.t("list.itemBottom"), this.t("body.listItemBottomDesc"));
     this.addNumber(listCard, ["body", "listBlockStartEm"], this.t("list.blockTop"), this.t("body.listBlockTopDesc"));
@@ -276,15 +315,17 @@ export class SettingsCatalog {
   private renderHeadingsSection(container: SettingsFieldGroup[]): void {
     const content = container;
     if (this.mode === "edit") {
-      const firstHeadingCard = this.addGroup(content, this.t("headings.firstLine"), this.t("headings.firstLineDesc"));
+      const firstHeadingCard = this.addGroup(content, "firstLine", this.t("headings.firstLine"), this.t("headings.firstLineDesc"));
       this.addNumber(firstHeadingCard, ["headingDecoration", "firstHeadingPaddingTopPx"], this.t("headings.firstTop"), this.t("headings.firstTopDesc"));
     }
 
     const levels = this.addHeadingGroup(
       content,
+      "headings",
       this.t("headings.group"),
       this.t("headings.groupDesc"),
       "headings",
+      this.t("short.headings"),
     );
 
     for (const level of HEADING_LEVELS) {
@@ -297,7 +338,7 @@ export class SettingsCatalog {
 
   private renderHeadingDecorationSection(container: SettingsFieldGroup[]): void {
     const content = container;
-    const appearanceCard = this.addGroup(content, this.t("decoration.group"), this.t("decoration.groupDesc"));
+    const appearanceCard = this.addGroup(content, "appearance", this.t("decoration.group"), this.t("decoration.groupDesc"));
     this.addNumber(appearanceCard, ["headingDecoration", "leftPx"], this.t("decoration.left"), this.t("decoration.leftDesc"));
     this.addNumber(appearanceCard, ["headingDecoration", "widthPx"], this.t("decoration.width"), this.t("decoration.widthDesc"));
     this.addNumber(appearanceCard, ["headingDecoration", "radiusPx"], this.t("decoration.radius"), this.t("decoration.radiusDesc"));
@@ -308,9 +349,11 @@ export class SettingsCatalog {
 
     const levels = this.addHeadingGroup(
       content,
+      "levels",
       this.t("decoration.levels"),
       this.t("decoration.levelsDesc"),
       "headingDecoration",
+      this.t("short.decorationLevels"),
     );
 
     for (const level of HEADING_LEVELS) {
@@ -323,33 +366,41 @@ export class SettingsCatalog {
   private renderCalloutSection(container: SettingsFieldGroup[]): void {
     const content = container;
 
-    const appearanceCard = this.addGroup(content, this.t("callout.appearance"), this.t("callout.appearanceDesc"));
+    const appearanceCard = this.addGroup(content, "appearance", this.t("callout.appearance"), this.t("callout.appearanceDesc"), {
+      shortLabel: this.t("short.calloutAppearance"),
+    });
     this.addNumber(appearanceCard, ["callout", "radiusPx"], this.t("callout.radius"), this.t("callout.radiusDesc"));
     this.addNumber(appearanceCard, ["callout", "marginTopPx"], this.t("callout.marginTop"), this.t("callout.marginTopDesc"));
     this.addNumber(appearanceCard, ["callout", "marginBottomPx"], this.t("callout.marginBottom"), this.t("callout.marginBottomDesc"));
     this.addNumber(appearanceCard, ["callout", "nestedMarginTopPx"], this.t("callout.nestedMarginTop"), this.t("callout.nestedMarginTopDesc"));
     this.addNumber(appearanceCard, ["callout", "nestedMarginBottomPx"], this.t("callout.nestedMarginBottom"), this.t("callout.nestedMarginBottomDesc"));
 
-    const paddingCard = this.addGroup(content, this.t("callout.padding"), this.t("callout.paddingDesc"));
+    const paddingCard = this.addGroup(content, "padding", this.t("callout.padding"), this.t("callout.paddingDesc"));
     this.addNumber(paddingCard, ["callout", "paddingTopPx"], this.t("callout.paddingTop"), this.t("callout.paddingTopDesc"));
     this.addNumber(paddingCard, ["callout", "paddingBottomPx"], this.t("callout.paddingBottom"), this.t("callout.paddingBottomDesc"));
     this.addNumber(paddingCard, ["callout", "paddingLeftPx"], this.t("callout.paddingLeft"), this.t("callout.paddingLeftDesc"));
     this.addNumber(paddingCard, ["callout", "paddingRightPx"], this.t("callout.paddingRight"), this.t("callout.paddingRightDesc"));
 
-    const titleCard = this.addGroup(content, this.t("callout.title"), this.t("callout.titleDesc"));
+    const titleCard = this.addGroup(content, "title", this.t("callout.title"), this.t("callout.titleDesc"), {
+      shortLabel: this.t("short.calloutTitle"),
+    });
     this.addNumber(titleCard, ["callout", "titleLineHeight"], this.t("callout.titleLineHeight"), this.t("callout.titleLineHeightDesc"));
     this.addNumber(titleCard, ["callout", "titlePaddingTopEm"], this.t("callout.titleTop"), this.t("callout.titleTopDesc"));
     this.addNumber(titleCard, ["callout", "titlePaddingBottomEm"], this.t("callout.titleBottom"), this.t("callout.titleBottomDesc"));
     this.addNumber(titleCard, ["callout", "titlePaddingLeftPx"], this.t("callout.titleLeft"), this.t("callout.titleLeftDesc"));
     this.addNumber(titleCard, ["callout", "titlePaddingRightPx"], this.t("callout.titleRight"), this.t("callout.titleRightDesc"));
 
-    const specialTitleCard = this.addGroup(content, this.t("callout.specialTitle"), this.t("callout.specialTitleDesc"));
+    const specialTitleCard = this.addGroup(content, "specialTitle", this.t("callout.specialTitle"), this.t("callout.specialTitleDesc"), {
+      shortLabel: this.t("short.calloutSpecialTitle"),
+    });
     this.addNumber(specialTitleCard, ["callout", "titleOnlyPaddingTopEm"], this.t("callout.titleOnlyTop"), this.t("callout.titleOnlyTopDesc"));
     this.addNumber(specialTitleCard, ["callout", "titleOnlyPaddingBottomEm"], this.t("callout.titleOnlyBottom"), this.t("callout.titleOnlyBottomDesc"));
     this.addNumber(specialTitleCard, ["callout", "collapsedPaddingTopEm"], this.t("callout.collapsedTop"), this.t("callout.collapsedTopDesc"));
     this.addNumber(specialTitleCard, ["callout", "collapsedPaddingBottomEm"], this.t("callout.collapsedBottom"), this.t("callout.collapsedBottomDesc"));
 
-    const bodyCard = this.addGroup(content, this.t("context.bodyGroup"), this.t("callout.bodyDesc"));
+    const bodyCard = this.addGroup(content, "body", this.t("context.bodyGroup"), this.t("callout.bodyDesc"), {
+      shortLabel: this.t("short.calloutBody"),
+    });
     this.addNumber(bodyCard, ["callout", "paragraphLineHeight"], this.t("context.lineHeight"), this.t("callout.lineHeightDesc"));
     this.addNumber(bodyCard, ["callout", "paragraphSpacingEm"], this.t("context.paragraphSpacing"), this.t("callout.paragraphSpacingDesc"));
     this.addNumber(bodyCard, ["callout", "listItemStartEm"], this.t("list.itemTop"), this.t("callout.listItemTopDesc"));
@@ -358,12 +409,21 @@ export class SettingsCatalog {
     this.addNumber(bodyCard, ["callout", "listBlockEndEm"], this.t("list.blockBottom"), this.t("callout.listBlockBottomDesc"));
     this.addNumber(bodyCard, ["callout", "lastListEndEm"], this.t("callout.lastList"), this.t("callout.lastListDesc"));
 
-    const hrCard = this.addGroup(content, this.t("callout.hr"), this.t("callout.hrDesc"));
+    const hrCard = this.addGroup(content, "hr", this.t("callout.hr"), this.t("callout.hrDesc"), {
+      shortLabel: this.t("short.calloutHr"),
+    });
     this.addNumber(hrCard, ["callout", "hrMarginTopEm"], this.t("callout.hrMarginTop"), this.t("callout.hrMarginTopDesc"));
     this.addNumber(hrCard, ["callout", "hrMarginBottomEm"], this.t("callout.hrMarginBottom"), this.t("callout.hrMarginBottomDesc"));
 
     this.renderCalloutEmbedFields(content);
-    const calloutTableCard = this.renderTableFields(content, ["callout", "table"], this.t("callout.table"), this.t("callout.tableDesc"));
+    const calloutTableCard = this.renderTableFields(
+      content,
+      "table",
+      ["callout", "table"],
+      this.t("callout.table"),
+      this.t("callout.tableDesc"),
+      this.t("short.calloutTable"),
+    );
     this.addNumber(calloutTableCard, ["callout", "lastTableEndPx"], this.t("callout.lastTable"), this.t("callout.lastTableDesc"), { min: -64 });
     this.renderContextHeadings(content, "callout", this.mode === "read");
   }
@@ -371,7 +431,9 @@ export class SettingsCatalog {
   private renderBlockquoteSection(container: SettingsFieldGroup[]): void {
     const content = container;
 
-    const bodyCard = this.addGroup(content, this.t("context.bodyGroup"), this.t("blockquote.bodyDesc"));
+    const bodyCard = this.addGroup(content, "body", this.t("context.bodyGroup"), this.t("blockquote.bodyDesc"), {
+      shortLabel: this.t("short.calloutBody"),
+    });
     this.addNumber(bodyCard, ["blockquote", "paragraphLineHeight"], this.t("context.lineHeight"), this.t("blockquote.lineHeightDesc"));
     this.addNumber(bodyCard, ["blockquote", "paragraphSpacingEm"], this.t("context.paragraphSpacing"), this.t("blockquote.paragraphSpacingDesc"));
     this.addNumber(bodyCard, ["blockquote", "listItemStartEm"], this.t("list.itemTop"), this.t("blockquote.listItemTopDesc"));
@@ -379,7 +441,14 @@ export class SettingsCatalog {
     this.addNumber(bodyCard, ["blockquote", "listBlockStartEm"], this.t("list.blockTop"), this.t("blockquote.listBlockTopDesc"));
     this.addNumber(bodyCard, ["blockquote", "listBlockEndEm"], this.t("list.blockBottom"), this.t("blockquote.listBlockBottomDesc"));
 
-    this.renderTableFields(content, ["blockquote", "table"], this.t("blockquote.table"), this.t("blockquote.tableDesc"));
+    this.renderTableFields(
+      content,
+      "table",
+      ["blockquote", "table"],
+      this.t("blockquote.table"),
+      this.t("blockquote.tableDesc"),
+      this.t("short.calloutTable"),
+    );
     this.renderContextHeadings(content, "blockquote", false);
   }
 
@@ -391,9 +460,11 @@ export class SettingsCatalog {
     const label = context === "callout" ? "Callout" : this.t("context.blockquote");
     const levels = this.addHeadingGroup(
       container,
+      "headings",
       this.t("context.headings", { context: label }),
       this.t("context.headingsDesc", { context: label }),
       `${context}-headings`,
+      this.t("short.headings"),
     );
 
     for (const level of HEADING_LEVELS) {
@@ -409,10 +480,10 @@ export class SettingsCatalog {
   private renderImageSection(container: SettingsFieldGroup[]): void {
     const content = container;
     this.renderImageFields(content, ["image"], this.t("image.group"), this.t("image.groupDesc"));
-    const embedsCard = this.addGroup(content, this.t("embeds.group"), this.t("embeds.groupDesc"));
+    const embedsCard = this.addGroup(content, "embeds", this.t("embeds.group"), this.t("embeds.groupDesc"));
     this.addToggle(embedsCard, ["embeds", "mediaEnabled"], this.t("embeds.media"), this.t("embeds.mediaDesc"));
     this.addToggle(embedsCard, ["embeds", "genericEnabled"], this.t("embeds.generic"), this.t("embeds.genericDesc"));
-    const imageBgCard = this.addGroup(content, this.t("imageBg.group"), this.t("imageBg.groupDesc"));
+    const imageBgCard = this.addGroup(content, "imageBackground", this.t("imageBg.group"), this.t("imageBg.groupDesc"));
     this.addToggle(imageBgCard, ["imageBackground", "enabled"], this.t("imageBg.enabled"), this.t("imageBg.enabledDesc"));
     this.addImageBackgroundSlot(imageBgCard, "dark", this.t("imageBg.dark"), this.t("imageBg.darkDesc"));
     this.addImageBackgroundSlot(imageBgCard, "light", this.t("imageBg.light"), this.t("imageBg.lightDesc"));
@@ -420,7 +491,9 @@ export class SettingsCatalog {
   }
 
   private renderCalloutEmbedFields(container: SettingsFieldGroup[]): void {
-    const card = this.addGroup(container, this.t("callout.image"), this.t("callout.imageDesc"));
+    const card = this.addGroup(container, "embeds", this.t("callout.image"), this.t("callout.imageDesc"), {
+      shortLabel: this.t("short.calloutEmbeds"),
+    });
     this.addNumber(card, ["callout", "image", "maxWidthPct"], this.t("image.maxWidth"), this.t("image.maxWidthDesc"));
     this.addNumber(card, ["callout", "image", "radiusPx"], this.t("image.radius"), this.t("image.radiusDesc"));
     this.addNumber(card, ["callout", "embedMarginTopPx"], this.t("callout.embedMarginTop"), this.t("callout.embedMarginTopDesc"));
@@ -429,7 +502,9 @@ export class SettingsCatalog {
   }
 
   private renderImageFields(container: SettingsFieldGroup[], prefix: string[], label: string, description?: string): void {
-    const card = this.addGroup(container, label, description);
+    const card = this.addGroup(container, "size", label, description, {
+      shortLabel: this.t("short.imageSize"),
+    });
     this.addNumber(card, [...prefix, "maxWidthPct"], this.t("image.maxWidth"), this.t("image.maxWidthDesc"));
     this.addNumber(card, [...prefix, "radiusPx"], this.t("image.radius"), this.t("image.radiusDesc"));
     this.addNumber(card, [...prefix, "marginTopPx"], this.t("image.marginTop"), this.t(this.mode === "edit" ? "image.marginTopEditDesc" : "image.marginTopReadDesc"), { min: 0 });
@@ -440,9 +515,10 @@ export class SettingsCatalog {
     const content = container;
     const card = this.addGroup(
       content,
+      "mermaid",
       this.t("mermaid.group"),
       this.t("mermaid.groupDesc"),
-      this.nativeMermaidZoom ? this.t("mermaid.landscapeWidthDisabledNotice") : undefined,
+      this.nativeMermaidZoom ? { infoBox: this.t("mermaid.landscapeWidthDisabledNotice") } : undefined,
     );
     this.addNumber(card, ["mermaid", "portraitMaxWidthPct"], this.t("mermaid.portraitWidth"), this.t("mermaid.portraitWidthDesc"));
     this.addNumber(card, ["mermaid", "portraitAspectRatio"], this.t("mermaid.portraitRatio"), this.t("mermaid.portraitRatioDesc"), { min: 0.05, max: 5, step: 0.05 });
@@ -458,11 +534,24 @@ export class SettingsCatalog {
 
   private renderTableSection(container: SettingsFieldGroup[]): void {
     const content = container;
-    this.renderTableFields(content, ["table"], this.t("table.group"), this.t("table.groupDesc"));
+    this.renderTableFields(content, "table", ["table"], this.t("table.group"), this.t("table.groupDesc"));
   }
 
-  private renderTableFields(container: SettingsFieldGroup[], prefix: string[], label: string, description?: string): SettingsField[] {
-    const card = this.addGroup(container, label, description);
+  private renderTableFields(
+    container: SettingsFieldGroup[],
+    id: string,
+    prefix: string[],
+    label: string,
+    description?: string,
+    shortLabel?: string,
+  ): SettingsField[] {
+    const card = this.addGroup(
+      container,
+      id,
+      label,
+      description,
+      shortLabel === undefined ? undefined : { shortLabel },
+    );
     this.addNumber(card, [...prefix, "fontSizePx"], this.t("table.fontSize"), this.t("table.fontSizeDesc"), { min: 1, max: 128, step: 0.5 });
     this.addNumber(card, [...prefix, "lineHeight"], this.t("table.lineHeight"), this.t("table.lineHeightDesc"));
     this.addNumber(card, [...prefix, "emptyLineHeightEm"], this.t("table.emptyLine"), this.t("table.emptyLineDesc"));
@@ -477,7 +566,7 @@ export class SettingsCatalog {
 
   private renderCodeBlockSection(container: SettingsFieldGroup[]): void {
     const content = container;
-    const card = this.addGroup(content, this.t("code.group"), this.t("code.groupDesc"));
+    const card = this.addGroup(content, "codeBlock", this.t("code.group"), this.t("code.groupDesc"));
     this.addNumber(card, ["codeBlock", "lineHeight"], this.t("code.lineHeight"), this.t("code.lineHeightDesc"));
     if (this.mode === "edit") {
       this.addNumber(card, ["codeBlock", "innerSpacingEm"], this.t("code.emptyLine"), this.t("code.emptyLineDesc"));
@@ -489,17 +578,24 @@ export class SettingsCatalog {
 
   private renderHeadingGapSection(container: SettingsFieldGroup[]): void {
     const content = container;
-    this.renderHeadingGapGroup(content, "body", this.t("context.body"));
-    this.renderHeadingGapGroup(content, "callout", "Callout");
-    this.renderHeadingGapGroup(content, "blockquote", this.t("context.quote"));
+    this.renderHeadingGapGroup(content, "body", this.t("context.body"), this.t("context.body"));
+    this.renderHeadingGapGroup(content, "callout", "Callout", "Callout");
+    this.renderHeadingGapGroup(content, "blockquote", this.t("context.quote"), this.t("context.blockquote"));
   }
 
   private renderHeadingGapGroup(
     container: SettingsFieldGroup[],
     context: "body" | "callout" | "blockquote",
     label: string,
+    shortLabel: string,
   ): void {
-    const card = this.addGroup(container, this.t("gap.group", { context: label }), this.t("gap.groupDesc", { context: label }));
+    const card = this.addGroup(
+      container,
+      `gap-${context}`,
+      this.t("gap.group", { context: label }),
+      this.t("gap.groupDesc", { context: label }),
+      { shortLabel },
+    );
 
     if (context === "body") {
       const bodyFields: Array<[string, string, string]> = [

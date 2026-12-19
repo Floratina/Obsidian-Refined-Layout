@@ -2672,20 +2672,26 @@ body.refined-layout-enabled.rl-read-code-blocks .markdown-rendered code[class*="
 }
 
 /* --------------------------------------------------------------------------
-   Settings: native category pages and mode switch
+   Settings: native category pages and two-tier navigation
    -------------------------------------------------------------------------- */
 
-/* Only add breathing room at the bottom. The horizontal padding comes from
-   Obsidian's own settings pane, so the page lines up with every other plugin. */
+/* Only add breathing room at the bottom of the root settings container. Native
+   setting groups inherit Obsidian's own inter-group spacing. */
 .refined-layout-settings {
   padding-bottom: var(--size-4-12, 48px);
 }
 
-/* Keep the mode tabs outside the native configuration and category cards. */
-.rl-settings-mode-group > .setting-items,
-.rl-settings-mode-group .setting-item.rl-settings-mode-row,
-.rl-settings-infobox-group > .setting-items,
-.rl-settings-infobox-group .setting-item.rl-settings-infobox-row {
+.refined-layout-settings.setting-group {
+  padding-bottom: 0;
+}
+
+/* Keep navigation bars and info callouts outside native setting cards. */
+.refined-layout-settings.rl-settings-mode-group > .setting-items,
+.refined-layout-settings.rl-settings-mode-group .setting-item.rl-settings-mode-row,
+.refined-layout-settings.rl-settings-subtabs-group > .setting-items,
+.refined-layout-settings.rl-settings-subtabs-group .setting-item.rl-settings-subtabs-row-host,
+.refined-layout-settings.rl-settings-infobox-group > .setting-items,
+.refined-layout-settings.rl-settings-infobox-group .setting-item.rl-settings-infobox-row {
   display: block;
   margin: 0;
   padding: 0;
@@ -2694,74 +2700,616 @@ body.refined-layout-enabled.rl-read-code-blocks .markdown-rendered code[class*="
   box-shadow: none;
 }
 
-.setting-group + .setting-group.rl-settings-infobox-group {
-  margin-top: var(--size-4-3, 12px);
+.refined-layout-settings.rl-settings-subtabs-group .setting-item.rl-settings-subtabs-row-host {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--size-4-3, 12px);
 }
 
+.refined-layout-settings.rl-settings-mode-group,
+.refined-layout-settings.rl-settings-module-group,
+.refined-layout-settings.rl-settings-subtabs-group,
 .refined-layout-settings.rl-settings-native-group {
   padding-bottom: 0;
 }
 
+.refined-layout-settings.rl-settings-mode-group {
+  margin-bottom: var(--size-4-3, 12px);
+}
+
+.refined-layout-settings.rl-settings-module-group {
+  margin-bottom: var(--size-4-3, 12px);
+}
+
+.refined-layout-settings.rl-settings-subtabs-group {
+  margin-bottom: var(--size-4-3, 12px);
+}
+
+.refined-layout-settings.rl-settings-infobox-group {
+  margin-top: var(--size-4-3, 12px);
+}
+
+.refined-layout-settings.rl-settings-panel-hidden,
+.refined-layout-settings .rl-settings-panel-hidden,
+.refined-layout-settings .is-hidden {
+  display: none;
+}
+
 /* Let the shared action row wrap within narrow settings panes. */
-.setting-item.rl-settings-config-actions {
+.refined-layout-settings .setting-item.rl-settings-config-actions {
   flex-wrap: wrap;
   gap: var(--size-4-3, 12px);
 }
 
-.rl-settings-config-actions .setting-item-info {
+.refined-layout-settings .rl-settings-config-actions .setting-item-info {
   flex: 1 1 180px;
 }
 
-.rl-settings-config-actions .setting-item-control {
+.refined-layout-settings .rl-settings-config-actions .setting-item-control {
   flex-wrap: wrap;
   gap: var(--size-4-2, 8px);
   max-width: 100%;
 }
 
-/* Mode switch ------------------------------------------------------------- */
+/* Zero-jitter label stack shared by Segmented and Tabs -------------------- */
 
-.refined-layout-settings .rl-settings-mode-switch {
-  display: inline-flex;
-  align-self: flex-start;
-  flex-wrap: wrap;
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-m, 8px);
-  background: var(--background-secondary);
-  box-sizing: border-box;
+.refined-layout-settings .rl-label-stack {
+  display: inline-grid;
+  grid-template-columns: minmax(0, auto);
+  align-items: center;
+  justify-items: center;
+  min-width: 0;
+  max-width: 100%;
 }
 
-.refined-layout-settings .rl-settings-mode-button {
-  appearance: none;
-  min-width: 104px;
-  height: 28px;
-  padding: 0 16px;
+.refined-layout-settings .rl-label {
+  grid-area: 1 / 1;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: var(--font-normal, 400);
+}
+
+.refined-layout-settings .rl-label-ghost {
+  grid-area: 1 / 1;
+  min-width: 0;
+  max-width: 100%;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  user-select: none;
+  font-weight: var(--font-semibold, 600);
+}
+
+/* Parent mode switch: Nemophila-inspired Segmented control ---------------- */
+
+.refined-layout-settings .rl-segmented.rl-settings-mode-switch {
+  --rl-seg-height: 28px;
+  --rl-seg-pad: 2px;
+  --rl-seg-gap: 2px;
+  --rl-seg-radius: var(--radius-m, 8px);
+  --rl-seg-item-radius: var(--radius-s, 6px);
+  --rl-seg-track-bg: var(--background-secondary);
+  --rl-seg-track-border: var(--background-modifier-border);
+  --rl-seg-thumb-bg: var(--background-primary);
+  --rl-seg-slide-duration: 155ms;
+  --rl-seg-slide-ease: cubic-bezier(0, 0.377, 0.121, 0.974);
+  --rl-seg-effect-duration: 110ms;
+
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  gap: var(--rl-seg-gap);
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  min-height: var(--rl-seg-height);
+  padding: var(--rl-seg-pad);
   border: none;
-  border-radius: var(--radius-s, 4px);
+  border-radius: var(--rl-seg-radius);
+  background-color: var(--rl-seg-track-bg);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.theme-light .refined-layout-settings .rl-segmented.rl-settings-mode-switch {
+  --rl-seg-track-bg: color-mix(in srgb, var(--background-modifier-hover) 88%, var(--background-secondary));
+  --rl-seg-track-border: transparent;
+  --rl-seg-thumb-bg: var(--background-primary);
+}
+
+.theme-dark .refined-layout-settings .rl-segmented.rl-settings-mode-switch {
+  --rl-seg-track-bg: color-mix(in srgb, var(--background-primary) 65%, var(--background-secondary));
+  --rl-seg-track-border: color-mix(in srgb, var(--background-modifier-border) 80%, transparent);
+  --rl-seg-thumb-bg: color-mix(in srgb, var(--text-normal) 14%, var(--background-secondary));
+}
+
+.refined-layout-settings .rl-segmented::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--rl-seg-track-border);
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.refined-layout-settings .rl-segmented__thumb {
+  position: absolute;
+  top: var(--rl-seg-pad);
+  bottom: var(--rl-seg-pad);
+  left: 0;
+  z-index: 0;
+  box-sizing: border-box;
+  border-radius: var(--rl-seg-item-radius);
+  background-color: var(--rl-seg-thumb-bg);
+  pointer-events: none;
+  transition:
+    background-color var(--rl-seg-effect-duration) cubic-bezier(0.2, 0, 0, 1),
+    opacity var(--rl-seg-effect-duration) cubic-bezier(0.2, 0, 0, 1);
+}
+
+.refined-layout-settings .rl-segmented__thumb[data-animate="true"] {
+  transition:
+    transform var(--rl-seg-slide-duration) var(--rl-seg-slide-ease),
+    width var(--rl-seg-slide-duration) var(--rl-seg-slide-ease),
+    background-color var(--rl-seg-effect-duration) cubic-bezier(0.2, 0, 0, 1),
+    opacity var(--rl-seg-effect-duration) cubic-bezier(0.2, 0, 0, 1);
+}
+
+.refined-layout-settings .rl-segmented__item.rl-settings-mode-button {
+  position: relative;
+  z-index: 1;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 96px;
+  min-height: 24px;
+  padding: 0 14px;
+  border: none;
+  border-radius: var(--rl-seg-item-radius);
   color: var(--text-muted);
   background: transparent;
   box-shadow: none;
   cursor: pointer;
   font-size: var(--font-ui-small, 13px);
-  font-weight: var(--font-medium, 500);
+  line-height: 1.25;
   white-space: nowrap;
-  transition: color 0.15s ease, background-color 0.15s ease;
+  outline: none;
+  transition:
+    color var(--rl-seg-effect-duration) cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 195ms cubic-bezier(0.2, 0, 0.4, 1);
 }
 
-.refined-layout-settings .rl-settings-mode-button:hover {
+.refined-layout-settings .rl-segmented__content {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform: scale(1);
+  transition: transform 155ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.refined-layout-settings .rl-segmented__item.rl-settings-mode-button:not([data-active="true"]):hover {
   color: var(--text-normal);
 }
 
-.refined-layout-settings .rl-settings-mode-button.rl-settings-mode-active {
-  color: var(--text-on-accent);
-  background: var(--interactive-accent);
+.refined-layout-settings .rl-segmented__item.rl-settings-mode-button:active .rl-segmented__content {
+  transition-duration: 65ms;
+  transform: scale(0.98);
+}
+
+.refined-layout-settings .rl-segmented__item.rl-settings-mode-button[data-active="true"],
+.refined-layout-settings .rl-segmented__item.rl-settings-mode-button.rl-settings-mode-active {
+  color: var(--text-normal);
+}
+
+.refined-layout-settings .rl-segmented:not([data-indicator-ready="true"]) .rl-segmented__item.rl-settings-mode-button[data-active="true"],
+.refined-layout-settings .rl-segmented:not([data-indicator-ready="true"]) .rl-segmented__item.rl-settings-mode-button.rl-settings-mode-active {
+  background-color: var(--rl-seg-thumb-bg);
+}
+
+.refined-layout-settings .rl-segmented__item.rl-settings-mode-button[data-active="true"] .rl-label,
+.refined-layout-settings .rl-segmented__item.rl-settings-mode-button.rl-settings-mode-active .rl-label {
   font-weight: var(--font-semibold, 600);
 }
 
-.refined-layout-settings .rl-settings-mode-button:focus-visible {
-  outline: 2px solid var(--background-modifier-border-focus);
-  outline-offset: 1px;
+.refined-layout-settings .rl-segmented__item.rl-settings-mode-button[data-focus-visible="true"] {
+  z-index: 2;
+  box-shadow: inset 0 0 0 2px var(--background-modifier-border-focus);
+}
+
+/* Child group tabs (line) & H1-H6 selector (soft) ------------------------- */
+
+.refined-layout-settings .rl-tabs__shell {
+  --rl-tabs-height: 34px;
+  --rl-tabs-soft-height: 24px;
+  --rl-tabs-radius: var(--radius-s, 6px);
+  --rl-tabs-px: 10px;
+  --rl-tabs-gap: 4px;
+  --rl-tabs-scroll-btn-size: 22px;
+  --rl-tabs-slide-duration: 155ms;
+  --rl-tabs-slide-ease: cubic-bezier(0, 0.377, 0.121, 0.974);
+  --rl-tabs-effect-duration: 110ms;
+
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.refined-layout-settings .rl-tabs__shell[data-size="sm"] {
+  --rl-tabs-radius: var(--radius-s, 6px);
+  --rl-tabs-px: 10px;
+  --rl-tabs-scroll-btn-size: 20px;
+  font-size: var(--font-ui-smaller, 12px);
+}
+
+.refined-layout-settings .rl-tabs__shell[data-variant="line"]::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 0;
+  height: 1px;
+  background-color: var(--background-modifier-border);
+  pointer-events: none;
+}
+
+.refined-layout-settings .rl-tabs__list {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--rl-tabs-gap);
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  overscroll-behavior-x: contain;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.refined-layout-settings .rl-tabs__list::-webkit-scrollbar {
+  display: none;
+}
+
+.refined-layout-settings .rl-tabs__list[data-fade-left="true"]:not([data-fade-right="true"]) {
+  mask-image: linear-gradient(to right, transparent 6px, #000 min(36px, 28%));
+  -webkit-mask-image: linear-gradient(to right, transparent 6px, #000 min(36px, 28%));
+}
+
+.refined-layout-settings .rl-tabs__list[data-fade-right="true"]:not([data-fade-left="true"]) {
+  mask-image: linear-gradient(to left, transparent 6px, #000 min(36px, 28%));
+  -webkit-mask-image: linear-gradient(to left, transparent 6px, #000 min(36px, 28%));
+}
+
+.refined-layout-settings .rl-tabs__list[data-fade-left="true"][data-fade-right="true"] {
+  mask-image:
+    linear-gradient(to right, transparent 6px, #000 min(36px, 22%)),
+    linear-gradient(to left, transparent 6px, #000 min(36px, 22%));
+  mask-composite: intersect;
+  -webkit-mask-image:
+    linear-gradient(to right, transparent 6px, #000 min(36px, 22%)),
+    linear-gradient(to left, transparent 6px, #000 min(36px, 22%));
+  -webkit-mask-composite: source-in;
+}
+
+.refined-layout-settings .rl-tabs__scroll-btn {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--rl-tabs-scroll-btn-size);
+  height: var(--rl-tabs-scroll-btn-size);
+  padding: 0;
+  border: none;
+  border-radius: var(--rl-tabs-radius);
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  transform: translateY(-50%);
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--rl-tabs-effect-duration) cubic-bezier(0.2, 0, 0, 1),
+    color var(--rl-tabs-effect-duration) cubic-bezier(0.2, 0, 0, 1);
+}
+
+.refined-layout-settings .rl-tabs__scroll-btn[hidden] {
+  display: none;
+}
+
+.refined-layout-settings .rl-tabs__scroll-btn[data-variant="line"] {
+  margin-top: -1px;
+}
+
+.refined-layout-settings .rl-tabs__scroll-btn[data-edge="left"] {
+  left: 0;
+}
+
+.refined-layout-settings .rl-tabs__scroll-btn[data-edge="right"] {
+  right: 0;
+}
+
+.refined-layout-settings .rl-tabs__scroll-btn:hover {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.refined-layout-settings .rl-tabs__scroll-btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.refined-layout-settings .rl-tabs__scroll-btn-icon > svg {
+  width: 14px;
+  height: 14px;
+}
+
+.refined-layout-settings .rl-tabs__indicator {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: none;
+  transition: opacity var(--rl-tabs-effect-duration) cubic-bezier(0.2, 0, 0, 1);
+}
+
+.refined-layout-settings .rl-tabs__indicator[data-variant="line"] {
+  left: 0;
+  bottom: 0;
+  z-index: 2;
+  height: 2px;
+  border-radius: 9999px;
+  background-color: var(--interactive-accent);
+}
+
+.refined-layout-settings .rl-tabs__indicator[data-variant="soft"] {
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: var(--rl-tabs-radius);
+  background-color: color-mix(in srgb, var(--interactive-accent) 16%, transparent);
+}
+
+.refined-layout-settings .rl-tabs__indicator[data-animate="true"] {
+  transition:
+    transform var(--rl-tabs-slide-duration) var(--rl-tabs-slide-ease),
+    width var(--rl-tabs-slide-duration) var(--rl-tabs-slide-ease),
+    height var(--rl-tabs-slide-duration) var(--rl-tabs-slide-ease),
+    opacity var(--rl-tabs-effect-duration) cubic-bezier(0.2, 0, 0, 1);
+}
+
+.refined-layout-settings .rl-tabs__trigger {
+  position: relative;
+  z-index: 1;
+  appearance: none;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small, 13px);
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+  outline: none;
+  transition:
+    color var(--rl-tabs-effect-duration) cubic-bezier(0.2, 0, 0, 1),
+    background-color var(--rl-tabs-effect-duration) cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 195ms cubic-bezier(0.2, 0, 0.4, 1);
+}
+
+.refined-layout-settings .rl-tabs__trigger[data-variant="line"] {
+  min-height: var(--rl-tabs-height);
+  padding: 4px var(--rl-tabs-px) 6px;
+  border-radius: var(--rl-tabs-radius);
+}
+
+.refined-layout-settings .rl-tabs__trigger[data-variant="line"]::before {
+  content: "";
+  position: absolute;
+  inset: 3px 0 5px;
+  border-radius: var(--rl-tabs-radius);
+  background-color: transparent;
+  pointer-events: none;
+  z-index: -1;
+  transition: background-color var(--rl-tabs-effect-duration) cubic-bezier(0.2, 0, 0, 1);
+}
+
+.refined-layout-settings .rl-tabs__trigger[data-variant="line"]:hover::before {
+  background-color: var(--background-modifier-hover);
+}
+
+.refined-layout-settings .rl-tabs__trigger[data-variant="soft"] {
+  min-height: var(--rl-tabs-soft-height);
+  padding: 3px 10px;
+  border-radius: var(--rl-tabs-radius);
+  font-size: var(--font-ui-smaller, 12px);
+}
+
+.refined-layout-settings .rl-tabs__trigger[data-variant="soft"]:not([data-active="true"]):hover {
+  background-color: var(--background-modifier-hover);
+}
+
+.refined-layout-settings .rl-tabs__trigger-inner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform: scale(1);
+  transition: transform 155ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.refined-layout-settings .rl-tabs__trigger:hover {
+  color: var(--text-normal);
+}
+
+.refined-layout-settings .rl-tabs__trigger:active .rl-tabs__trigger-inner {
+  transition-duration: 65ms;
+  transform: scale(0.98);
+}
+
+.refined-layout-settings .rl-tabs__trigger[data-variant="line"][data-active="true"] {
+  color: var(--text-normal);
+}
+
+.refined-layout-settings .rl-tabs__trigger[data-variant="soft"][data-active="true"] {
+  color: var(--text-accent, var(--interactive-accent));
+}
+
+.refined-layout-settings .rl-tabs__list[data-variant="line"]:not([data-indicator-ready="true"]) .rl-tabs__trigger[data-active="true"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 9999px;
+  background-color: var(--interactive-accent);
+}
+
+.refined-layout-settings .rl-tabs__list[data-variant="soft"]:not([data-indicator-ready="true"]) .rl-tabs__trigger[data-active="true"] {
+  background-color: color-mix(in srgb, var(--interactive-accent) 16%, transparent);
+}
+
+.refined-layout-settings .rl-tabs__trigger[data-active="true"] .rl-label {
+  font-weight: var(--font-semibold, 600);
+}
+
+.refined-layout-settings .rl-tabs__trigger[data-focus-visible="true"] {
+  z-index: 3;
+  box-shadow: inset 0 0 0 2px var(--background-modifier-border-focus);
+}
+
+/* Panel transitions: bidirectional slide+fade for mode, fast fade for groups */
+
+.refined-layout-settings.rl-settings-panel[data-rl-transition="mode-exit"] {
+  pointer-events: none;
+  animation: rl-panel-exit 65ms cubic-bezier(0.2, 0, 0.4, 1) forwards;
+}
+
+.refined-layout-settings.rl-settings-panel[data-rl-transition="mode-enter-right"] {
+  animation: rl-panel-enter-from-right 195ms cubic-bezier(0.22, 0.45, 0.25, 1) backwards;
+}
+
+.refined-layout-settings.rl-settings-panel[data-rl-transition="mode-enter-left"] {
+  animation: rl-panel-enter-from-left 195ms cubic-bezier(0.22, 0.45, 0.25, 1) backwards;
+}
+
+.refined-layout-settings.rl-settings-panel[data-rl-transition="group-exit"] {
+  pointer-events: none;
+  animation: rl-panel-exit 45ms cubic-bezier(0.2, 0, 0.4, 1) forwards;
+}
+
+.refined-layout-settings.rl-settings-panel[data-rl-transition="group-enter"] {
+  animation: rl-panel-fade-in 140ms cubic-bezier(0.22, 0.45, 0.25, 1) backwards;
+}
+
+@keyframes rl-panel-exit {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes rl-panel-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes rl-panel-enter-from-right {
+  from {
+    opacity: 0;
+    transform: translate3d(8px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes rl-panel-enter-from-left {
+  from {
+    opacity: 0;
+    transform: translate3d(-8px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .refined-layout-settings .rl-segmented__thumb[data-animate="true"],
+  .refined-layout-settings .rl-tabs__indicator[data-animate="true"] {
+    transition-duration: 1ms;
+  }
+
+  .refined-layout-settings.rl-settings-panel[data-rl-transition] {
+    animation: none;
+  }
+
+  .refined-layout-settings .rl-segmented__content,
+  .refined-layout-settings .rl-tabs__trigger-inner {
+    transform: none;
+  }
+
+  .refined-layout-settings .rl-segmented__item.rl-settings-mode-button:active .rl-segmented__content,
+  .refined-layout-settings .rl-tabs__trigger:active .rl-tabs__trigger-inner {
+    transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .refined-layout-settings .rl-segmented.rl-settings-mode-switch {
+    forced-color-adjust: none;
+    background-color: ButtonFace;
+    --rl-seg-track-border: ButtonBorder;
+  }
+
+  .refined-layout-settings .rl-segmented__thumb {
+    background-color: Highlight;
+  }
+
+  .refined-layout-settings .rl-segmented__item.rl-settings-mode-button {
+    color: ButtonText;
+  }
+
+  .refined-layout-settings .rl-segmented__item.rl-settings-mode-button[data-active="true"],
+  .refined-layout-settings .rl-segmented__item.rl-settings-mode-button.rl-settings-mode-active {
+    color: HighlightText;
+  }
+
+  .refined-layout-settings .rl-tabs__shell[data-variant="line"]::before {
+    background-color: ButtonBorder;
+  }
+
+  .refined-layout-settings .rl-tabs__indicator[data-variant="line"],
+  .refined-layout-settings .rl-tabs__indicator[data-variant="soft"] {
+    forced-color-adjust: none;
+    background-color: Highlight;
+  }
+
+  .refined-layout-settings .rl-tabs__trigger[data-variant="soft"][data-active="true"] {
+    color: HighlightText;
+  }
 }
 
 .refined-layout-settings .rl-settings-number {

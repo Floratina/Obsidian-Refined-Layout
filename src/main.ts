@@ -314,16 +314,18 @@ export default class RefinedLayoutPlugin extends Plugin {
     new Notice(getTranslator(language)("notice.resetAll"));
   }
 
-  exportSettings(): void {
+  exportSettings(ownerDoc?: Document): void {
+    const doc = ownerDoc ?? document;
+    const win = doc.defaultView ?? window;
     const blob = new Blob([JSON.stringify(this.settings, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
-    const anchor = createEl("a");
+    const anchor = typeof doc.createElement === "function" ? doc.createElement("a") : createEl("a");
     anchor.href = url;
     anchor.download = "refined-layout-settings.json";
-    document.body.appendChild(anchor);
+    doc.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+    win.setTimeout(() => URL.revokeObjectURL(url), 0);
     new Notice(getTranslator(this.settings.language)("notice.exported"));
   }
 

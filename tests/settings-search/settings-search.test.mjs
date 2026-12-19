@@ -3,7 +3,7 @@ import test from "node:test";
 import { build } from "esbuild";
 import { fileURLToPath } from "node:url";
 
-// Model only the host boundary used by definitions and control callbacks.
+// Model only the host boundary used by definitions, page controller, and control callbacks.
 // Rendering, native indexing and navigation are verified in Obsidian itself.
 const result = await build({
   stdin: {
@@ -12,7 +12,7 @@ const result = await build({
       export * from "./src/settings-tab";
       export * from "./src/i18n/core";
       export { default as LayoutPlugin } from "./src/main";
-      export { PluginSettingTab, Setting, Notice, Modal, setHostApiVersion } from "obsidian";`,
+      export { PluginSettingTab, Setting, SettingGroup, Notice, Modal, setHostApiVersion, createMockDocument } from "obsidian";`,
     resolveDir: fileURLToPath(new URL("../../", import.meta.url)),
     loader: "ts",
   },
@@ -61,37 +61,197 @@ const result = await build({
           throw new Error("Unexpected API boundary: " + version);
         }
         export function setIcon(element, iconId) { element.icon = iconId; }
-        function makeElement(options = {}) {
+        function makeClassList(el) {
+          const set = new Set();
+          const sync = () => { el._cls = [...set].join(" "); };
           return {
-            cls: options.cls ?? "",
-            text: options.text ?? "",
-            attr: { ...(options.attr ?? {}) },
-            children: [],
-            empty() { this.children = []; this.text = ""; },
-            addClass(...tokens) { this.cls = [this.cls, ...tokens].filter(Boolean).join(" "); },
-            createDiv(childOptions = {}) {
-              const child = makeElement(childOptions);
-              this.children.push(child);
-              return child;
+            add(...tokens) { for (const t of tokens) if (t) set.add(t); sync(); },
+            remove(...tokens) { for (const t of tokens) set.delete(t); sync(); },
+            toggle(token, force) {
+              if (force === undefined) {
+                if (set.has(token)) set.delete(token); else set.add(token);
+              } else if (force) set.add(token);
+              else set.delete(token);
+              sync();
             },
+            contains(token) { return set.has(token); },
+            _reset(cls) { set.clear(); for (const t of (cls || "").split(/\\s+/).filter(Boolean)) set.add(t); sync(); },
           };
         }
+        export function createMockDocument() {
+          const listeners = new Map();
+          const doc = {
+            defaultView: {
+              focused: null,
+              setTimeout: globalThis.setTimeout.bind(globalThis),
+            },
+            addEventListener(type, fn) {
+              if (!listeners.has(type)) listeners.set(type, new Set());
+              listeners.get(type).add(fn);
+            },
+            removeEventListener(type, fn) { listeners.get(type)?.delete(fn); },
+            createElement(tag) { return makeElement({ tagName: tag.toUpperCase() }, doc); },
+          };
+          return doc;
+        }
+        const defaultDoc = createMockDocument();
+        function makeElement(options = {}, doc = defaultDoc) {
+          const listeners = new Map();
+          const el = {
+            tagName: options.tagName ?? "DIV",
+            _cls: "",
+            get cls() { return this._cls; },
+            set cls(v) { this.classList._reset(v); },
+            get className() { return this._cls; },
+            set className(v) { this.classList._reset(v); },
+            text: options.text ?? "",
+            textContent: options.text ?? "",
+            attr: { ...(options.attr ?? {}) },
+            style: {},
+            hidden: false,
+            tabIndex: 0,
+            id: "",
+            children: [],
+            parentElement: null,
+            ownerDocument: doc,
+            doc,
+            scrollLeft: 0,
+            scrollWidth: 0,
+            clientWidth: 0,
+            settings: [],
+            get lastElementChild() { return this.children.at(-1) ?? null; },
+            setAttribute(k, v) {
+              this.attr[k] = String(v);
+              if (k === "id") this.id = String(v);
+            },
+            getAttribute(k) { return this.attr[k] ?? null; },
+            removeAttribute(k) { delete this.attr[k]; },
+            empty() { this.children = []; this.text = ""; this.textContent = ""; this.settings = []; },
+            addClass(...tokens) { this.classList.add(...tokens); },
+            appendChild(child) {
+              if (child.parentElement && child.parentElement !== this) {
+                child.parentElement.children = child.parentElement.children.filter((c) => c !== child);
+              }
+              child.parentElement = this;
+              if (!this.children.includes(child)) this.children.push(child);
+              return child;
+            },
+            remove() {
+              if (this.parentElement) {
+                this.parentElement.children = this.parentElement.children.filter((c) => c !== this);
+                this.parentElement = null;
+              }
+            },
+            createEl(tag, childOptions = {}) {
+              const child = makeElement({ ...childOptions, tagName: tag.toUpperCase() }, this.ownerDocument);
+              this.appendChild(child);
+              return child;
+            },
+            createDiv(childOptions = {}) { return this.createEl("div", childOptions); },
+            createSpan(childOptions = {}) {
+              const child = this.createEl("span", childOptions);
+              this.span = child;
+              return child;
+            },
+            addEventListener(type, fn) {
+              if (!listeners.has(type)) listeners.set(type, new Set());
+              listeners.get(type).add(fn);
+            },
+            removeEventListener(type, fn) { listeners.get(type)?.delete(fn); },
+            dispatchEvent(event) {
+              event.target = event.target ?? this;
+              event.preventDefault = event.preventDefault ?? (() => {});
+              for (const fn of [...(listeners.get(event.type) ?? [])]) fn(event);
+              if (event.bubbles && this.parentElement) this.parentElement.dispatchEvent(event);
+            },
+            click() {
+              this.dispatchEvent({ type: "click", bubbles: true });
+            },
+            focus() { this.ownerDocument.defaultView.focused = this; },
+            closest(selector) {
+              const cls = selector.startsWith(".") ? selector.slice(1) : selector;
+              let cursor = this;
+              while (cursor) {
+                if (cursor.classList.contains(cls)) return cursor;
+                cursor = cursor.parentElement;
+              }
+              return null;
+            },
+            querySelectorAll(selector) {
+              const cls = selector.startsWith(".") ? selector.slice(1) : null;
+              const matches = [];
+              const walk = (node) => {
+                for (const child of node.children) {
+                  if (cls ? child.classList.contains(cls) : child.tagName.toLowerCase() === selector.toLowerCase()) {
+                    matches.push(child);
+                  }
+                  walk(child);
+                }
+              };
+              walk(this);
+              return matches;
+            },
+            querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; },
+          };
+          el.classList = makeClassList(el);
+          if (options.cls) el.classList._reset(options.cls);
+          return el;
+        }
         export class PluginSettingTab {
+          constructor() {
+            this.containerEl = makeElement({ tagName: "DIV" }, createMockDocument());
+          }
+          hide() {}
           update() { this.updates = (this.updates ?? 0) + 1; this.settingItems = this.getSettingDefinitions(); }
         }
+        export class SettingGroup {
+          constructor(containerEl) {
+            this.groupEl = containerEl.createDiv({ cls: "setting-group" });
+            this.listEl = this.groupEl.createDiv({ cls: "setting-items" });
+          }
+          setHeading(text) { this.heading = text; return this; }
+          addClass(...classes) { this.groupEl.addClass(...classes); return this; }
+          addSetting(cb) {
+            const setting = new Setting(this.listEl);
+            cb(setting);
+            return this;
+          }
+        }
         export class Setting {
-          constructor(container) { container?.settings.push(this); this.buttons = []; this.settingEl = makeElement(); }
-          controlEl = { createSpan: (value) => { this.unit = value.text; this.span = { textContent: value.text }; return this.span; } };
+          constructor(container) {
+            container?.settings?.push(this);
+            this.buttons = [];
+            this.settingEl = container && typeof container.createDiv === "function"
+              ? container.createDiv({ cls: "setting-item" })
+              : makeElement({ cls: "setting-item" });
+            this.settingEl._setting = this;
+            this.controlEl = this.settingEl.createDiv({ cls: "setting-item-control" });
+            const origCreateSpan = this.controlEl.createSpan.bind(this.controlEl);
+            this.controlEl.createSpan = (value = {}) => {
+              this.unit = value.text;
+              this.span = origCreateSpan(value);
+              return this.span;
+            };
+          }
           setName(value) { this.name = value; return this; }
           setDesc(value) { this.desc = value; return this; }
           setClass() { return this; }
+          setHeading() { return this; }
           setDisabled(value) { this.disabled = value; return this; }
           addText(callback) {
-            const text = { inputEl: { addClass() {} }, setValue(value) { this.value = value; return this; }, onChange(fn) { this.change = fn; return this; } };
+            const text = {
+              inputEl: { addClass() {}, disabled: false },
+              setValue(value) { this.value = value; return this; },
+              onChange(fn) { this.change = fn; return this; },
+            };
             this.text = text; callback(text); return this;
           }
           addToggle(callback) {
-            const toggle = { setValue(value) { this.value = value; return this; }, setDisabled(value) { this.disabled = value; return this; }, onChange(fn) { this.change = fn; return this; } };
+            const toggle = {
+              setValue(value) { this.value = value; return this; },
+              setDisabled(value) { this.disabled = value; return this; },
+              onChange(fn) { this.change = fn; return this; },
+            };
             this.toggle = toggle; callback(toggle); return this;
           }
           addDropdown(callback) {
@@ -106,7 +266,9 @@ const result = await build({
             this.dropdown = dropdown; callback(dropdown); return this;
           }
           addColorPicker(callback) {
+            const el = this.controlEl.createEl("input", { cls: "rl-color-input" });
             const picker = {
+              el,
               setValue(value) { this.value = value; return this; },
               setDisabled(value) { this.disabled = value; return this; },
               onChange(fn) { this.change = fn; return this; },
@@ -142,9 +304,11 @@ const result = await build({
   format: "esm",
   write: false,
 });
+
 const {
   SettingsCatalog, getSettingsTabs, cloneDefaultSettings, HEADING_LEVELS,
-  translatorForLocale, RefinedLayoutSettingTab, LayoutPlugin, PluginSettingTab, Setting, Notice, Modal, setHostApiVersion,
+  translatorForLocale, RefinedLayoutSettingTab, LayoutPlugin, PluginSettingTab, Setting, SettingGroup,
+  Notice, Modal, setHostApiVersion, createMockDocument,
 } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString("base64")}`);
 
 function numericPaths(value, prefix = []) {
@@ -176,6 +340,101 @@ function fixture() {
   return { plugin, tab };
 }
 
+function renderField(item) {
+  const setting = new Setting();
+  item.render(setting);
+  return setting;
+}
+
+function renderDeclarativePage(pageDef) {
+  const doc = createMockDocument();
+  const host = doc.createElement("div");
+  const cleanups = [];
+  const groups = [];
+  const settingsByAlias = new Map();
+  let moduleSetting = null;
+
+  for (const groupDef of pageDef.items) {
+    const group = new SettingGroup(host);
+    if (groupDef.heading) group.setHeading(groupDef.heading);
+    if (groupDef.cls) group.addClass(...groupDef.cls.split(/\s+/).filter(Boolean));
+    groups.push({ def: groupDef, group });
+    for (const item of groupDef.items ?? []) {
+      group.addSetting((setting) => {
+        const cleanup = item.render?.(setting, group);
+        if (typeof cleanup === "function") cleanups.push(cleanup);
+        if (groupDef.cls?.includes("rl-settings-module-group")) {
+          moduleSetting = setting;
+        }
+        const pathAlias = item.aliases?.at(-1);
+        if (pathAlias) {
+          const modeAlias = item.aliases[0];
+          settingsByAlias.set(`${modeAlias}::${pathAlias}`, setting);
+        }
+      });
+    }
+  }
+
+  const modeGroup = groups.find(({ def }) => def.cls?.includes("rl-settings-mode-group"))?.group;
+  const subTabsGroup = groups.find(({ def }) => def.cls?.includes("rl-settings-subtabs-group"))?.group;
+  const modeButtons = modeGroup.groupEl.querySelectorAll(".rl-segmented__item");
+  const subTabRow = subTabsGroup.groupEl.querySelector(".rl-settings-subtabs-row");
+  const headingTabRow = subTabsGroup.groupEl.querySelector(".rl-settings-heading-tabs-row");
+  const visiblePanels = () => groups
+    .filter(({ def }) => def.cls?.includes("rl-settings-panel") && !def.cls?.includes("rl-settings-infobox-group"))
+    .filter(({ group }) => !group.groupEl.hidden);
+
+  return {
+    host,
+    groups,
+    moduleSetting,
+    settingsByAlias,
+    modeButtons,
+    subTabsGroupEl: subTabsGroup.groupEl,
+    subTabShell: subTabRow?.querySelector(".rl-tabs__shell"),
+    subTabButtons: () => subTabRow?.querySelectorAll(".rl-tabs__trigger") ?? [],
+    headingTabShell: headingTabRow?.querySelector(".rl-tabs__shell"),
+    headingTabButtons: () => headingTabRow?.querySelectorAll(".rl-tabs__trigger") ?? [],
+    visiblePanels,
+    cleanupAll: () => { for (const fn of cleanups) fn(); },
+  };
+}
+
+function getCategoryPages(tab) {
+  return tab.getSettingDefinitions().at(-1).items;
+}
+
+function getModeLabel(mode, locale = "en") {
+  return translatorForLocale(locale)(mode === "edit" ? "mode.edit" : "mode.read");
+}
+
+function getModuleRow(page) {
+  return page.items.find((group) => group.cls?.includes("rl-settings-module-group")).items[0];
+}
+
+function getModeGroups(page, mode) {
+  return page.items.filter(
+    (item) => item.type === "group" && item.cls?.includes(`rl-settings-panel-${mode}`),
+  );
+}
+
+test("home exposes global settings and 10 unified category entries without home mode switch", () => {
+  const { tab } = fixture();
+  const definitions = tab.getSettingDefinitions();
+  assert.equal(definitions.length, 2, "Home has only global group and category entries group");
+  const all = nativeFields(definitions);
+  for (const name of ["Language", "Manage settings", "Changelog"]) {
+    assert.deepEqual(all.find(({ item }) => item.name === name).pages, [], `${name} stays on home`);
+  }
+  const pages = getCategoryPages(tab);
+  assert.equal(pages.length, 10);
+  const t = translatorForLocale("en");
+  assert.deepEqual(pages.map((p) => p.name), getSettingsTabs(t).map((tabDef) => tabDef.label));
+  for (const page of pages) {
+    assert.ok(!page.name.startsWith("Editing view · ") && !page.name.startsWith("Reading view · "));
+  }
+});
+
 test("global actions import through the clicked window and reset both views with feedback", async () => {
   const { plugin, tab } = fixture();
   const definitions = nativeFields(tab.getSettingDefinitions());
@@ -183,8 +442,6 @@ test("global actions import through the clicked window and reset both views with
   const settingsDocument = {};
   let input;
   let pickerOpened = 0;
-  // A connected control in a secondary document. No main-window createEl is
-  // available: the import action must create its input through this control.
   setting.controlEl.createEl = (tag) => {
     assert.equal(tag, "input");
     input = Object.assign(new EventTarget(), {
@@ -290,81 +547,182 @@ test("catalog covers every applicable numeric setting, including all heading lev
   }
 });
 
-test("two-level navigation indexes every field in the selected mode, including inactive modules", () => {
+test("single definitions pass indexes both modes with distinguishable labels and standalone search rendering", () => {
   const { plugin, tab } = fixture();
   plugin.settings.edit.modules.callouts = false;
-  for (const [mode, label] of [["edit", "Editing view"], ["read", "Reading view"]]) {
-    tab.mode = mode;
-    const all = nativeFields(tab.getSettingDefinitions());
-    assert.ok(all.every(({ pages }) => pages.length <= 1), "Only home and detail pages");
-    for (const name of ["Language", "Manage settings"]) {
-      assert.deepEqual(all.find(({ item }) => item.name === name).pages, [], "Global controls stay on home");
-    }
-    assert.ok(all.every(({ pages }) => pages.length === 0 || pages[0].startsWith(`${label} · `)), "Category titles identify the selected mode");
-    const definitions = all.filter(({ item, pages }) => pages.length > 0 && item.aliases);
-    assert.ok(definitions.every(({ item }) => item.aliases[0] === label));
-    assert.deepEqual(definitions.map(({ item }) => item.aliases.at(-1).replaceAll(" ", ".")).sort(), fieldsFor(mode).map((f) => f.path.join(".")).sort());
+  const all = nativeFields(tab.getSettingDefinitions());
+  assert.ok(all.every(({ pages }) => pages.length <= 1), "Only home and detail pages");
+
+  for (const mode of ["edit", "read"]) {
+    const label = getModeLabel(mode);
+    const definitions = all.filter(({ item, pages }) => pages.length > 0 && item.aliases?.[0] === label);
+    assert.deepEqual(
+      definitions.map(({ item }) => item.aliases.at(-1).replaceAll(" ", ".")).sort(),
+      fieldsFor(mode).map((f) => f.path.join(".")).sort(),
+    );
     for (const { item } of definitions) {
       assert.notEqual(item.visible, false);
       assert.notEqual(item.searchable, false);
+      assert.ok(item.name.endsWith(`(${label})`), `Search name distinguishes mode: ${item.name}`);
     }
   }
-  tab.mode = "edit";
-  const h6 = nativeFields(tab.getSettingDefinitions()).find(({ item }) => item.aliases?.at(-1) === "callout headings h6 lineHeight");
-  const setting = new Setting();
-  h6.item.render(setting);
-  assert.equal(setting.disabled, true);
+
+  // Standalone rendering (as in search results) retains mode label and validates/saves directly to its mode.
+  const h6Edit = all.find(({ item }) => item.aliases?.[0] === "Editing view" && item.aliases?.at(-1) === "callout headings h6 lineHeight");
+  const settingEdit = renderField(h6Edit.item);
+  assert.equal(settingEdit.disabled, true);
+  assert.equal(settingEdit.name, "H6 line height (Editing view)");
+
+  const listEdit = all.find(({ item }) => item.aliases?.[0] === "Editing view" && item.aliases?.at(-1) === "body listItemStartEm");
+  const listRead = all.find(({ item }) => item.aliases?.[0] === "Reading view" && item.aliases?.at(-1) === "body listItemStartEm");
+  const nativeEdit = renderField(listEdit.item);
+  const nativeRead = renderField(listRead.item);
+  assert.equal(nativeEdit.name, "Space above list items (Editing view)");
+  assert.equal(nativeRead.name, "Space above list items (Reading view)");
+  const readBefore = structuredClone(plugin.settings.read);
+  nativeEdit.text.change("0.75");
+  assert.equal(plugin.saved.edit.body.listItemStartEm, 0.75);
+  assert.deepEqual(plugin.settings.read, readBefore);
+  nativeEdit.text.change("-0.5");
+  nativeEdit.text.change("not a number");
+  assert.equal(plugin.settings.edit.body.listItemStartEm, 0.75);
+  nativeRead.text.change("-0.5");
+  assert.equal(plugin.saved.read.body.listItemStartEm, -0.5);
 });
 
-test("detail controls validate values and keep captured mode when the home mode changes", () => {
+test("in-page navigation shares mode across categories, remembers groups, falls back safely, and hides single-group subtabs", () => {
   const { plugin, tab } = fixture();
-  for (const [mode, label, value] of [["edit", "Editing view", "0.75"], ["read", "Reading view", "-0.5"]]) {
-    tab.mode = mode;
-    const definitions = nativeFields(tab.getSettingDefinitions());
-    tab.mode = mode === "edit" ? "read" : "edit";
-    const path = ["body", "listItemStartEm"];
-    const found = definitions.find(({ item }) => item.aliases?.[0] === label && item.aliases?.at(-1) === path.join(" "));
-    const native = new Setting();
-    found.item.render(native);
-    const home = new Setting();
-    tab.renderNumber(home, mode, fieldsFor(mode).find((f) => f.path.join(".") === path.join(".")));
-    assert.equal(native.text.value, home.text.value);
-    assert.equal(native.text.inputEl.min, home.text.inputEl.min);
-    const other = structuredClone(plugin.settings[tab.mode]);
-    native.text.change(value);
-    assert.equal(plugin.saved[mode].body.listItemStartEm, Number(value));
-    assert.deepEqual(plugin.settings[tab.mode], other);
-    home.text.change("1.25");
-    assert.equal(plugin.saved[mode].body.listItemStartEm, 1.25);
-    native.text.change(mode === "edit" ? "-0.5" : "-100");
-    native.text.change("not a number");
-    assert.equal(plugin.settings[mode].body.listItemStartEm, 1.25);
-  }
+  const pages = getCategoryPages(tab);
+  const headingsPageDef = pages.find((p) => p.id === "headings");
+  const calloutPageDef = pages.find((p) => p.id === "callout");
+  const mermaidPageDef = pages.find((p) => p.id === "mermaid");
+
+  // 1. Headings page: defaults to edit + firstLine; switch to read -> falls back to headings & hides subtabs (keeping H1-H6); switch back to edit -> restores firstLine.
+  const headingsView = renderDeclarativePage(headingsPageDef);
+  assert.equal(headingsView.subTabShell.hidden, false);
+  assert.equal(headingsView.headingTabShell.hidden, true);
+  assert.equal(headingsView.visiblePanels().length, 1);
+  assert.equal(headingsView.visiblePanels()[0].group.heading, "First document line");
+  // In-page field uses concise name without mode suffix.
+  assert.equal(headingsView.settingsByAlias.get("Editing view::headingDecoration firstHeadingPaddingTopPx").name, "First-line heading top adjustment");
+
+  // Click "Reading view" mode button
+  headingsView.modeButtons[1].click();
+  assert.equal(headingsView.subTabShell.hidden, true, "Reading view has only 1 heading group so subtabs hide");
+  assert.equal(headingsView.headingTabShell.hidden, false, "H1-H6 selector stays visible");
+  assert.equal(headingsView.subTabsGroupEl.hidden, false);
+  assert.equal(headingsView.visiblePanels().length, 1);
+  assert.equal(headingsView.visiblePanels()[0].group.heading, "Heading typography & spacing · H1");
+
+  // Select H3 in reading view
+  headingsView.headingTabButtons()[2].click();
+  assert.equal(headingsView.visiblePanels()[0].group.heading, "Heading typography & spacing · H3");
+
+  // Switch back to Editing view -> restores "firstLine"!
+  headingsView.modeButtons[0].click();
+  assert.equal(headingsView.subTabShell.hidden, false);
+  assert.equal(headingsView.visiblePanels()[0].group.heading, "First document line");
+
+  // Switch to Reading view again so Callout inherits Reading view.
+  headingsView.modeButtons[1].click();
+  headingsView.cleanupAll();
+
+  // 2. Callout page inherits Reading view, displays 9 sub-tabs, and switches cleanly without rebuilding.
+  const calloutView = renderDeclarativePage(calloutPageDef);
+  assert.equal(calloutView.modeButtons[1].getAttribute("aria-checked"), "true");
+  assert.equal(calloutView.subTabButtons().length, 9);
+  assert.equal(calloutView.visiblePanels()[0].group.heading, "Card appearance & margins");
+  // Switch sub-tab to Callout Headings (last tab)
+  calloutView.subTabButtons()[8].click();
+  assert.equal(calloutView.headingTabShell.hidden, false);
+  assert.equal(calloutView.visiblePanels()[0].group.heading, "Headings inside Callout (H1–H6) · H1");
+  calloutView.headingTabButtons()[5].click();
+  assert.equal(calloutView.visiblePanels()[0].group.heading, "Headings inside Callout (H1–H6) · H6");
+  // Edit H6 bottom px in reading view without affecting edit view.
+  const editBefore = structuredClone(plugin.settings.edit);
+  calloutView.settingsByAlias.get("Reading view::callout headings h6 bottomPx").text.change("11");
+  assert.equal(plugin.settings.read.callout.headings.h6.bottomPx, 11);
+  assert.deepEqual(plugin.settings.edit, editBefore);
+  assert.equal(tab.updates, undefined, "Mode, sub-tab, and heading switches never call update()");
+  calloutView.cleanupAll();
+
+  // 3. Single-group non-heading category (Mermaid) hides subTabsGroup entirely.
+  const mermaidView = renderDeclarativePage(mermaidPageDef);
+  assert.equal(mermaidView.subTabsGroupEl.hidden, true);
+  assert.equal(mermaidView.visiblePanels().length, 1);
+  mermaidView.cleanupAll();
 });
 
-test("language refresh rebuilds translated search entries and older hosts retain the home UI", () => {
+test("in-place module toggle updates mounted controls' disabled state and allows saving after re-enabling", () => {
   const { plugin, tab } = fixture();
+  const bodyPage = getCategoryPages(tab).find((p) => p.id === "body");
+  const view = renderDeclarativePage(bodyPage);
+  const lineHeightSetting = view.settingsByAlias.get("Editing view::body lineHeight");
+
+  assert.equal(lineHeightSetting.disabled, false);
+  assert.equal(lineHeightSetting.text.inputEl.disabled, false);
+
+  // Disable body module in-place via the module row toggle.
+  view.moduleSetting.toggle.change(false);
+  assert.equal(plugin.settings.edit.modules.body, false);
+  assert.equal(lineHeightSetting.disabled, true);
+  assert.equal(lineHeightSetting.text.inputEl.disabled, true);
+  lineHeightSetting.text.change("2.4");
+  assert.notEqual(plugin.settings.edit.body.lineHeight, 2.4, "Disabled mounted control blocks writes");
+
+  // Re-enable body module in-place and confirm the SAME mounted control can now write.
+  view.moduleSetting.toggle.change(true);
+  assert.equal(plugin.settings.edit.modules.body, true);
+  assert.equal(lineHeightSetting.disabled, false);
+  assert.equal(lineHeightSetting.text.inputEl.disabled, false);
+  lineHeightSetting.text.change("2.4");
+  assert.equal(plugin.settings.edit.body.lineHeight, 2.4, "Re-enabled mounted control saves new value");
+  assert.equal(tab.updates, undefined, "In-place module toggle does not rebuild the page");
+  view.cleanupAll();
+});
+
+test("language refresh rebuilds translated search entries, preserves navigation state, and legacy hosts run cleanups", () => {
+  const { plugin, tab } = fixture();
+  tab.mode = "read";
+  tab.activeGroupByTab.callout = "table";
   tab.refresh();
-  assert.ok(nativeFields(tab.settingItems).some(({ item }) => item.name === "Body line height"));
+  assert.ok(nativeFields(tab.settingItems).some(({ item }) => item.name.startsWith("Body line height")));
   const languageRoute = nativeFields(tab.settingItems).find(({ item }) => item.name === "Language").pages;
   plugin.setLanguage("zh-CN");
   tab.refresh();
   const fields = nativeFields(tab.settingItems);
-  assert.ok(fields.some(({ item }) => item.name === translatorForLocale("zh-CN")("body.lineHeight")));
-  assert.ok(!fields.some(({ item }) => item.name === "Body line height"));
+  assert.ok(fields.some(({ item }) => item.name.startsWith(translatorForLocale("zh-CN")("body.lineHeight"))));
+  assert.ok(!fields.some(({ item }) => item.name.startsWith("Body line height")));
   assert.deepEqual(fields.find(({ item }) => item.name === translatorForLocale("zh-CN")("language.name")).pages, languageRoute,
     "The native language page must stay resolvable while its labels change");
+  assert.equal(tab.mode, "read");
+  assert.equal(tab.activeGroupByTab.callout, "table");
   assert.equal(tab.updates, 2);
 
+  // Legacy (< 1.13.0) rendering: navigates into a page by stable ID, uses SettingGroup, and runs cleanups on back/hide.
   const update = PluginSettingTab.prototype.update;
-  let rendered = 0;
-  tab.renderHome = () => { rendered++; };
   try {
     delete PluginSettingTab.prototype.update;
-    tab.refresh();
     tab.display();
-    assert.equal(rendered, 2);
-    assert.equal(tab.updates, 2);
+    const pageButtons = tab.containerEl
+      .querySelectorAll(".setting-item")
+      .map((el) => el._setting?.extraButton)
+      .filter(Boolean);
+    assert.equal(pageButtons.length, 10);
+    // Open Callout (index 3)
+    pageButtons[3].click();
+    assert.equal(tab.legacyPageId, "callout");
+    assert.ok(tab.legacyCleanups.length > 0, "Legacy subpage collects render cleanups");
+    const countBeforeBack = tab.legacyCleanups.length;
+    let cleaned = 0;
+    tab.legacyCleanups.push(() => { cleaned++; });
+    // Click back button (first setting on detail page)
+    tab.containerEl.querySelectorAll(".setting-item")[0]._setting.extraButton.click();
+    assert.equal(tab.legacyPageId, null);
+    assert.equal(cleaned, 1, "Navigating back invokes collected cleanups");
+    assert.ok(tab.legacyCleanups.length < countBeforeBack);
+    tab.hide();
+    assert.equal(tab.legacyCleanups.length, 0);
   } finally {
     PluginSettingTab.prototype.update = update;
   }
@@ -375,13 +733,12 @@ test("Mermaid landscape minimum width stays active below 1.15 and shows a locali
   try {
     setHostApiVersion("1.14.4");
     for (const mode of ["edit", "read"]) {
-      tab.mode = mode;
-      const all = nativeFields(tab.getSettingDefinitions());
-      const mermaidItems = all.filter(({ pages }) => pages[0]?.endsWith(`· ${translatorForLocale("en")("tabs.mermaid")}`));
+      const page = getCategoryPages(tab).find((p) => p.id === "mermaid");
+      const modeGroups = getModeGroups(page, mode);
+      const mermaidItems = nativeFields(modeGroups);
       assert.equal(mermaidItems.filter(({ item }) => item.searchable === false).length, 0, "No infobox below 1.15");
       const landscape = mermaidItems.find(({ item }) => item.aliases?.at(-1) === "mermaid landscapeMinWidthPx");
-      const setting = new Setting();
-      landscape.item.render(setting);
+      const setting = renderField(landscape.item);
       assert.equal(setting.disabled, false);
       assert.notEqual(setting.text.inputEl.disabled, true);
       setting.text.change("520");
@@ -392,18 +749,14 @@ test("Mermaid landscape minimum width stays active below 1.15 and shows a locali
     for (const locale of ["zh-CN", "zh-TW", "en", "ja"]) {
       plugin.setLanguage(locale);
       const t = translatorForLocale(locale);
+      const page = getCategoryPages(tab).find((p) => p.id === "mermaid");
       for (const mode of ["edit", "read"]) {
-        tab.mode = mode;
-        const pageLabel = `${t(mode === "edit" ? "mode.edit" : "mode.read")} · ${t("tabs.mermaid")}`;
-        const mermaidItems = nativeFields(tab.getSettingDefinitions()).filter(({ pages }) => pages[0] === pageLabel);
+        const mermaidItems = nativeFields(getModeGroups(page, mode, locale));
         const portrait = mermaidItems.find(({ item }) => item.aliases?.at(-1) === "mermaid portraitMaxWidthPct");
-        const portraitSetting = new Setting();
-        portrait.item.render(portraitSetting);
-        assert.equal(portraitSetting.disabled, false);
+        assert.equal(renderField(portrait.item).disabled, false);
 
         const landscape = mermaidItems.find(({ item }) => item.aliases?.at(-1) === "mermaid landscapeMinWidthPx");
-        const landscapeSetting = new Setting();
-        landscape.item.render(landscapeSetting);
+        const landscapeSetting = renderField(landscape.item);
         assert.equal(landscapeSetting.disabled, true);
         assert.equal(landscapeSetting.text.inputEl.disabled, true);
         landscapeSetting.text.change("640");
@@ -411,8 +764,7 @@ test("Mermaid landscape minimum width stays active below 1.15 and shows a locali
 
         const infoBoxes = mermaidItems.filter(({ item }) => item.searchable === false);
         assert.equal(infoBoxes.length, 1);
-        const infoSetting = new Setting();
-        infoBoxes[0].item.render(infoSetting);
+        const infoSetting = renderField(infoBoxes[0].item);
         assert.equal(infoSetting.settingEl.children.length, 1);
         const callout = infoSetting.settingEl.children[0];
         assert.equal(callout.cls, "callout rl-settings-infobox");
@@ -426,12 +778,6 @@ test("Mermaid landscape minimum width stays active below 1.15 and shows a locali
   }
 });
 
-function renderField(item) {
-  const setting = new Setting();
-  item.render(setting);
-  return setting;
-}
-
 for (const mode of ["edit", "read"]) {
   test(`${mode}: nested Callout margins are independent and reset with appearance`, () => {
     const { plugin, tab } = fixture();
@@ -443,10 +789,9 @@ for (const mode of ["edit", "read"]) {
     other.nestedMarginBottomPx = -7;
     const otherBefore = structuredClone(plugin.settings[otherMode]);
     const t = translatorForLocale("en");
-    const label = t(mode === "edit" ? "mode.edit" : "mode.read");
-    const page = tab.getSettingDefinitions().at(-1).items.find(item => item.name === `${label} · Callout`);
-    const group = page.items.find(item => item.heading === t("callout.appearance"));
-    const aliases = group.items.map(item => item.aliases.at(-1));
+    const page = getCategoryPages(tab).find((p) => p.id === "callout");
+    const group = getModeGroups(page, mode).find((item) => item.heading === t("callout.appearance"));
+    const aliases = group.items.map((item) => item.aliases.at(-1));
     const bottom = aliases.indexOf("callout marginBottomPx");
     assert.ok(bottom >= 0);
     assert.deepEqual(aliases.slice(bottom + 1, bottom + 3), ["callout nestedMarginTopPx", "callout nestedMarginBottomPx"]);
@@ -470,7 +815,7 @@ for (const mode of ["edit", "read"]) {
     current.modules.callouts = false;
     for (const item of items) assert.equal(renderField(item).disabled, true);
     current.modules.callouts = true;
-    renderField(page.items[0]).extraButton.click();
+    renderField(getModuleRow(page)).extraButton.click();
     assert.deepEqual([current.callout.nestedMarginTopPx, current.callout.nestedMarginBottomPx], mode === "edit" ? [4, 2] : [10, 9]);
     assert.deepEqual(plugin.settings[otherMode], otherBefore);
   });
@@ -485,14 +830,14 @@ for (const mode of ["edit", "read"]) {
     other.callout.hrMarginBottomEm = 4;
     const otherBefore = structuredClone(other);
     const t = translatorForLocale("en");
-    const label = t(mode === "edit" ? "mode.edit" : "mode.read");
-    const page = tab.getSettingDefinitions().at(-1).items.find(item => item.name === `${label} · Callout`);
-    const bodyIndex = page.items.findIndex(group => group.heading === t("context.bodyGroup"));
+    const page = getCategoryPages(tab).find((p) => p.id === "callout");
+    const modeGroups = getModeGroups(page, mode);
+    const bodyIndex = modeGroups.findIndex((group) => group.heading === t("context.bodyGroup"));
     assert.ok(bodyIndex >= 0);
-    const group = page.items[bodyIndex + 1];
+    const group = modeGroups[bodyIndex + 1];
     assert.equal(group.heading, t("callout.hr"));
     const keys = ["hrMarginTopEm", "hrMarginBottomEm"];
-    assert.deepEqual(group.items.map(item => item.aliases.at(-1)), keys.map(key => `callout ${key}`));
+    assert.deepEqual(group.items.map((item) => item.aliases.at(-1)), keys.map((key) => `callout ${key}`));
     for (const [index, item] of group.items.entries()) {
       const field = renderField(item);
       assert.equal(field.disabled, false);
@@ -509,7 +854,7 @@ for (const mode of ["edit", "read"]) {
     current.modules.callouts = false;
     for (const item of group.items) assert.equal(renderField(item).disabled, true);
     current.modules.callouts = true;
-    renderField(page.items[0]).extraButton.click();
+    renderField(getModuleRow(page)).extraButton.click();
     assert.equal(current.callout.hrMarginTopEm, 0.55);
     assert.equal(current.callout.hrMarginBottomEm, 0.6);
     assert.deepEqual(plugin.settings[otherMode], otherBefore);
@@ -521,24 +866,24 @@ for (const mode of ["edit", "read"]) {
     const current = plugin.settings[mode];
     const otherMode = mode === "edit" ? "read" : "edit";
     const t = translatorForLocale("en");
-    const label = t(mode === "edit" ? "mode.edit" : "mode.read");
     assert.equal(t("tabs.image"), "Embedded content");
-    const pages = tab.getSettingDefinitions().at(-1).items;
-    const page = pages.find(item => item.name === `${label} · ${t("tabs.image")}`);
-    const groups = page.items.filter(item => item.type === "group");
-    assert.deepEqual(groups.map(group => group.heading), [t("image.group"), t("embeds.group"), t("imageBg.group")]);
+    const pages = getCategoryPages(tab);
+    const page = pages.find((p) => p.id === "image");
+    const groups = getModeGroups(page, mode);
+    assert.deepEqual(groups.map((group) => group.heading), [t("image.group"), t("embeds.group"), t("imageBg.group")]);
     const [body, switches, imageBgGroup] = groups;
-    const aliases = group => group.items.map(item => item.aliases.at(-1));
+    const aliases = (group) => group.items.map((item) => item.aliases.at(-1));
     assert.deepEqual(aliases(body), ["image maxWidthPct", "image radiusPx", "image marginTopPx", "image marginBottomPx"]);
     assert.deepEqual(aliases(switches), ["embeds mediaEnabled", "embeds genericEnabled"]);
     assert.deepEqual(aliases(imageBgGroup), ["imageBackground enabled", "imageBackground dark", "imageBackground light", "imageBackground corsFallback"]);
 
-    const calloutPage = pages.find(item => item.name === `${label} · Callout`);
-    const cards = calloutPage.items.filter(group => group.heading === t("callout.image"));
+    const calloutPage = pages.find((p) => p.id === "callout");
+    const calloutGroups = getModeGroups(calloutPage, mode);
+    const cards = calloutGroups.filter((group) => group.heading === t("callout.image"));
     assert.equal(cards.length, 1);
     const [card] = cards;
     assert.deepEqual(aliases(card), ["callout image maxWidthPct", "callout image radiusPx", "callout embedMarginTopPx", "callout embedMarginBottomPx", "callout lastEmbedEndPx"]);
-    const table = calloutPage.items.find(group => group.heading === t("callout.table"));
+    const table = calloutGroups.find((group) => group.heading === t("callout.table"));
     const bottom = aliases(table).indexOf("callout table spacingBottomPx");
     assert.ok(bottom >= 0);
     assert.equal(aliases(table)[bottom + 1], "callout lastTableEndPx");
@@ -550,7 +895,7 @@ for (const mode of ["edit", "read"]) {
     }
     assert.equal(current.callout.lastEmbedEndPx, -3);
     assert.equal(current.callout.lastTableEndPx, -3);
-    assert.deepEqual(fieldsFor(mode).filter(field => field.path.at(-1) === "lastTableEndPx").map(field => field.path),
+    assert.deepEqual(fieldsFor(mode).filter((field) => field.path.at(-1) === "lastTableEndPx").map((field) => field.path),
       [["callout", "lastTableEndPx"]]);
     assert.equal("lastTableEndPx" in current.table, false);
     assert.equal("lastTableEndPx" in current.blockquote.table, false);
@@ -565,8 +910,10 @@ for (const mode of ["edit", "read"]) {
         assert.equal(current.callout[sibling], unchanged);
       }
     }
-    const fields = nativeFields(pages);
-    const heading = alias => fields.find(({ item }) => item.aliases?.at(-1) === alias).item;
+
+    const gapPage = pages.find((p) => p.id === "headingGap");
+    const fields = nativeFields(getModeGroups(gapPage, mode));
+    const heading = (alias) => fields.find(({ item }) => item.aliases?.at(-1) === alias).item;
     const bodyGap = heading("headingGap body videoEm");
     const calloutGap = heading("headingGap callout videoPx");
     const quoteGap = heading("headingGap blockquote videoPx");
@@ -596,16 +943,21 @@ for (const mode of ["edit", "read"]) {
     current.modules.images = true;
     checkDisabled(imageBgGroup, false);
 
-    // Image background preset dropdown, conditional color picker, and disable propagation.
+    // Image background preset dropdown switches in-place without calling update().
     const darkItem = imageBgGroup.items[1];
-    assert.equal(renderField(darkItem).colorPicker, undefined, "Preset neutral-light-gray hides color picker");
-    renderField(darkItem).dropdown.change("custom");
+    const darkSetting = renderField(darkItem);
+    assert.equal(darkSetting.colorPicker, undefined, "Preset neutral-light-gray hides color picker");
+    darkSetting.dropdown.change("custom");
     assert.equal(current.imageBackground.dark.preset, "custom");
-    const customDarkField = renderField(darkItem);
-    assert.equal(customDarkField.colorPicker.value, "#dcdfe4");
-    customDarkField.colorPicker.change("#A1B2C3");
+    assert.equal(tab.updates, undefined, "Preset change updates row in-place");
+    assert.equal(darkSetting.colorPicker.value, "#dcdfe4");
+    darkSetting.colorPicker.change("#A1B2C3");
     assert.equal(current.imageBackground.dark.customColor, "#a1b2c3");
-    assert.equal(customDarkField.span.textContent, "#a1b2c3");
+    assert.equal(darkSetting.span.textContent, "#a1b2c3");
+    darkSetting.dropdown.change("off");
+    assert.equal(darkSetting.span.hidden, true);
+    assert.equal(darkSetting.colorPicker.el.hidden, true);
+
     renderField(imageBgGroup.items[0]).toggle.change(false);
     assert.equal(current.imageBackground.enabled, false);
     assert.equal(renderField(imageBgGroup.items[0]).disabled, false);
@@ -624,13 +976,13 @@ for (const mode of ["edit", "read"]) {
     plugin.settings[otherMode].callout.embedMarginBottomPx = -4;
     const otherBefore = structuredClone(plugin.settings[otherMode]);
     const calloutBefore = structuredClone(current.callout);
-    renderField(page.items[0]).extraButton.click();
+    renderField(getModuleRow(page)).extraButton.click();
     assert.deepEqual(current.image, defaults[mode].image);
     assert.deepEqual(current.embeds, defaults[mode].embeds);
     assert.deepEqual(current.imageBackground, defaults[mode].imageBackground);
     assert.deepEqual(current.callout, calloutBefore);
     assert.equal(current.body.lineHeight, 2.1);
-    renderField(calloutPage.items[0]).extraButton.click();
+    renderField(getModuleRow(calloutPage)).extraButton.click();
     assert.deepEqual(current.callout.image, defaults[mode].callout.image);
     assert.equal(current.callout.embedMarginTopPx, 12);
     assert.equal(current.callout.embedMarginBottomPx, 12);
