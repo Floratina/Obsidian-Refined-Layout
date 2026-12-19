@@ -19,7 +19,6 @@ const {
   classifyIframeSource, classifyKnownIframeSrc, hasCustomAuthorCap, isVideoIframeSrc, readIframeAspectRatio,
   readIframeAuthorMaxWidth, readIframeOriginalWidth, resolveBandcampKind,
 } = await loadSource("video-embed");
-const { mergeSettings, parseSettingsJson } = await loadSource("settings");
 
 test("isVideoIframeSrc matches supported external and web video embeds", () => {
   const positiveUrls = [
@@ -277,58 +276,4 @@ test("author caps and compact player widths preserve units and CSS priority", ()
   assert.equal(resolveBandcampKind(frame("85%", "330")), "responsive-audio");
   assert.equal(resolveBandcampKind(frame("330px", "100%")), "fixed-audio");
   assert.equal(resolveBandcampKind(frame("", null)), "fixed-audio");
-});
-
-test("loading and importing schemas 1–3 keeps image settings and drops obsolete card options", () => {
-  const obsolete = { video: { maxWidthPct: 68 }, audio: { radiusPx: 9 }, generic: { borderPx: 3 } };
-  const table = { innerBorderPx: 4, outerBorderPx: 6 };
-  for (const load of [mergeSettings, value => parseSettingsJson(JSON.stringify(value))]) {
-    for (const schemaVersion of [1, 2, 3]) {
-      for (const [margins, expectedMargins] of [
-        [{}, { edit: [12, 12], read: [12, 12] }],
-        [{ edit: { embedGapPx: 0 }, read: { embedGapPx: 23.5 } }, { edit: [0, 0], read: [23.5, 23.5] }],
-        [{
-          edit: { embedGapPx: 12, embedMarginTopPx: 0 },
-          read: { embedGapPx: 23.5, embedMarginBottomPx: -3 },
-        }, { edit: [0, 12], read: [23.5, -3] }],
-        [{
-          edit: { embedGapPx: 12, embedMarginTopPx: -2, embedMarginBottomPx: 0 },
-          read: { embedGapPx: 23.5, embedMarginTopPx: 0, embedMarginBottomPx: -4 },
-        }, { edit: [-2, 0], read: [0, -4] }],
-      ]) {
-        const saved = { schemaVersion };
-        for (const mode of ["edit", "read"]) {
-          const edit = mode === "edit";
-          saved[mode] = {
-            ...obsolete, table, modules: { images: false },
-            image: { maxWidthPct: edit ? 73 : 81, radiusPx: 0, marginTopPx: 7, marginBottomPx: 15, borderPx: 2 },
-            embeds: { mediaEnabled: false, genericEnabled: edit },
-            callout: {
-              ...obsolete, table,
-              image: { maxWidthPct: 62, radiusPx: edit ? 12 : 3, borderPx: 1 },
-              ...margins[mode],
-            },
-          };
-        }
-        const result = load(saved);
-        assert.equal(result.schemaVersion, 3);
-        for (const mode of ["edit", "read"]) {
-          const current = result[mode];
-          assert.equal(current.modules.images, false);
-          assert.deepEqual(current.embeds, saved[mode].embeds);
-          assert.deepEqual([current.callout.embedMarginTopPx, current.callout.embedMarginBottomPx], expectedMargins[mode]);
-          assert.equal("embedGapPx" in current.callout, false);
-          for (const [section, original] of [[current, saved[mode]], [current.callout, saved[mode].callout]]) {
-            const expected = { ...original.image };
-            delete expected.borderPx;
-            assert.deepEqual(section.image, expected);
-            for (const key of Object.keys(obsolete)) assert.equal(key in section, false, key);
-            assert.equal(section.table.innerBorderPx, 4);
-            assert.equal(section.table.outerBorderPx, 6);
-          }
-        }
-        assert.deepEqual(load(result), result);
-      }
-    }
-  }
 });

@@ -582,9 +582,63 @@ var DEFAULT_SETTINGS = {
     }
   }
 };
-function mergeKnown(defaults, candidate) {
+function lengthUnit(key) {
+  return key.endsWith("Em") ? "em" : key.endsWith("Px") ? "px" : key.endsWith("Pct") ? "%" : "";
+}
+function getNumberOptions(mode, path) {
+  const key = path[path.length - 1] ?? "";
+  const name = path.join(".");
+  if (name === "mermaid.portraitAspectRatio") return { unit: "", min: 0.05, max: 5, step: 0.05 };
+  if (name === "mermaid.landscapeMinWidthPx") return { unit: "px", min: 0, max: 4096, step: 10 };
+  if (name === "table.fontSizePx" || name.endsWith(".table.fontSizePx")) {
+    return { unit: "px", min: 1, max: 128, step: 0.5 };
+  }
+  const unit = lengthUnit(key);
+  if (unit === "%") return { unit, min: 10, max: 100, step: 1 };
+  if (!unit && /lineHeight/i.test(key)) return { unit: "ratio", min: 0.5, max: 3, step: 0.01 };
+  const sourcePadding = mode === "edit" && (/^(body|blockquote)\.list/.test(name) || /^(blockquote\.)?headings\.h[1-6]\.(top|bottom)Em$/.test(name) || /^headingGap\.(body|callout|blockquote)\.emptyLineEm$/.test(name) || /^headingGap\.body\.(paragraph|list|quote|code|image)Em$/.test(name) || /^headingGap\.blockquote\.(paragraph|list|quote|code)Px$/.test(name));
+  const marginSpacing = key === "paragraphSpacingEm" && (mode === "read" || path[0] === "callout") || /^spacing(Top|Bottom)Px$/.test(key) && (mode === "read" || path[0] !== "table");
+  const negative = !sourcePadding && (marginSpacing || /margin|offset|headingGap|list/i.test(name) || /^(topEm|bottomEm|bottomPx|leftPx)$/.test(key) || name === "callout.lastEmbedEndPx" || name === "callout.lastTableEndPx");
+  if (unit === "em") return { unit, min: negative ? -5 : 0, max: 10, step: 0.01 };
+  if (unit === "px") {
+    const size = /radius|border|width|height|padding/i.test(name);
+    return { unit, min: negative ? -64 : 0, max: size ? 128 : 256, step: 0.5 };
+  }
+  return { unit, min: negative ? -10 : 0, max: 100, step: 0.01 };
+}
+function toKebabCase(value) {
+  return value.replace(/([a-z0-9])([A-Z])/g, "$1-$2").replace(/_/g, "-").toLowerCase();
+}
+function isInactiveNumericPath(mode, path) {
+  if (path === "mermaid.portraitAspectRatio" || /^blockquote\.headings\.h[1-6]\.bottomPx$/.test(path)) return true;
+  if (mode === "edit") {
+    return path === "body.paragraphSpacingEm" || /^callout\.headings\.h[1-6]\.bottomPx$/.test(path) || path === "codeBlock.marginTopEm" || path === "codeBlock.marginBottomEm";
+  }
+  return path === "body.emptyLineHeightEm" || path === "headingDecoration.firstHeadingPaddingTopPx" || path === "headingDecoration.firstHeadingDecorOffsetPx" || path === "codeBlock.innerSpacingEm" || /^callout\.headings\.h[1-6]\.bottomEm$/.test(path) || /^headingGap\.(body|callout|blockquote)\.emptyLineEm$/.test(path);
+}
+function collectActiveCssVariables(settings) {
+  const variables = /* @__PURE__ */ new Map();
+  function collect(mode, source, prefix) {
+    for (const [key, value] of Object.entries(source)) {
+      if (key === "modules" || key === "imageBackground" || key === "imageBackgroundOverrides") continue;
+      const path = prefix + key;
+      if (typeof value === "number") {
+        if (!isInactiveNumericPath(mode, path)) {
+          variables.set(`--rl-${mode}-${toKebabCase(path).replace(/\./g, "-")}`, `${value}${lengthUnit(key)}`);
+        }
+      } else if (value && typeof value === "object") {
+        collect(mode, value, `${path}.`);
+      }
+    }
+  }
+  for (const mode of MODE_KEYS) collect(mode, settings[mode], "");
+  return variables;
+}
+function mergeKnown(defaults, candidate, mode, path = []) {
   if (typeof defaults === "number") {
-    return typeof candidate === "number" && Number.isFinite(candidate) ? candidate : defaults;
+    if (!mode || typeof candidate !== "number" || !Number.isFinite(candidate)) return defaults;
+    const { min, max } = getNumberOptions(mode, path);
+    return candidate >= min && candidate <= max ? candidate : defaults;
   }
   if (typeof defaults === "boolean") {
     return typeof candidate === "boolean" ? candidate : defaults;
@@ -595,7 +649,7 @@ function mergeKnown(defaults, candidate) {
   const source = typeof candidate === "object" && candidate !== null ? candidate : {};
   const merged = {};
   for (const [key, value] of Object.entries(defaults)) {
-    merged[key] = mergeKnown(value, source[key]);
+    merged[key] = !mode && (key === "edit" || key === "read") ? mergeKnown(value, source[key], key) : mergeKnown(value, source[key], mode, [...path, key]);
   }
   return merged;
 }
@@ -716,7 +770,7 @@ function migrateSettings(candidate) {
 }
 function mergeSettings(candidate) {
   const migrated = migrateSettings(candidate);
-  const settings = mergeKnown(cloneDefaultSettings(), migrated);
+  const settings = mergeKnown(DEFAULT_SETTINGS, migrated);
   const source = typeof migrated === "object" && migrated !== null ? migrated : {};
   settings.language = normalizeLanguagePreference(source.language);
   for (const mode of MODE_KEYS) {
@@ -862,6 +916,9 @@ function normalizeExternalImageUrl(rawSrc) {
     return null;
   }
 }
+function cacheKeyForImageUrl(raw) {
+  return normalizeExternalImageUrl(raw) ?? withoutSuffix(raw);
+}
 function hashDataUri(dataUri) {
   let first = 2166136261;
   let second = 2654435769;
@@ -909,7 +966,6 @@ var ImageBackgroundController = class {
     this.requestMeasure = requestMeasure;
     this.observers = /* @__PURE__ */ new Map();
     this.cache = /* @__PURE__ */ new Map();
-    this.noteImageRecords = /* @__PURE__ */ new Map();
     this.measureFrame = null;
     this.onLoad = (event) => {
       const target = event.target;
@@ -951,22 +1007,31 @@ var ImageBackgroundController = class {
     }
     return this.app.workspace.getActiveFile()?.path ?? "";
   }
-  resolveImageIdentity(img) {
-    return this.resolveRecord(img, !!img.closest(".lightbox"))?.identity ?? null;
-  }
   resolveRecord(img, lightbox) {
-    const resource = withoutSuffix(img.currentSrc || img.src);
-    const cached = lightbox ? this.noteImageRecords.get(resource) : void 0;
-    const identity = lightbox ? cached?.identity ?? this.resolveSourceIdentity(img.src) : this.resolveNoteIdentity(img);
-    if (!identity) return null;
+    const src = img.currentSrc || img.src;
     const embedHint = lightbox ? null : parseImageHashHint(img.closest(".internal-embed")?.getAttribute("src"));
-    const hashHint = embedHint ?? parseImageHashHint(img.getAttribute("src")) ?? parseImageHashHint(img.src) ?? cached?.hashHint ?? null;
-    const record = { identity, hashHint };
+    const hashHint = embedHint ?? parseImageHashHint(img.getAttribute("src")) ?? parseImageHashHint(img.src) ?? parseImageHashHint(src);
     if (!lightbox) {
-      this.noteImageRecords.set(resource, record);
-      if (this.noteImageRecords.size > 500) this.noteImageRecords.delete(this.noteImageRecords.keys().next().value);
+      const identity2 = this.resolveNoteIdentity(img);
+      return identity2 ? { identity: identity2, hashHint } : null;
     }
-    return record;
+    const resource = cacheKeyForImageUrl(src);
+    let match = null;
+    for (const note of img.ownerDocument.querySelectorAll("img")) {
+      if (!note.isConnected || !this.isEligibleNoteImage(note) || cacheKeyForImageUrl(note.currentSrc || note.src) !== resource) continue;
+      const record = this.resolveRecord(note, false);
+      if (!record) continue;
+      if (record.hashHint === hashHint) return record;
+      if (hashHint) continue;
+      if (match && match.hashHint !== record.hashHint) {
+        match = null;
+        break;
+      }
+      match = record;
+    }
+    if (match) return match;
+    const identity = this.resolveSourceIdentity(src);
+    return identity ? { identity, hashHint } : null;
   }
   resolveNoteIdentity(img) {
     const link = img.closest(".internal-embed[src]")?.getAttribute("src");
@@ -1015,7 +1080,7 @@ var ImageBackgroundController = class {
     this.cache.set(key, result);
     return result;
   }
-  inspectImage(img) {
+  imageContext(img) {
     if (!this.isManagedImage(img)) return null;
     const lightbox = !!img.closest(".lightbox");
     const record = this.resolveRecord(img, lightbox);
@@ -1025,16 +1090,23 @@ var ImageBackgroundController = class {
     const mode = lightbox ? this.lightboxMode(img.ownerDocument, settings) : img.closest(EDIT_VIEW) ? "edit" : "read";
     const theme = themeOf(img.ownerDocument);
     const override = settings.imageBackgroundOverrides[identity.key] ?? null;
-    const measurement = this.analyze(img);
-    const effective = resolveEffectiveImageBackground({
+    return {
+      mode,
+      identity,
       theme,
       moduleEnabled: settings[mode].modules.images,
       settings: settings[mode].imageBackground,
       override,
       hashHint,
-      ...measurement,
       rawSrc: identity.rawLinkOrSrc
-    });
+    };
+  }
+  inspectImage(img) {
+    const context = this.imageContext(img);
+    if (!context) return null;
+    const { identity, mode, theme, override, hashHint } = context;
+    const measurement = this.analyze(img);
+    const effective = resolveEffectiveImageBackground({ ...context, ...measurement });
     return {
       key: identity.key,
       label: identity.label,
@@ -1048,7 +1120,13 @@ var ImageBackgroundController = class {
     };
   }
   update(img) {
-    const effective = this.inspectImage(img)?.effective ?? NONE;
+    const context = this.imageContext(img);
+    let effective = NONE;
+    if (context?.moduleEnabled) {
+      const { override, hashHint, settings, theme } = context;
+      const detect = !override && !hashHint && settings.enabled && settings[theme].preset !== "off";
+      effective = resolveEffectiveImageBackground(detect ? { ...context, ...this.analyze(img) } : { ...context, analysisStatus: "pending" });
+    }
     const state = effective.state === "none" || !effective.color ? null : effective.state;
     if (img.getAttribute(ATTRIBUTE) === state && img.style.getPropertyValue(COLOR) === (effective.color ?? "")) return;
     if (state && effective.color) {
@@ -1117,7 +1195,6 @@ var ImageBackgroundController = class {
     if (this.measureFrame !== null) cancelAnimationFrame(this.measureFrame);
     this.measureFrame = null;
     this.cache.clear();
-    this.noteImageRecords.clear();
   }
 };
 
@@ -1140,7 +1217,7 @@ var en = {
   "tabs.headings": "Headings H1\u2013H6",
   "tabs.headingsDesc": "Line height and vertical spacing for each heading level in the main body.",
   "tabs.headingDecoration": "Heading decorations",
-  "tabs.headingDecorationDesc": "Position, size, and offset of heading decorations provided by the theme.",
+  "tabs.headingDecorationDesc": "Position, size, and offset of heading decorations provided by the theme. Shares the Headings module switch.",
   "tabs.calloutDesc": "Appearance, title bar, body, and inner elements of Callout cards.",
   "context.blockquote": "Blockquote",
   "tabs.blockquoteDesc": "Body text, tables, and headings inside blockquotes.",
@@ -1168,12 +1245,11 @@ var en = {
   "actions.import": "Import settings",
   "actions.importDesc": "Import settings from a JSON file, replacing the current settings on success.",
   "actions.resetAll": "Reset settings",
-  "actions.resetAllDesc": "Restore defaults for both views and all module switches.",
+  "actions.resetAllDesc": "Restore defaults for both views, all module switches, and clear all custom per-image backgrounds (keeps your language choice).",
   "actions.cancel": "Cancel",
   "resetAll.title": "Reset all settings?",
-  "resetAll.description": "This will restore defaults for both views and all module switches, replacing your current layout adjustments.",
+  "resetAll.description": "This will restore defaults for both views and all module switches, and clear all custom per-image backgrounds, replacing your current layout adjustments. Your interface language choice will be kept.",
   "aria.mode": "Settings view",
-  "aria.sections": "Settings sections",
   "aria.groups": "Setting groups",
   "aria.scrollLeft": "Scroll tabs left",
   "aria.scrollRight": "Scroll tabs right",
@@ -1191,7 +1267,6 @@ var en = {
   "short.calloutTable": "Tables",
   "short.imageSize": "Size & look",
   "body.group": "Body typography",
-  "body.groupDesc": "Line height, paragraph spacing, and blank line height in the main body.",
   "body.lineHeight": "Body line height",
   "body.lineHeightDesc": "Line height of regular body text.",
   "body.emptyLine": "Blank line height",
@@ -1209,11 +1284,9 @@ var en = {
   "body.listBlockTopDesc": "Space between the first body list item and the preceding content.",
   "body.listBlockBottomDesc": "Space between the last body list item and the following content.",
   "headings.firstLine": "First document line",
-  "headings.firstLineDesc": "Special adjustment when the first line of the document is a heading.",
   "headings.firstTop": "First-line heading top adjustment",
   "headings.firstTopDesc": "Fine adjustment above a heading on the first document line.",
   "headings.group": "Heading typography & spacing",
-  "headings.groupDesc": "Use the H1\u2013H6 tabs below to adjust line height and vertical margins for each heading level.",
   "headings.lineHeight": "{level} line height",
   "headings.top": "Space above {level}",
   "headings.bottom": "Space below {level}",
@@ -1233,13 +1306,11 @@ var en = {
   "decoration.firstOffset": "First-line decoration adjustment",
   "decoration.firstOffsetDesc": "Additional offset only when the first document line is a heading. Positive values move down; negative values move up.",
   "decoration.levels": "Decoration height & vertical adjustment",
-  "decoration.levelsDesc": "Use the H1\u2013H6 tabs below to adjust each decoration's height and vertical centering.",
   "decoration.height": "{level} height",
   "decoration.offset": "{level} vertical adjustment",
   "decoration.heightDesc": "Height of the pseudo-element.",
   "decoration.offsetDesc": "Fine adjustment from vertical centering on the first line. Positive values move down; negative values move up.",
   "callout.appearance": "Card appearance & margins",
-  "callout.appearanceDesc": "Corner radius and space around Callout cards.",
   "callout.radius": "Card corner radius",
   "callout.radiusDesc": "Corner radius of Callout cards.",
   "callout.marginTop": "Card top margin",
@@ -1251,7 +1322,6 @@ var en = {
   "callout.nestedMarginBottom": "Nested card bottom margin",
   "callout.nestedMarginBottomDesc": "Space below a Callout nested inside another Callout.",
   "callout.padding": "Card padding",
-  "callout.paddingDesc": "Space between the edges of the Callout and its contents.",
   "callout.paddingTop": "Card top padding",
   "callout.paddingTopDesc": "Padding at the top of the Callout card.",
   "callout.paddingBottom": "Card bottom padding",
@@ -1261,7 +1331,6 @@ var en = {
   "callout.paddingRight": "Card right padding",
   "callout.paddingRightDesc": "Padding on the right of the Callout card.",
   "callout.title": "Title bar typography & padding",
-  "callout.titleDesc": "Text and standard padding of the Callout title bar.",
   "callout.titleLineHeight": "Title line height",
   "callout.titleLineHeightDesc": "Line height of the title bar text.",
   "callout.titleTop": "Title top padding",
@@ -1273,7 +1342,6 @@ var en = {
   "callout.titleRight": "Title right padding",
   "callout.titleRightDesc": "Padding on the right of the title bar.",
   "callout.specialTitle": "Title padding in special states",
-  "callout.specialTitleDesc": "Separate padding controls for title-only and collapsed cards.",
   "callout.titleOnlyTop": "Title-only top padding",
   "callout.titleOnlyTopDesc": "Top padding when the Callout contains only a title.",
   "callout.titleOnlyBottom": "Title-only bottom padding",
@@ -1283,7 +1351,6 @@ var en = {
   "callout.collapsedBottom": "Collapsed bottom padding",
   "callout.collapsedBottomDesc": "Bottom padding of collapsed Callouts.",
   "context.bodyGroup": "Inner body & lists",
-  "callout.bodyDesc": "Independent paragraph and list spacing inside Callouts, with separate controls for list items and the whole list.",
   "context.lineHeight": "Inner body line height",
   "callout.lineHeightDesc": "Body line height inside Callouts, independent of regular body text.",
   "context.paragraphSpacing": "Inner paragraph spacing",
@@ -1295,13 +1362,11 @@ var en = {
   "callout.lastList": "Space below a final list",
   "callout.lastListDesc": "Override the space below the list when it is the last element in a Callout.",
   "callout.hr": "Callout horizontal rules",
-  "callout.hrDesc": "Top and bottom spacing for horizontal rules (---) inside Callouts.",
   "callout.hrMarginTop": "Horizontal rule top spacing",
   "callout.hrMarginTopDesc": "Space above horizontal rules inside Callouts.",
   "callout.hrMarginBottom": "Horizontal rule bottom spacing",
   "callout.hrMarginBottomDesc": "Space below horizontal rules inside Callouts.",
   "callout.image": "Callout embedded content",
-  "callout.imageDesc": "Unified maximum width, corner radius, and top and bottom spacing for images and enabled embed cards inside Callouts.",
   "callout.embedMarginTop": "Inner top spacing",
   "callout.embedMarginTopDesc": "Space above images or enabled embed cards inside Callouts. Does not override heading-to-content spacing.",
   "callout.embedMarginBottom": "Inner bottom spacing",
@@ -1309,10 +1374,8 @@ var en = {
   "callout.lastEmbed": "Last embedded content bottom spacing",
   "callout.lastEmbedDesc": "Overrides inner bottom spacing when an image or enabled embed card is the last element in a Callout.",
   "callout.table": "Callout tables",
-  "callout.tableDesc": "Padding, borders, and spacing of tables inside Callouts.",
   "callout.lastTable": "Last table bottom spacing",
   "callout.lastTableDesc": "Overrides table bottom spacing when a table is the last element in a Callout.",
-  "blockquote.bodyDesc": "Independent typography and spacing for paragraphs and lists inside blockquotes, with separate controls for list items and the whole list.",
   "blockquote.lineHeightDesc": "Body line height inside blockquotes, independent of regular body text.",
   "blockquote.paragraphSpacingDesc": "Paragraph spacing inside blockquotes.",
   "blockquote.listItemTopDesc": "Space between each blockquote list item and the previous item.",
@@ -1320,14 +1383,11 @@ var en = {
   "blockquote.listBlockTopDesc": "Space between the first blockquote list item and the preceding content.",
   "blockquote.listBlockBottomDesc": "Space between the last blockquote list item and the following content.",
   "blockquote.table": "Blockquote tables",
-  "blockquote.tableDesc": "Padding, borders, and spacing of tables inside blockquotes.",
   "context.headings": "Headings inside {context} (H1\u2013H6)",
-  "context.headingsDesc": "Use the H1\u2013H6 tabs below to adjust heading line height and spacing inside {context}.",
   "context.headingLineHeightDesc": "Line height of inner headings.",
   "context.headingTopDesc": "Space above inner headings.",
   "context.headingBottomDesc": "Space below inner headings.",
   "image.group": "Body embedded content",
-  "image.groupDesc": "Unified size, corner radius, and vertical spacing for body images and enabled embedded content.",
   "image.marginTop": "Top spacing",
   "image.marginBottom": "Bottom spacing",
   "image.marginTopEditDesc": "Space above embedded content. Source blank lines are controlled by Body \u2192 Blank line height.",
@@ -1368,12 +1428,15 @@ var en = {
   "imageBg.modalPreview": "Preview",
   "imageBg.statusAutoDetected": "Current: Automatic backdrop applied",
   "imageBg.statusAutoNone": "Current: No automatic backdrop needed",
+  "imageBg.statusPending": "Current: Waiting for the image to finish loading",
+  "imageBg.statusDisabled": "Current: Automatic backdrop is disabled for this view or theme",
   "imageBg.statusCors": "Current: Cross-origin image (using fallback setting)",
+  "imageBg.statusCorsOff": "Current: Cross-origin image (fallback is off)",
   "imageBg.statusOverride": "Current: Custom per-image override active",
   "imageBg.statusHashHint": "Current: Link tag hint active (#no-bg / #light-bg)",
   "actions.save": "Save",
   "mermaid.group": "Responsive diagram widths",
-  "mermaid.groupDesc": "Classify portrait and regular/landscape diagrams using the original SVG viewBox aspect ratio.",
+  "mermaid.groupDesc": "Classify portrait and regular/landscape diagrams using the original diagram aspect ratio (viewBox on legacy Mermaid, or original width/height attributes on Obsidian 1.15+).",
   "mermaid.portraitWidth": "Portrait maximum width",
   "mermaid.portraitWidthDesc": "Center portrait diagrams at their original size without enlarging them. Scale down proportionally only when they exceed this percentage of the body width.",
   "mermaid.portraitRatio": "Portrait aspect ratio threshold",
@@ -1382,7 +1445,6 @@ var en = {
   "mermaid.landscapeWidthDesc": "Minimum width for regular or landscape Mermaid diagrams. Allow horizontal scrolling when space is insufficient.",
   "mermaid.landscapeWidthDisabledNotice": "Obsidian 1.15+ natively supports responsive Mermaid diagrams with zoom and pan, so a minimum landscape width is no longer needed and \u201CLandscape minimum width\u201D is disabled in this version.",
   "table.group": "Body table typography & appearance",
-  "table.groupDesc": "Font size, text line height, blank line height, cell padding, borders, corner radius, and vertical spacing of body tables.",
   "table.fontSize": "Font size",
   "table.fontSizeDesc": "Size of text in table headers and cells.",
   "table.lineHeight": "Text line height",
@@ -1402,7 +1464,6 @@ var en = {
   "table.bottom": "Space below tables",
   "table.bottomDesc": "Space between a table and the following content.",
   "code.group": "Code block typography & spacing",
-  "code.groupDesc": "Code block line height and spacing in each view.",
   "code.lineHeight": "Code line height",
   "code.lineHeightDesc": "Line height inside code blocks.",
   "code.emptyLine": "Inner blank line spacing",
@@ -1414,7 +1475,6 @@ var en = {
   "context.body": "Body",
   "context.quote": "Blockquote",
   "gap.group": "Spacing after headings: {context}",
-  "gap.groupDesc": "Top spacing adjustments for the first element following a heading in {context}.",
   "gap.emptyLine": "Blank line height after headings",
   "gap.emptyLineDesc": "Height of a blank line between a heading and a non-heading element.",
   "gap.paragraph": "Following paragraph spacing",
@@ -1467,7 +1527,7 @@ var translations = {
   "tabs.headings": "\u6B63\u6587\u6807\u9898 H1\u2013H6",
   "tabs.headingsDesc": "\u6B63\u6587\u6807\u9898\u5404\u7EA7\u522B\u7684\u884C\u9AD8\u548C\u4E0A\u4E0B\u8FB9\u8DDD\u3002",
   "tabs.headingDecoration": "\u6807\u9898\u4F2A\u5143\u7D20",
-  "tabs.headingDecorationDesc": "\u4E3B\u9898\u6807\u9898\u88C5\u9970\u7EBF\u7684\u4F4D\u7F6E\u3001\u5C3A\u5BF8\u548C\u504F\u79FB\u3002",
+  "tabs.headingDecorationDesc": "\u4E3B\u9898\u6807\u9898\u88C5\u9970\u7EBF\u7684\u4F4D\u7F6E\u3001\u5C3A\u5BF8\u548C\u504F\u79FB\u3002\u4E0E\u300C\u6B63\u6587\u6807\u9898 H1\u2013H6\u300D\u5171\u7528\u540C\u4E00\u4E2A\u6A21\u5757\u5F00\u5173\u3002",
   "tabs.calloutDesc": "Callout \u5361\u7247\u5916\u89C2\u3001\u6807\u9898\u680F\u3001\u6B63\u6587\u53CA\u5185\u90E8\u5143\u7D20\u6392\u7248\u3002",
   "context.blockquote": "\u5F15\u7528\u5757",
   "tabs.blockquoteDesc": "\u5F15\u7528\u5757\u5185\u90E8\u6B63\u6587\u3001\u8868\u683C\u548C\u5404\u7EA7\u6807\u9898\u6392\u7248\u3002",
@@ -1495,12 +1555,11 @@ var translations = {
   "actions.import": "\u5BFC\u5165\u914D\u7F6E",
   "actions.importDesc": "\u4ECE JSON \u6587\u4EF6\u5BFC\u5165\u8BBE\u7F6E\uFF0C\u5BFC\u5165\u6210\u529F\u540E\u7ACB\u5373\u66FF\u6362\u5F53\u524D\u914D\u7F6E\u3002",
   "actions.resetAll": "\u91CD\u7F6E\u914D\u7F6E",
-  "actions.resetAllDesc": "\u6062\u590D\u7F16\u8F91\u548C\u9605\u8BFB\u4E24\u5957\u8BBE\u7F6E\u4EE5\u53CA\u5168\u90E8\u6A21\u5757\u5F00\u5173\u3002",
+  "actions.resetAllDesc": "\u6062\u590D\u7F16\u8F91\u548C\u9605\u8BFB\u4E24\u5957\u8BBE\u7F6E\u3001\u5168\u90E8\u6A21\u5757\u5F00\u5173\uFF0C\u5E76\u6E05\u7A7A\u6240\u6709\u5355\u56FE\u81EA\u5B9A\u4E49\u80CC\u666F\uFF08\u4FDD\u7559\u754C\u9762\u8BED\u8A00\uFF09\u3002",
   "actions.cancel": "\u53D6\u6D88",
   "resetAll.title": "\u91CD\u7F6E\u5168\u90E8\u914D\u7F6E\uFF1F",
-  "resetAll.description": "\u8FD9\u4F1A\u5C06\u7F16\u8F91\u548C\u9605\u8BFB\u4E24\u5957\u914D\u7F6E\u53CA\u5168\u90E8\u6A21\u5757\u5F00\u5173\u6062\u590D\u4E3A\u9ED8\u8BA4\u503C\uFF0C\u66FF\u6362\u4F60\u5F53\u524D\u7684\u6392\u7248\u8C03\u6574\u3002",
+  "resetAll.description": "\u8FD9\u4F1A\u5C06\u7F16\u8F91\u548C\u9605\u8BFB\u4E24\u5957\u914D\u7F6E\u53CA\u5168\u90E8\u6A21\u5757\u5F00\u5173\u6062\u590D\u4E3A\u9ED8\u8BA4\u503C\uFF0C\u5E76\u6E05\u7A7A\u6240\u6709\u5355\u56FE\u81EA\u5B9A\u4E49\u80CC\u666F\uFF0C\u66FF\u6362\u4F60\u5F53\u524D\u7684\u6392\u7248\u8C03\u6574\u3002\u754C\u9762\u8BED\u8A00\u9009\u62E9\u4F1A\u4FDD\u7559\u3002",
   "aria.mode": "\u8BBE\u7F6E\u6A21\u5F0F",
-  "aria.sections": "\u8BBE\u7F6E\u5206\u533A",
   "aria.groups": "\u8BBE\u7F6E\u5206\u7EC4",
   "aria.scrollLeft": "\u5411\u5DE6\u6EDA\u52A8\u6807\u7B7E",
   "aria.scrollRight": "\u5411\u53F3\u6EDA\u52A8\u6807\u7B7E",
@@ -1518,7 +1577,6 @@ var translations = {
   "short.calloutTable": "\u8868\u683C",
   "short.imageSize": "\u5C3A\u5BF8\u4E0E\u5916\u89C2",
   "body.group": "\u6B63\u6587\u6392\u7248",
-  "body.groupDesc": "\u666E\u901A\u6B63\u6587\u884C\u9AD8\u3001\u6BB5\u843D\u6216\u7A7A\u884C\u9AD8\u5EA6\u8BBE\u7F6E\u3002",
   "body.lineHeight": "\u6B63\u6587\u884C\u9AD8",
   "body.lineHeightDesc": "\u666E\u901A\u6B63\u6587\u6587\u672C\u7684\u884C\u9AD8\u3002",
   "body.emptyLine": "\u7A7A\u884C\u9AD8\u5EA6",
@@ -1536,11 +1594,9 @@ var translations = {
   "body.listBlockTopDesc": "\u6B63\u6587\u5217\u8868\u9996\u9879\u4E0E\u524D\u65B9\u5185\u5BB9\u7684\u8DDD\u79BB\u3002",
   "body.listBlockBottomDesc": "\u6B63\u6587\u5217\u8868\u672B\u9879\u4E0E\u540E\u65B9\u5185\u5BB9\u7684\u8DDD\u79BB\u3002",
   "headings.firstLine": "\u6587\u6863\u9996\u884C",
-  "headings.firstLineDesc": "\u4EC5\u5728\u6587\u6863\u7B2C\u4E00\u884C\u5373\u4E3A\u6807\u9898\u65F6\u7684\u4E13\u9879\u8865\u507F\u3002",
   "headings.firstTop": "\u9996\u884C\u6807\u9898\u9876\u90E8\u8865\u507F",
   "headings.firstTopDesc": "\u6587\u6863\u7B2C\u4E00\u884C\u662F\u6807\u9898\u65F6\u7684\u9876\u90E8\u5FAE\u8C03\u8865\u507F\u3002",
   "headings.group": "\u5404\u7EA7\u6807\u9898\u6392\u7248\u4E0E\u95F4\u8DDD",
-  "headings.groupDesc": "\u5207\u6362\u4E0B\u65B9 H1\u2013H6 \u6807\u7B7E\u9875\uFF0C\u5FAE\u8C03\u5BF9\u5E94\u7EA7\u522B\u6807\u9898\u7684\u884C\u9AD8\u4E0E\u4E0A\u4E0B\u5916\u8FB9\u8DDD\u3002",
   "headings.lineHeight": "{level} \u884C\u9AD8",
   "headings.top": "{level} \u4E0A\u95F4\u8DDD",
   "headings.bottom": "{level} \u4E0B\u95F4\u8DDD",
@@ -1560,13 +1616,11 @@ var translations = {
   "decoration.firstOffset": "\u6587\u6863\u9996\u6807\u9898\u989D\u5916\u8865\u507F",
   "decoration.firstOffsetDesc": "\u4EC5\u5728\u6587\u6863\u7B2C\u4E00\u884C\u5C31\u662F\u6807\u9898\u65F6\u53E0\u52A0\uFF1B\u6B63\u503C\u5411\u4E0B\uFF0C\u8D1F\u503C\u5411\u4E0A\u3002",
   "decoration.levels": "\u5404\u7EA7\u6807\u9898\u88C5\u9970\u9AD8\u5EA6\u4E0E\u5782\u76F4\u8865\u507F",
-  "decoration.levelsDesc": "\u5207\u6362\u4E0B\u65B9 H1\u2013H6 \u6807\u7B7E\u9875\uFF0C\u5FAE\u8C03\u5404\u7EA7\u6807\u9898\u88C5\u9970\u7EBF\u7684\u9AD8\u5EA6\u548C\u5782\u76F4\u5C45\u4E2D\u8865\u507F\u3002",
   "decoration.height": "{level} \u9AD8\u5EA6",
   "decoration.offset": "{level} \u5782\u76F4\u8865\u507F",
   "decoration.heightDesc": "\u4F2A\u5143\u7D20\u9AD8\u5EA6\u3002",
   "decoration.offsetDesc": "\u5728\u7B2C\u4E00\u884C\u5782\u76F4\u5C45\u4E2D\u7684\u57FA\u7840\u4E0A\u5FAE\u8C03\uFF1B\u6B63\u503C\u5411\u4E0B\uFF0C\u8D1F\u503C\u5411\u4E0A\u3002",
   "callout.appearance": "\u5361\u7247\u5916\u89C2\u4E0E\u5916\u8FB9\u8DDD",
-  "callout.appearanceDesc": "Callout \u5361\u7247\u7684\u5706\u89D2\u4EE5\u53CA\u4E0E\u524D\u540E\u5185\u5BB9\u7684\u8DDD\u79BB\u3002",
   "callout.radius": "\u5361\u7247\u5706\u89D2",
   "callout.radiusDesc": "Callout \u5361\u7247\u5706\u89D2\u534A\u5F84\u3002",
   "callout.marginTop": "\u5361\u7247\u4E0A\u5916\u8FB9\u8DDD",
@@ -1578,7 +1632,6 @@ var translations = {
   "callout.nestedMarginBottom": "\u5D4C\u5957\u5361\u7247\u4E0B\u5916\u8FB9\u8DDD",
   "callout.nestedMarginBottomDesc": "\u5D4C\u5957\u5728\u5176\u4ED6 Callout \u5185\u90E8\u7684 Callout \u4E0E\u4E0B\u65B9\u5185\u5BB9\u7684\u8DDD\u79BB\u3002",
   "callout.padding": "\u5361\u7247\u5185\u8FB9\u8DDD",
-  "callout.paddingDesc": "Callout \u5185\u90E8\u5404\u8FB9\u7F18\u4E0E\u5185\u5BB9\u7684\u5185\u8FB9\u8DDD\u3002",
   "callout.paddingTop": "\u5361\u7247\u4E0A\u5185\u8FB9\u8DDD",
   "callout.paddingTopDesc": "Callout \u5361\u7247\u9876\u90E8\u5185\u8FB9\u8DDD\u3002",
   "callout.paddingBottom": "\u5361\u7247\u4E0B\u5185\u8FB9\u8DDD",
@@ -1588,7 +1641,6 @@ var translations = {
   "callout.paddingRight": "\u5361\u7247\u53F3\u5185\u8FB9\u8DDD",
   "callout.paddingRightDesc": "Callout \u5361\u7247\u53F3\u4FA7\u5185\u8FB9\u8DDD\u3002",
   "callout.title": "\u6807\u9898\u680F\u6392\u7248\u4E0E\u5E38\u89C4\u5185\u8FB9\u8DDD",
-  "callout.titleDesc": "Callout \u6807\u9898\u680F\u6587\u5B57\u53CA\u6807\u51C6\u5185\u8FB9\u8DDD\u3002",
   "callout.titleLineHeight": "\u6807\u9898\u884C\u9AD8",
   "callout.titleLineHeightDesc": "\u6807\u9898\u680F\u6587\u5B57\u884C\u9AD8\u3002",
   "callout.titleTop": "\u6807\u9898\u4E0A\u5185\u8FB9\u8DDD",
@@ -1600,7 +1652,6 @@ var translations = {
   "callout.titleRight": "\u6807\u9898\u53F3\u5185\u8FB9\u8DDD",
   "callout.titleRightDesc": "\u6807\u9898\u680F\u53F3\u4FA7\u5185\u8FB9\u8DDD\u3002",
   "callout.specialTitle": "\u7279\u6B8A\u72B6\u6001\u6807\u9898\u680F\u5185\u8FB9\u8DDD",
-  "callout.specialTitleDesc": "\u4EC5\u6807\u9898\u72B6\u6001\u6216\u6298\u53E0\u72B6\u6001\u4E0B\u7684\u4E13\u5C5E\u5185\u8FB9\u8DDD\u63A7\u5236\u3002",
   "callout.titleOnlyTop": "\u4EC5\u6807\u9898\u65F6\u4E0A\u5185\u8FB9\u8DDD",
   "callout.titleOnlyTopDesc": "Callout \u53EA\u6709\u6807\u9898\u65F6\u7684\u9876\u90E8\u5185\u8FB9\u8DDD\u3002",
   "callout.titleOnlyBottom": "\u4EC5\u6807\u9898\u65F6\u4E0B\u5185\u8FB9\u8DDD",
@@ -1610,7 +1661,6 @@ var translations = {
   "callout.collapsedBottom": "\u6298\u53E0\u72B6\u6001\u4E0B\u5185\u8FB9\u8DDD",
   "callout.collapsedBottomDesc": "\u6298\u53E0 Callout \u7684\u5E95\u90E8\u5185\u8FB9\u8DDD\u3002",
   "context.bodyGroup": "\u5185\u90E8\u6B63\u6587\u4E0E\u5217\u8868",
-  "callout.bodyDesc": "Callout \u5185\u90E8\u6BB5\u843D\u53CA\u5217\u8868\u7684\u72EC\u7ACB\u95F4\u8DDD\uFF1B\u5217\u8868\u5206\u300C\u6761\u76EE\u300D\u4E0E\u300C\u6574\u4F53\u300D\u4E24\u5C42\u3002",
   "context.lineHeight": "\u5185\u90E8\u6B63\u6587\u884C\u9AD8",
   "callout.lineHeightDesc": "Callout \u6B63\u6587\u884C\u9AD8\uFF0C\u72EC\u7ACB\u4E8E\u666E\u901A\u6B63\u6587\u3002",
   "context.paragraphSpacing": "\u5185\u90E8\u6BB5\u843D\u95F4\u8DDD",
@@ -1622,13 +1672,11 @@ var translations = {
   "callout.lastList": "\u672B\u5C3E\u5217\u8868\u6574\u4F53\u4E0B\u95F4\u8DDD",
   "callout.lastListDesc": "\u5217\u8868\u662F Callout \u6700\u540E\u4E00\u4E2A\u5143\u7D20\u65F6\uFF0C\u8986\u76D6\u300C\u5217\u8868\u6574\u4F53\u4E0B\u95F4\u8DDD\u300D\u3002",
   "callout.hr": "Callout \u5185\u90E8\u5206\u9694\u7EBF",
-  "callout.hrDesc": "Callout \u5185\u90E8\u6C34\u5E73\u5206\u9694\u7EBF\uFF08---\uFF09\u7684\u4E0A\u4E0B\u95F4\u8DDD\u3002",
   "callout.hrMarginTop": "\u5206\u9694\u7EBF\u4E0A\u95F4\u8DDD",
   "callout.hrMarginTopDesc": "\u5206\u9694\u7EBF\u4E0E\u4E0A\u65B9\u5185\u5BB9\u4E4B\u95F4\u7684\u8DDD\u79BB\u3002",
   "callout.hrMarginBottom": "\u5206\u9694\u7EBF\u4E0B\u95F4\u8DDD",
   "callout.hrMarginBottomDesc": "\u5206\u9694\u7EBF\u4E0E\u4E0B\u65B9\u5185\u5BB9\u4E4B\u95F4\u7684\u8DDD\u79BB\u3002",
   "callout.image": "Callout \u5185\u90E8\u5D4C\u5165\u5F0F\u5185\u5BB9",
-  "callout.imageDesc": "\u7EDF\u4E00\u8BBE\u7F6E Callout \u5185\u90E8\u56FE\u7247\u4E0E\u5DF2\u542F\u7528\u5D4C\u5165\u5361\u7247\u7684\u6700\u5927\u5BBD\u5EA6\u3001\u5706\u89D2\u548C\u4E0A\u4E0B\u95F4\u8DDD\u3002",
   "callout.embedMarginTop": "\u5185\u90E8\u4E0A\u95F4\u8DDD",
   "callout.embedMarginTopDesc": "Callout \u5185\u56FE\u7247\u6216\u5DF2\u542F\u7528\u7684\u5D4C\u5165\u5361\u7247\u4E0E\u4E0A\u65B9\u5185\u5BB9\u7684\u8DDD\u79BB\uFF1B\u4E0D\u4F1A\u8986\u76D6\u6807\u9898\u7D27\u90BB\u5143\u7D20\u7684\u4E13\u5C5E\u95F4\u8DDD\u3002",
   "callout.embedMarginBottom": "\u5185\u90E8\u4E0B\u95F4\u8DDD",
@@ -1636,10 +1684,8 @@ var translations = {
   "callout.lastEmbed": "\u672B\u5C3E\u5D4C\u5165\u5F0F\u5185\u5BB9\u4E0B\u95F4\u8DDD",
   "callout.lastEmbedDesc": "\u56FE\u7247\u6216\u5DF2\u542F\u7528\u7684\u5D4C\u5165\u5361\u7247\u662F Callout \u6700\u540E\u4E00\u4E2A\u5143\u7D20\u65F6\uFF0C\u8986\u76D6\u300C\u5185\u90E8\u4E0B\u95F4\u8DDD\u300D\u3002",
   "callout.table": "Callout \u5185\u90E8\u8868\u683C",
-  "callout.tableDesc": "Callout \u5185\u90E8\u8868\u683C\u7684\u5185\u8FB9\u8DDD\u3001\u8FB9\u6846\u548C\u95F4\u8DDD\u3002",
   "callout.lastTable": "\u672B\u5C3E\u8868\u683C\u4E0B\u95F4\u8DDD",
   "callout.lastTableDesc": "\u8868\u683C\u662F Callout \u6700\u540E\u4E00\u4E2A\u5143\u7D20\u65F6\uFF0C\u8986\u76D6\u300C\u8868\u683C\u4E0B\u95F4\u8DDD\u300D\u3002",
-  "blockquote.bodyDesc": "\u5F15\u7528\u5757\u5185\u90E8\u6BB5\u843D\u53CA\u5217\u8868\u7684\u72EC\u7ACB\u6392\u7248\u4E0E\u95F4\u8DDD\uFF1B\u5217\u8868\u5206\u300C\u6761\u76EE\u300D\u4E0E\u300C\u6574\u4F53\u300D\u4E24\u5C42\u3002",
   "blockquote.lineHeightDesc": "\u5F15\u7528\u5757\u6B63\u6587\u884C\u9AD8\uFF0C\u72EC\u7ACB\u4E8E\u666E\u901A\u6B63\u6587\u3002",
   "blockquote.paragraphSpacingDesc": "\u5F15\u7528\u5757\u6BB5\u843D\u95F4\u8DDD\u3002",
   "blockquote.listItemTopDesc": "\u5F15\u7528\u5757\u5217\u8868\u4E2D\uFF0C\u6BCF\u4E2A\u6761\u76EE\u4E0E\u4E0A\u4E00\u4E2A\u6761\u76EE\u7684\u95F4\u8DDD\u3002",
@@ -1647,14 +1693,11 @@ var translations = {
   "blockquote.listBlockTopDesc": "\u5F15\u7528\u5757\u5217\u8868\u9996\u9879\u4E0E\u524D\u65B9\u5185\u5BB9\u7684\u8DDD\u79BB\u3002",
   "blockquote.listBlockBottomDesc": "\u5F15\u7528\u5757\u5217\u8868\u672B\u9879\u4E0E\u540E\u65B9\u5185\u5BB9\u7684\u8DDD\u79BB\u3002",
   "blockquote.table": "\u5F15\u7528\u5757\u5185\u90E8\u8868\u683C",
-  "blockquote.tableDesc": "\u5F15\u7528\u5757\u5185\u90E8\u8868\u683C\u7684\u5185\u8FB9\u8DDD\u3001\u8FB9\u6846\u548C\u95F4\u8DDD\u3002",
   "context.headings": "{context} \u5185\u90E8\u5404\u7EA7\u6807\u9898 (H1\u2013H6)",
-  "context.headingsDesc": "\u5207\u6362\u4E0B\u65B9 H1\u2013H6 \u6807\u7B7E\u9875\uFF0C\u5FAE\u8C03 {context} \u5185\u90E8\u5404\u7EA7\u6807\u9898\u7684\u884C\u9AD8\u4E0E\u95F4\u8DDD\u3002",
   "context.headingLineHeightDesc": "\u5185\u90E8\u6807\u9898\u884C\u9AD8\u3002",
   "context.headingTopDesc": "\u5185\u90E8\u6807\u9898\u9876\u90E8\u95F4\u8DDD\u3002",
   "context.headingBottomDesc": "\u5185\u90E8\u6807\u9898\u5E95\u90E8\u95F4\u8DDD\u3002",
   "image.group": "\u6B63\u6587\u5D4C\u5165\u5F0F\u5185\u5BB9\u5C3A\u5BF8\u4E0E\u5916\u89C2",
-  "image.groupDesc": "\u7EDF\u4E00\u8BBE\u7F6E\u666E\u901A\u6B63\u6587\u56FE\u7247\u548C\u5DF2\u542F\u7528\u5D4C\u5165\u5361\u7247\u7684\u5C3A\u5BF8\u3001\u5706\u89D2\u4E0E\u4E0A\u4E0B\u7559\u767D\u3002",
   "image.marginTop": "\u4E0A\u95F4\u8DDD",
   "image.marginBottom": "\u4E0B\u95F4\u8DDD",
   "image.marginTopEditDesc": "\u5D4C\u5165\u5F0F\u5185\u5BB9\u4E0A\u65B9\u7684\u7559\u767D\u3002\u6E90\u7801\u4E2D\u7684\u5B9E\u9645\u7A7A\u884C\u4ECD\u7531\u300C\u6B63\u6587 \u2192 \u7A7A\u884C\u9AD8\u5EA6\u300D\u63A7\u5236\u3002",
@@ -1695,12 +1738,15 @@ var translations = {
   "imageBg.modalPreview": "\u6548\u679C\u9884\u89C8",
   "imageBg.statusAutoDetected": "\u5F53\u524D\u72B6\u6001\uFF1A\u5DF2\u7531\u81EA\u52A8\u68C0\u6D4B\u6DFB\u52A0\u80CC\u666F",
   "imageBg.statusAutoNone": "\u5F53\u524D\u72B6\u6001\uFF1A\u81EA\u52A8\u68C0\u6D4B\u5224\u5B9A\u65E0\u9700\u57AB\u5E95",
+  "imageBg.statusPending": "\u5F53\u524D\u72B6\u6001\uFF1A\u56FE\u7247\u5C1A\u672A\u52A0\u8F7D\u5B8C\u6210\uFF0C\u6682\u672A\u5206\u6790",
+  "imageBg.statusDisabled": "\u5F53\u524D\u72B6\u6001\uFF1A\u5F53\u524D\u6A21\u5F0F\u6216\u4E3B\u9898\u672A\u542F\u7528\u81EA\u52A8\u57AB\u5E95",
   "imageBg.statusCors": "\u5F53\u524D\u72B6\u6001\uFF1A\u8DE8\u57DF\u5916\u94FE\u56FE\u7247\uFF08\u6B63\u6309\u56DE\u9000\u9009\u9879\u5904\u7406\uFF09",
+  "imageBg.statusCorsOff": "\u5F53\u524D\u72B6\u6001\uFF1A\u8DE8\u57DF\u5916\u94FE\u56FE\u7247\uFF08\u56DE\u9000\u80CC\u666F\u5DF2\u5173\u95ED\uFF09",
   "imageBg.statusOverride": "\u5F53\u524D\u72B6\u6001\uFF1A\u5DF2\u542F\u7528\u5355\u56FE\u81EA\u5B9A\u4E49\u80CC\u666F",
   "imageBg.statusHashHint": "\u5F53\u524D\u72B6\u6001\uFF1A\u53D7\u94FE\u63A5\u672B\u5C3E\u6807\u8BB0\u63A7\u5236\uFF08#no-bg / #light-bg\uFF09",
   "actions.save": "\u786E\u5B9A",
   "mermaid.group": "\u56FE\u8868\u81EA\u9002\u5E94\u4E0E\u5BBD\u5EA6\u89C4\u5219",
-  "mermaid.groupDesc": "\u6309 SVG \u539F\u59CB viewBox \u5BBD\u9AD8\u6BD4\u533A\u5206\u7EB5\u5411\u56FE\u548C\u666E\u901A/\u6A2A\u5411\u56FE\u3002",
+  "mermaid.groupDesc": "\u6309\u56FE\u8868\u539F\u59CB\u5BBD\u9AD8\u6BD4\u533A\u5206\u7EB5\u5411\u56FE\u548C\u666E\u901A/\u6A2A\u5411\u56FE\uFF08\u65E7\u7248\u8BFB\u53D6 viewBox\uFF0CObsidian 1.15+ \u8BFB\u53D6\u539F\u59CB\u5BBD\u9AD8\u5C5E\u6027\uFF09\u3002",
   "mermaid.portraitWidth": "\u7EB5\u5411\u56FE\u6700\u5927\u5BBD\u5EA6",
   "mermaid.portraitWidthDesc": "\u7EB5\u5411\u56FE\u6309\u539F\u59CB\u5C3A\u5BF8\u5C45\u4E2D\u663E\u793A\uFF0C\u4E0D\u4E3B\u52A8\u653E\u5927\uFF1B\u8D85\u8FC7\u6B64\u6B63\u6587\u5BBD\u5EA6\u6BD4\u4F8B\u65F6\u624D\u7B49\u6BD4\u7F29\u5C0F\u3002",
   "mermaid.portraitRatio": "\u7EB5\u5411\u5224\u5B9A\u5BBD\u9AD8\u6BD4",
@@ -1709,7 +1755,6 @@ var translations = {
   "mermaid.landscapeWidthDesc": "\u666E\u901A\u6216\u6A2A\u5411 Mermaid \u7684\u6700\u5C0F\u5BBD\u5EA6\uFF1B\u7A7A\u95F4\u4E0D\u8DB3\u65F6\u5141\u8BB8\u6A2A\u5411\u6EDA\u52A8\u3002",
   "mermaid.landscapeWidthDisabledNotice": "Obsidian 1.15 \u8D77\u5DF2\u539F\u751F\u652F\u6301 Mermaid \u56FE\u8868\u81EA\u9002\u5E94\u4E0E\u7F29\u653E\u5E73\u79FB\uFF0C\u65E0\u9700\u518D\u9650\u5236\u6A2A\u5411\u6700\u5C0F\u5BBD\u5EA6\uFF0C\u56E0\u6B64\u201C\u6A2A\u5411\u56FE\u6700\u5C0F\u5BBD\u5EA6\u201D\u5728\u5F53\u524D\u7248\u672C\u4E0B\u5DF2\u505C\u7528\u3002",
   "table.group": "\u6B63\u6587\u8868\u683C\u6392\u7248\u4E0E\u5916\u89C2",
-  "table.groupDesc": "\u6B63\u6587\u8868\u683C\u7684\u5B57\u53F7\u3001\u6587\u5B57\u884C\u9AD8\u3001\u7A7A\u884C\u9AD8\u5EA6\u3001\u5355\u5143\u683C\u5185\u8FB9\u8DDD\u3001\u8FB9\u6846\u3001\u5706\u89D2\u548C\u4E0A\u4E0B\u95F4\u8DDD\u3002",
   "table.fontSize": "\u6587\u5B57\u5B57\u53F7",
   "table.fontSizeDesc": "\u8868\u5934\u548C\u5355\u5143\u683C\u4E2D\u6587\u5B57\u7684\u5927\u5C0F\u3002",
   "table.lineHeight": "\u6587\u5B57\u884C\u9AD8",
@@ -1729,7 +1774,6 @@ var translations = {
   "table.bottom": "\u8868\u683C\u4E0B\u95F4\u8DDD",
   "table.bottomDesc": "\u8868\u683C\u4E0E\u540E\u65B9\u5185\u5BB9\u7684\u8DDD\u79BB\u3002",
   "code.group": "\u4EE3\u7801\u5757\u6392\u7248\u4E0E\u95F4\u8DDD",
-  "code.groupDesc": "\u4EE3\u7801\u5757\u5185\u90E8\u884C\u9AD8\u53CA\u5728\u4E0D\u540C\u6A21\u5F0F\u4E0B\u7684\u8FB9\u8DDD\u3002",
   "code.lineHeight": "\u4EE3\u7801\u884C\u9AD8",
   "code.lineHeightDesc": "\u4EE3\u7801\u5757\u5185\u90E8\u884C\u9AD8\u3002",
   "code.emptyLine": "\u5185\u90E8\u7A7A\u884C\u95F4\u8DDD",
@@ -1741,7 +1785,6 @@ var translations = {
   "context.body": "\u6B63\u6587",
   "context.quote": "Quote (\u5F15\u7528\u5757)",
   "gap.group": "{context} \u5185\u6807\u9898\u540E\u9996\u5143\u7D20\u95F4\u8DDD",
-  "gap.groupDesc": "{context} \u5185\u6807\u9898\u540E\u63A5\u4E0D\u540C\u7C7B\u578B\u9996\u5143\u7D20\u65F6\u7684\u9876\u90E8\u8865\u507F\u95F4\u8DDD\u3002",
   "gap.emptyLine": "\u6807\u9898\u540E\u7A7A\u884C\u9AD8\u5EA6",
   "gap.emptyLineDesc": "\u6807\u9898\u3001\u7A7A\u884C\u3001\u975E\u6807\u9898\u5143\u7D20\u7EC4\u5408\u4E2D\u7684\u7A7A\u884C\u9AD8\u5EA6\u3002",
   "gap.paragraph": "\u7D27\u90BB\u6B63\u6587\u95F4\u8DDD",
@@ -1794,7 +1837,7 @@ var translations2 = {
   "tabs.headings": "\u5167\u6587\u6A19\u984C H1\u2013H6",
   "tabs.headingsDesc": "\u5167\u6587\u5404\u5C64\u7D1A\u6A19\u984C\u7684\u884C\u9AD8\u8207\u4E0A\u4E0B\u908A\u8DDD\u3002",
   "tabs.headingDecoration": "\u6A19\u984C\u507D\u5143\u7D20",
-  "tabs.headingDecorationDesc": "\u4F48\u666F\u4E3B\u984C\u6A19\u984C\u88DD\u98FE\u7DDA\u7684\u4F4D\u7F6E\u3001\u5C3A\u5BF8\u8207\u504F\u79FB\u3002",
+  "tabs.headingDecorationDesc": "\u4F48\u666F\u4E3B\u984C\u6A19\u984C\u88DD\u98FE\u7DDA\u7684\u4F4D\u7F6E\u3001\u5C3A\u5BF8\u8207\u504F\u79FB\u3002\u8207\u300C\u5167\u6587\u6A19\u984C H1\u2013H6\u300D\u5171\u7528\u540C\u4E00\u500B\u6A21\u7D44\u958B\u95DC\u3002",
   "tabs.calloutDesc": "Callout \u5361\u7247\u5916\u89C0\u3001\u6A19\u984C\u5217\u3001\u5167\u6587\u8207\u5167\u90E8\u5143\u7D20\u6392\u7248\u3002",
   "context.blockquote": "\u5F15\u7528\u5340\u584A",
   "tabs.blockquoteDesc": "\u5F15\u7528\u5340\u584A\u5167\u7684\u5167\u6587\u3001\u8868\u683C\u8207\u5404\u5C64\u7D1A\u6A19\u984C\u6392\u7248\u3002",
@@ -1822,12 +1865,11 @@ var translations2 = {
   "actions.import": "\u532F\u5165\u8A2D\u5B9A",
   "actions.importDesc": "\u5F9E JSON \u6A94\u6848\u532F\u5165\u8A2D\u5B9A\uFF0C\u6210\u529F\u5F8C\u7ACB\u5373\u53D6\u4EE3\u76EE\u524D\u8A2D\u5B9A\u3002",
   "actions.resetAll": "\u91CD\u8A2D\u8A2D\u5B9A",
-  "actions.resetAllDesc": "\u9084\u539F\u7DE8\u8F2F\u8207\u95B1\u8B80\u5169\u5957\u8A2D\u5B9A\u53CA\u6240\u6709\u6A21\u7D44\u958B\u95DC\u7684\u9810\u8A2D\u503C\u3002",
+  "actions.resetAllDesc": "\u9084\u539F\u7DE8\u8F2F\u8207\u95B1\u8B80\u5169\u5957\u8A2D\u5B9A\u53CA\u6240\u6709\u6A21\u7D44\u958B\u95DC\u7684\u9810\u8A2D\u503C\uFF0C\u4E26\u6E05\u9664\u6240\u6709\u55AE\u5716\u81EA\u8A02\u80CC\u666F\uFF08\u4FDD\u7559\u4ECB\u9762\u8A9E\u8A00\uFF09\u3002",
   "actions.cancel": "\u53D6\u6D88",
   "resetAll.title": "\u91CD\u8A2D\u6240\u6709\u8A2D\u5B9A\uFF1F",
-  "resetAll.description": "\u9019\u6703\u5C07\u7DE8\u8F2F\u8207\u95B1\u8B80\u5169\u5957\u8A2D\u5B9A\u53CA\u6240\u6709\u6A21\u7D44\u958B\u95DC\u9084\u539F\u70BA\u9810\u8A2D\u503C\uFF0C\u53D6\u4EE3\u4F60\u76EE\u524D\u7684\u6392\u7248\u8ABF\u6574\u3002",
+  "resetAll.description": "\u9019\u6703\u5C07\u7DE8\u8F2F\u8207\u95B1\u8B80\u5169\u5957\u8A2D\u5B9A\u53CA\u6240\u6709\u6A21\u7D44\u958B\u95DC\u9084\u539F\u70BA\u9810\u8A2D\u503C\uFF0C\u4E26\u6E05\u9664\u6240\u6709\u55AE\u5716\u81EA\u8A02\u80CC\u666F\uFF0C\u53D6\u4EE3\u4F60\u76EE\u524D\u7684\u6392\u7248\u8ABF\u6574\u3002\u4ECB\u9762\u8A9E\u8A00\u9078\u64C7\u6703\u4FDD\u7559\u3002",
   "aria.mode": "\u8A2D\u5B9A\u6A21\u5F0F",
-  "aria.sections": "\u8A2D\u5B9A\u5206\u5340",
   "aria.groups": "\u8A2D\u5B9A\u5206\u7D44",
   "aria.scrollLeft": "\u5411\u5DE6\u6372\u52D5\u5206\u9801",
   "aria.scrollRight": "\u5411\u53F3\u6372\u52D5\u5206\u9801",
@@ -1845,7 +1887,6 @@ var translations2 = {
   "short.calloutTable": "\u8868\u683C",
   "short.imageSize": "\u5C3A\u5BF8\u8207\u5916\u89C0",
   "body.group": "\u5167\u6587\u6392\u7248",
-  "body.groupDesc": "\u4E00\u822C\u5167\u6587\u884C\u9AD8\u3001\u6BB5\u843D\u9593\u8DDD\u8207\u7A7A\u767D\u884C\u9AD8\u5EA6\u8A2D\u5B9A\u3002",
   "body.lineHeight": "\u5167\u6587\u884C\u9AD8",
   "body.lineHeightDesc": "\u4E00\u822C\u5167\u6587\u6587\u5B57\u7684\u884C\u9AD8\u3002",
   "body.emptyLine": "\u7A7A\u767D\u884C\u9AD8\u5EA6",
@@ -1863,11 +1904,9 @@ var translations2 = {
   "body.listBlockTopDesc": "\u5167\u6587\u6E05\u55AE\u9996\u9805\u8207\u524D\u65B9\u5167\u5BB9\u7684\u8DDD\u96E2\u3002",
   "body.listBlockBottomDesc": "\u5167\u6587\u6E05\u55AE\u672B\u9805\u8207\u5F8C\u65B9\u5167\u5BB9\u7684\u8DDD\u96E2\u3002",
   "headings.firstLine": "\u6587\u4EF6\u9996\u884C",
-  "headings.firstLineDesc": "\u50C5\u5728\u6587\u4EF6\u7B2C\u4E00\u884C\u5C31\u662F\u6A19\u984C\u6642\u5957\u7528\u7684\u88DC\u511F\u3002",
   "headings.firstTop": "\u9996\u884C\u6A19\u984C\u9802\u90E8\u88DC\u511F",
   "headings.firstTopDesc": "\u6587\u4EF6\u7B2C\u4E00\u884C\u662F\u6A19\u984C\u6642\u7684\u9802\u90E8\u5FAE\u8ABF\u88DC\u511F\u3002",
   "headings.group": "\u5404\u5C64\u7D1A\u6A19\u984C\u6392\u7248\u8207\u9593\u8DDD",
-  "headings.groupDesc": "\u5207\u63DB\u4E0B\u65B9 H1\u2013H6 \u5206\u9801\uFF0C\u5FAE\u8ABF\u5404\u5C64\u7D1A\u6A19\u984C\u7684\u884C\u9AD8\u8207\u4E0A\u4E0B\u5916\u8DDD\u3002",
   "headings.lineHeight": "{level} \u884C\u9AD8",
   "headings.top": "{level} \u4E0A\u9593\u8DDD",
   "headings.bottom": "{level} \u4E0B\u9593\u8DDD",
@@ -1887,13 +1926,11 @@ var translations2 = {
   "decoration.firstOffset": "\u6587\u4EF6\u9996\u6A19\u984C\u984D\u5916\u88DC\u511F",
   "decoration.firstOffsetDesc": "\u50C5\u5728\u6587\u4EF6\u7B2C\u4E00\u884C\u5C31\u662F\u6A19\u984C\u6642\u758A\u52A0\uFF1B\u6B63\u503C\u5411\u4E0B\uFF0C\u8CA0\u503C\u5411\u4E0A\u3002",
   "decoration.levels": "\u5404\u5C64\u7D1A\u6A19\u984C\u88DD\u98FE\u9AD8\u5EA6\u8207\u5782\u76F4\u88DC\u511F",
-  "decoration.levelsDesc": "\u5207\u63DB\u4E0B\u65B9 H1\u2013H6 \u5206\u9801\uFF0C\u5FAE\u8ABF\u5404\u5C64\u7D1A\u6A19\u984C\u88DD\u98FE\u7DDA\u7684\u9AD8\u5EA6\u8207\u5782\u76F4\u7F6E\u4E2D\u88DC\u511F\u3002",
   "decoration.height": "{level} \u9AD8\u5EA6",
   "decoration.offset": "{level} \u5782\u76F4\u88DC\u511F",
   "decoration.heightDesc": "\u507D\u5143\u7D20\u9AD8\u5EA6\u3002",
   "decoration.offsetDesc": "\u4EE5\u7B2C\u4E00\u884C\u5782\u76F4\u7F6E\u4E2D\u70BA\u57FA\u6E96\u5FAE\u8ABF\uFF1B\u6B63\u503C\u5411\u4E0B\uFF0C\u8CA0\u503C\u5411\u4E0A\u3002",
   "callout.appearance": "\u5361\u7247\u5916\u89C0\u8207\u5916\u8DDD",
-  "callout.appearanceDesc": "Callout \u5361\u7247\u7684\u5713\u89D2\u53CA\u8207\u524D\u5F8C\u5167\u5BB9\u7684\u8DDD\u96E2\u3002",
   "callout.radius": "\u5361\u7247\u5713\u89D2",
   "callout.radiusDesc": "Callout \u5361\u7247\u5713\u89D2\u534A\u5F91\u3002",
   "callout.marginTop": "\u5361\u7247\u4E0A\u5916\u8DDD",
@@ -1905,7 +1942,6 @@ var translations2 = {
   "callout.nestedMarginBottom": "\u5DE2\u72C0\u5361\u7247\u4E0B\u5916\u8DDD",
   "callout.nestedMarginBottomDesc": "\u5DE2\u72C0\u4F4D\u65BC\u5176\u4ED6 Callout \u5167\u90E8\u7684 Callout \u8207\u4E0B\u65B9\u5167\u5BB9\u7684\u8DDD\u96E2\u3002",
   "callout.padding": "\u5361\u7247\u5167\u8DDD",
-  "callout.paddingDesc": "Callout \u5404\u908A\u7DE3\u8207\u5167\u90E8\u5167\u5BB9\u7684\u8DDD\u96E2\u3002",
   "callout.paddingTop": "\u5361\u7247\u4E0A\u5167\u8DDD",
   "callout.paddingTopDesc": "Callout \u5361\u7247\u9802\u90E8\u5167\u8DDD\u3002",
   "callout.paddingBottom": "\u5361\u7247\u4E0B\u5167\u8DDD",
@@ -1915,7 +1951,6 @@ var translations2 = {
   "callout.paddingRight": "\u5361\u7247\u53F3\u5167\u8DDD",
   "callout.paddingRightDesc": "Callout \u5361\u7247\u53F3\u5074\u5167\u8DDD\u3002",
   "callout.title": "\u6A19\u984C\u5217\u6392\u7248\u8207\u4E00\u822C\u5167\u8DDD",
-  "callout.titleDesc": "Callout \u6A19\u984C\u5217\u6587\u5B57\u8207\u6A19\u6E96\u5167\u8DDD\u3002",
   "callout.titleLineHeight": "\u6A19\u984C\u884C\u9AD8",
   "callout.titleLineHeightDesc": "\u6A19\u984C\u5217\u6587\u5B57\u884C\u9AD8\u3002",
   "callout.titleTop": "\u6A19\u984C\u4E0A\u5167\u8DDD",
@@ -1927,7 +1962,6 @@ var translations2 = {
   "callout.titleRight": "\u6A19\u984C\u53F3\u5167\u8DDD",
   "callout.titleRightDesc": "\u6A19\u984C\u5217\u53F3\u5074\u5167\u8DDD\u3002",
   "callout.specialTitle": "\u7279\u6B8A\u72C0\u614B\u6A19\u984C\u5217\u5167\u8DDD",
-  "callout.specialTitleDesc": "\u50C5\u6709\u6A19\u984C\u6216\u5DF2\u647A\u758A\u72C0\u614B\u7684\u5C08\u5C6C\u5167\u8DDD\u63A7\u5236\u3002",
   "callout.titleOnlyTop": "\u50C5\u6709\u6A19\u984C\u6642\u4E0A\u5167\u8DDD",
   "callout.titleOnlyTopDesc": "Callout \u50C5\u6709\u6A19\u984C\u6642\u7684\u9802\u90E8\u5167\u8DDD\u3002",
   "callout.titleOnlyBottom": "\u50C5\u6709\u6A19\u984C\u6642\u4E0B\u5167\u8DDD",
@@ -1937,7 +1971,6 @@ var translations2 = {
   "callout.collapsedBottom": "\u647A\u758A\u72C0\u614B\u4E0B\u5167\u8DDD",
   "callout.collapsedBottomDesc": "\u5DF2\u647A\u758A Callout \u7684\u5E95\u90E8\u5167\u8DDD\u3002",
   "context.bodyGroup": "\u5167\u90E8\u5167\u6587\u8207\u6E05\u55AE",
-  "callout.bodyDesc": "Callout \u5167\u90E8\u6BB5\u843D\u8207\u6E05\u55AE\u7684\u7368\u7ACB\u9593\u8DDD\uFF1B\u6E05\u55AE\u5206\u70BA\u300C\u9805\u76EE\u300D\u8207\u300C\u6574\u9AD4\u300D\u5169\u5C64\u3002",
   "context.lineHeight": "\u5167\u90E8\u5167\u6587\u884C\u9AD8",
   "callout.lineHeightDesc": "Callout \u5167\u6587\u884C\u9AD8\uFF0C\u7368\u7ACB\u65BC\u4E00\u822C\u5167\u6587\u3002",
   "context.paragraphSpacing": "\u5167\u90E8\u6BB5\u843D\u9593\u8DDD",
@@ -1949,13 +1982,11 @@ var translations2 = {
   "callout.lastList": "\u672B\u5C3E\u6E05\u55AE\u6574\u9AD4\u4E0B\u9593\u8DDD",
   "callout.lastListDesc": "\u6E05\u55AE\u662F Callout \u6700\u5F8C\u4E00\u500B\u5143\u7D20\u6642\uFF0C\u8986\u5BEB\u300C\u6E05\u55AE\u6574\u9AD4\u4E0B\u9593\u8DDD\u300D\u3002",
   "callout.hr": "Callout \u5167\u90E8\u5206\u9694\u7DDA",
-  "callout.hrDesc": "Callout \u5167\u90E8\u6C34\u5E73\u5206\u9694\u7DDA\uFF08---\uFF09\u7684\u4E0A\u4E0B\u9593\u8DDD\u3002",
   "callout.hrMarginTop": "\u5206\u9694\u7DDA\u4E0A\u9593\u8DDD",
   "callout.hrMarginTopDesc": "\u5206\u9694\u7DDA\u8207\u4E0A\u65B9\u5167\u5BB9\u4E4B\u9593\u7684\u8DDD\u96E2\u3002",
   "callout.hrMarginBottom": "\u5206\u9694\u7DDA\u4E0B\u9593\u8DDD",
   "callout.hrMarginBottomDesc": "\u5206\u9694\u7DDA\u8207\u4E0B\u65B9\u5167\u5BB9\u4E4B\u9593\u7684\u8DDD\u96E2\u3002",
   "callout.image": "Callout \u5167\u90E8\u5D4C\u5165\u5F0F\u5167\u5BB9",
-  "callout.imageDesc": "\u7D71\u4E00\u8A2D\u5B9A Callout \u5167\u90E8\u5716\u7247\u8207\u5DF2\u555F\u7528\u5D4C\u5165\u5361\u7247\u7684\u6700\u5927\u5BEC\u5EA6\u3001\u5713\u89D2\u8207\u4E0A\u4E0B\u9593\u8DDD\u3002",
   "callout.embedMarginTop": "\u5167\u90E8\u4E0A\u9593\u8DDD",
   "callout.embedMarginTopDesc": "Callout \u5167\u5716\u7247\u6216\u5DF2\u555F\u7528\u7684\u5D4C\u5165\u5361\u7247\u8207\u4E0A\u65B9\u5167\u5BB9\u7684\u8DDD\u96E2\uFF1B\u4E0D\u6703\u8986\u5BEB\u6A19\u984C\u7DCA\u9130\u5143\u7D20\u7684\u5C08\u5C6C\u9593\u8DDD\u3002",
   "callout.embedMarginBottom": "\u5167\u90E8\u4E0B\u9593\u8DDD",
@@ -1963,10 +1994,8 @@ var translations2 = {
   "callout.lastEmbed": "\u672B\u5C3E\u5D4C\u5165\u5F0F\u5167\u5BB9\u4E0B\u9593\u8DDD",
   "callout.lastEmbedDesc": "\u5716\u7247\u6216\u5DF2\u555F\u7528\u7684\u5D4C\u5165\u5361\u7247\u662F Callout \u6700\u5F8C\u4E00\u500B\u5143\u7D20\u6642\uFF0C\u8986\u5BEB\u300C\u5167\u90E8\u4E0B\u9593\u8DDD\u300D\u3002",
   "callout.table": "Callout \u5167\u90E8\u8868\u683C",
-  "callout.tableDesc": "Callout \u5167\u90E8\u8868\u683C\u7684\u5167\u8DDD\u3001\u6846\u7DDA\u8207\u9593\u8DDD\u3002",
   "callout.lastTable": "\u672B\u5C3E\u8868\u683C\u4E0B\u9593\u8DDD",
   "callout.lastTableDesc": "\u8868\u683C\u662F Callout \u6700\u5F8C\u4E00\u500B\u5143\u7D20\u6642\uFF0C\u8986\u5BEB\u300C\u8868\u683C\u4E0B\u9593\u8DDD\u300D\u3002",
-  "blockquote.bodyDesc": "\u5F15\u7528\u5340\u584A\u5167\u6BB5\u843D\u8207\u6E05\u55AE\u7684\u7368\u7ACB\u6392\u7248\u53CA\u9593\u8DDD\uFF1B\u6E05\u55AE\u5206\u70BA\u300C\u9805\u76EE\u300D\u8207\u300C\u6574\u9AD4\u300D\u5169\u5C64\u3002",
   "blockquote.lineHeightDesc": "\u5F15\u7528\u5340\u584A\u5167\u6587\u884C\u9AD8\uFF0C\u7368\u7ACB\u65BC\u4E00\u822C\u5167\u6587\u3002",
   "blockquote.paragraphSpacingDesc": "\u5F15\u7528\u5340\u584A\u6BB5\u843D\u9593\u8DDD\u3002",
   "blockquote.listItemTopDesc": "\u5F15\u7528\u5340\u584A\u6E05\u55AE\u4E2D\uFF0C\u5404\u9805\u76EE\u8207\u524D\u4E00\u9805\u7684\u9593\u8DDD\u3002",
@@ -1974,14 +2003,11 @@ var translations2 = {
   "blockquote.listBlockTopDesc": "\u5F15\u7528\u5340\u584A\u6E05\u55AE\u9996\u9805\u8207\u524D\u65B9\u5167\u5BB9\u7684\u8DDD\u96E2\u3002",
   "blockquote.listBlockBottomDesc": "\u5F15\u7528\u5340\u584A\u6E05\u55AE\u672B\u9805\u8207\u5F8C\u65B9\u5167\u5BB9\u7684\u8DDD\u96E2\u3002",
   "blockquote.table": "\u5F15\u7528\u5340\u584A\u5167\u90E8\u8868\u683C",
-  "blockquote.tableDesc": "\u5F15\u7528\u5340\u584A\u5167\u90E8\u8868\u683C\u7684\u5167\u8DDD\u3001\u6846\u7DDA\u8207\u9593\u8DDD\u3002",
   "context.headings": "{context} \u5167\u90E8\u5404\u5C64\u7D1A\u6A19\u984C (H1\u2013H6)",
-  "context.headingsDesc": "\u5207\u63DB\u4E0B\u65B9 H1\u2013H6 \u5206\u9801\uFF0C\u5FAE\u8ABF{context}\u5167\u5404\u5C64\u7D1A\u6A19\u984C\u7684\u884C\u9AD8\u8207\u9593\u8DDD\u3002",
   "context.headingLineHeightDesc": "\u5167\u90E8\u6A19\u984C\u884C\u9AD8\u3002",
   "context.headingTopDesc": "\u5167\u90E8\u6A19\u984C\u9802\u90E8\u9593\u8DDD\u3002",
   "context.headingBottomDesc": "\u5167\u90E8\u6A19\u984C\u5E95\u90E8\u9593\u8DDD\u3002",
   "image.group": "\u5167\u6587\u5D4C\u5165\u5F0F\u5167\u5BB9\u5C3A\u5BF8\u8207\u5916\u89C0",
-  "image.groupDesc": "\u7D71\u4E00\u8A2D\u5B9A\u4E00\u822C\u5167\u6587\u5716\u7247\u8207\u5DF2\u555F\u7528\u5D4C\u5165\u5361\u7247\u7684\u5C3A\u5BF8\u3001\u5713\u89D2\u8207\u4E0A\u4E0B\u7559\u767D\u3002",
   "image.marginTop": "\u4E0A\u9593\u8DDD",
   "image.marginBottom": "\u4E0B\u9593\u8DDD",
   "image.marginTopEditDesc": "\u5D4C\u5165\u5F0F\u5167\u5BB9\u4E0A\u65B9\u7684\u7559\u767D\u3002\u539F\u59CB\u78BC\u4E2D\u7684\u5BE6\u969B\u7A7A\u767D\u884C\u4ECD\u7531\u300C\u5167\u6587 \u2192 \u7A7A\u767D\u884C\u9AD8\u5EA6\u300D\u63A7\u5236\u3002",
@@ -2022,12 +2048,15 @@ var translations2 = {
   "imageBg.modalPreview": "\u6548\u679C\u9810\u89BD",
   "imageBg.statusAutoDetected": "\u76EE\u524D\u72C0\u614B\uFF1A\u5DF2\u7531\u81EA\u52D5\u5075\u6E2C\u5957\u7528\u80CC\u666F",
   "imageBg.statusAutoNone": "\u76EE\u524D\u72C0\u614B\uFF1A\u81EA\u52D5\u5075\u6E2C\u5224\u5B9A\u7121\u9700\u588A\u5E95",
+  "imageBg.statusPending": "\u76EE\u524D\u72C0\u614B\uFF1A\u5716\u7247\u5C1A\u672A\u8F09\u5165\u5B8C\u6210\uFF0C\u66AB\u672A\u5206\u6790",
+  "imageBg.statusDisabled": "\u76EE\u524D\u72C0\u614B\uFF1A\u76EE\u524D\u6A21\u5F0F\u6216\u4E3B\u984C\u672A\u555F\u7528\u81EA\u52D5\u588A\u5E95",
   "imageBg.statusCors": "\u76EE\u524D\u72C0\u614B\uFF1A\u8DE8\u7DB2\u57DF\u5916\u9023\u5716\u7247\uFF08\u4F9D\u56DE\u9000\u8A2D\u5B9A\u8655\u7406\u4E2D\uFF09",
+  "imageBg.statusCorsOff": "\u76EE\u524D\u72C0\u614B\uFF1A\u8DE8\u7DB2\u57DF\u5916\u9023\u5716\u7247\uFF08\u56DE\u9000\u80CC\u666F\u5DF2\u95DC\u9589\uFF09",
   "imageBg.statusOverride": "\u76EE\u524D\u72C0\u614B\uFF1A\u5DF2\u555F\u7528\u55AE\u5716\u81EA\u8A02\u80CC\u666F",
   "imageBg.statusHashHint": "\u76EE\u524D\u72C0\u614B\uFF1A\u53D7\u9023\u7D50\u672B\u5C3E\u6A19\u8A18\u63A7\u5236\uFF08#no-bg / #light-bg\uFF09",
   "actions.save": "\u78BA\u5B9A",
   "mermaid.group": "\u5716\u8868\u81EA\u9069\u61C9\u8207\u5BEC\u5EA6\u898F\u5247",
-  "mermaid.groupDesc": "\u4F9D SVG \u539F\u59CB viewBox \u7684\u5BEC\u9AD8\u6BD4\uFF0C\u5340\u5206\u76F4\u5411\u5716\u8207\u4E00\u822C\uFF0F\u6A6B\u5411\u5716\u3002",
+  "mermaid.groupDesc": "\u4F9D\u5716\u8868\u539F\u59CB\u5BEC\u9AD8\u6BD4\u5340\u5206\u76F4\u5411\u5716\u8207\u4E00\u822C\uFF0F\u6A6B\u5411\u5716\uFF08\u820A\u7248\u8B80\u53D6 viewBox\uFF0CObsidian 1.15+ \u8B80\u53D6\u539F\u59CB\u5BEC\u9AD8\u5C6C\u6027\uFF09\u3002",
   "mermaid.portraitWidth": "\u76F4\u5411\u5716\u6700\u5927\u5BEC\u5EA6",
   "mermaid.portraitWidthDesc": "\u76F4\u5411\u5716\u4EE5\u539F\u59CB\u5C3A\u5BF8\u7F6E\u4E2D\u986F\u793A\uFF0C\u4E0D\u4E3B\u52D5\u653E\u5927\uFF1B\u8D85\u904E\u6B64\u5167\u6587\u5BEC\u5EA6\u6BD4\u4F8B\u6642\u624D\u7B49\u6BD4\u4F8B\u7E2E\u5C0F\u3002",
   "mermaid.portraitRatio": "\u76F4\u5411\u5224\u5B9A\u5BEC\u9AD8\u6BD4",
@@ -2036,7 +2065,6 @@ var translations2 = {
   "mermaid.landscapeWidthDesc": "\u4E00\u822C\u6216\u6A6B\u5411 Mermaid \u5716\u8868\u7684\u6700\u5C0F\u5BEC\u5EA6\uFF1B\u7A7A\u9593\u4E0D\u8DB3\u6642\u5141\u8A31\u6C34\u5E73\u6372\u52D5\u3002",
   "mermaid.landscapeWidthDisabledNotice": "Obsidian 1.15 \u8D77\u5DF2\u539F\u751F\u652F\u63F4 Mermaid \u5716\u8868\u81EA\u9069\u61C9\u8207\u7E2E\u653E\u5E73\u79FB\uFF0C\u7121\u9700\u518D\u9650\u5236\u6A6B\u5411\u6700\u5C0F\u5BEC\u5EA6\uFF0C\u56E0\u6B64\u300C\u6A6B\u5411\u5716\u6700\u5C0F\u5BEC\u5EA6\u300D\u5728\u76EE\u524D\u7248\u672C\u4E0B\u5DF2\u505C\u7528\u3002",
   "table.group": "\u5167\u6587\u8868\u683C\u6392\u7248\u8207\u5916\u89C0",
-  "table.groupDesc": "\u5167\u6587\u8868\u683C\u7684\u5B57\u578B\u5927\u5C0F\u3001\u6587\u5B57\u884C\u9AD8\u3001\u7A7A\u767D\u884C\u9AD8\u5EA6\u3001\u5132\u5B58\u683C\u5167\u8DDD\u3001\u6846\u7DDA\u3001\u5713\u89D2\u8207\u4E0A\u4E0B\u9593\u8DDD\u3002",
   "table.fontSize": "\u5B57\u578B\u5927\u5C0F",
   "table.fontSizeDesc": "\u8868\u982D\u8207\u5132\u5B58\u683C\u5167\u6587\u5B57\u7684\u5927\u5C0F\u3002",
   "table.lineHeight": "\u6587\u5B57\u884C\u9AD8",
@@ -2056,7 +2084,6 @@ var translations2 = {
   "table.bottom": "\u8868\u683C\u4E0B\u9593\u8DDD",
   "table.bottomDesc": "\u8868\u683C\u8207\u5F8C\u65B9\u5167\u5BB9\u7684\u8DDD\u96E2\u3002",
   "code.group": "\u7A0B\u5F0F\u78BC\u5340\u584A\u6392\u7248\u8207\u9593\u8DDD",
-  "code.groupDesc": "\u7A0B\u5F0F\u78BC\u5340\u584A\u5167\u90E8\u884C\u9AD8\u8207\u5404\u6A21\u5F0F\u7684\u908A\u8DDD\u3002",
   "code.lineHeight": "\u7A0B\u5F0F\u78BC\u884C\u9AD8",
   "code.lineHeightDesc": "\u7A0B\u5F0F\u78BC\u5340\u584A\u5167\u90E8\u884C\u9AD8\u3002",
   "code.emptyLine": "\u5167\u90E8\u7A7A\u767D\u884C\u9593\u8DDD",
@@ -2068,7 +2095,6 @@ var translations2 = {
   "context.body": "\u5167\u6587",
   "context.quote": "\u5F15\u7528\u5340\u584A",
   "gap.group": "{context}\u5167\u6A19\u984C\u5F8C\u9996\u500B\u5143\u7D20\u9593\u8DDD",
-  "gap.groupDesc": "{context}\u5167\u6A19\u984C\u5F8C\u63A5\u4E0D\u540C\u985E\u578B\u9996\u500B\u5143\u7D20\u6642\u7684\u9802\u90E8\u88DC\u511F\u9593\u8DDD\u3002",
   "gap.emptyLine": "\u6A19\u984C\u5F8C\u7A7A\u767D\u884C\u9AD8\u5EA6",
   "gap.emptyLineDesc": "\u6A19\u984C\u3001\u7A7A\u767D\u884C\u3001\u975E\u6A19\u984C\u5143\u7D20\u7D44\u5408\u4E2D\u7684\u7A7A\u767D\u884C\u9AD8\u5EA6\u3002",
   "gap.paragraph": "\u7DCA\u9130\u5167\u6587\u9593\u8DDD",
@@ -2121,7 +2147,7 @@ var translations3 = {
   "tabs.headings": "\u898B\u51FA\u3057 H1\u2013H6",
   "tabs.headingsDesc": "\u672C\u6587\u306E\u5404\u898B\u51FA\u3057\u30EC\u30D9\u30EB\u306E\u884C\u306E\u9AD8\u3055\u3068\u4E0A\u4E0B\u306E\u4F59\u767D\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
   "tabs.headingDecoration": "\u898B\u51FA\u3057\u306E\u88C5\u98FE",
-  "tabs.headingDecorationDesc": "\u30C6\u30FC\u30DE\u304C\u63D0\u4F9B\u3059\u308B\u898B\u51FA\u3057\u306E\u88C5\u98FE\u7DDA\u306E\u4F4D\u7F6E\u3001\u30B5\u30A4\u30BA\u3001\u30AA\u30D5\u30BB\u30C3\u30C8\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
+  "tabs.headingDecorationDesc": "\u30C6\u30FC\u30DE\u304C\u63D0\u4F9B\u3059\u308B\u898B\u51FA\u3057\u306E\u88C5\u98FE\u7DDA\u306E\u4F4D\u7F6E\u3001\u30B5\u30A4\u30BA\u3001\u30AA\u30D5\u30BB\u30C3\u30C8\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002\u300C\u898B\u51FA\u3057 H1\u2013H6\u300D\u3068\u30E2\u30B8\u30E5\u30FC\u30EB\u5207\u308A\u66FF\u3048\u3092\u5171\u6709\u3057\u307E\u3059\u3002",
   "tabs.calloutDesc": "Callout \u30AB\u30FC\u30C9\u306E\u5916\u89B3\u3001\u30BF\u30A4\u30C8\u30EB\u30D0\u30FC\u3001\u672C\u6587\u3001\u5185\u90E8\u8981\u7D20\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
   "context.blockquote": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF",
   "tabs.blockquoteDesc": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF\u5185\u306E\u672C\u6587\u3001\u8868\u3001\u5404\u30EC\u30D9\u30EB\u306E\u898B\u51FA\u3057\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
@@ -2149,12 +2175,11 @@ var translations3 = {
   "actions.import": "\u8A2D\u5B9A\u3092\u30A4\u30F3\u30DD\u30FC\u30C8",
   "actions.importDesc": "JSON \u30D5\u30A1\u30A4\u30EB\u304B\u3089\u8A2D\u5B9A\u3092\u8AAD\u307F\u8FBC\u307F\u3001\u6210\u529F\u3059\u308B\u3068\u73FE\u5728\u306E\u8A2D\u5B9A\u3092\u7F6E\u304D\u63DB\u3048\u307E\u3059\u3002",
   "actions.resetAll": "\u8A2D\u5B9A\u3092\u30EA\u30BB\u30C3\u30C8",
-  "actions.resetAllDesc": "\u4E21\u30D3\u30E5\u30FC\u306E\u8A2D\u5B9A\u3068\u3059\u3079\u3066\u306E\u30E2\u30B8\u30E5\u30FC\u30EB\u5207\u308A\u66FF\u3048\u3092\u521D\u671F\u5024\u306B\u623B\u3057\u307E\u3059\u3002",
+  "actions.resetAllDesc": "\u4E21\u30D3\u30E5\u30FC\u306E\u8A2D\u5B9A\u30FB\u3059\u3079\u3066\u306E\u30E2\u30B8\u30E5\u30FC\u30EB\u5207\u308A\u66FF\u3048\u3092\u521D\u671F\u5024\u306B\u623B\u3057\u3001\u753B\u50CF\u3054\u3068\u306E\u500B\u5225\u80CC\u666F\u8A2D\u5B9A\u3092\u3059\u3079\u3066\u6D88\u53BB\u3057\u307E\u3059\uFF08\u8868\u793A\u8A00\u8A9E\u306F\u7DAD\u6301\u3057\u307E\u3059\uFF09\u3002",
   "actions.cancel": "\u30AD\u30E3\u30F3\u30BB\u30EB",
   "resetAll.title": "\u3059\u3079\u3066\u306E\u8A2D\u5B9A\u3092\u30EA\u30BB\u30C3\u30C8\u3057\u307E\u3059\u304B\uFF1F",
-  "resetAll.description": "\u4E21\u30D3\u30E5\u30FC\u306E\u8A2D\u5B9A\u3068\u3059\u3079\u3066\u306E\u30E2\u30B8\u30E5\u30FC\u30EB\u5207\u308A\u66FF\u3048\u3092\u521D\u671F\u5024\u306B\u623B\u3057\u3001\u73FE\u5728\u306E\u30EC\u30A4\u30A2\u30A6\u30C8\u8ABF\u6574\u3092\u7F6E\u304D\u63DB\u3048\u307E\u3059\u3002",
+  "resetAll.description": "\u4E21\u30D3\u30E5\u30FC\u306E\u8A2D\u5B9A\u3068\u3059\u3079\u3066\u306E\u30E2\u30B8\u30E5\u30FC\u30EB\u5207\u308A\u66FF\u3048\u3092\u521D\u671F\u5024\u306B\u623B\u3057\u3001\u753B\u50CF\u3054\u3068\u306E\u500B\u5225\u80CC\u666F\u8A2D\u5B9A\u3092\u3059\u3079\u3066\u6D88\u53BB\u3057\u3066\u3001\u73FE\u5728\u306E\u30EC\u30A4\u30A2\u30A6\u30C8\u8ABF\u6574\u3092\u7F6E\u304D\u63DB\u3048\u307E\u3059\u3002\u8868\u793A\u8A00\u8A9E\u306E\u9078\u629E\u306F\u7DAD\u6301\u3055\u308C\u307E\u3059\u3002",
   "aria.mode": "\u8A2D\u5B9A\u5BFE\u8C61\u306E\u30D3\u30E5\u30FC",
-  "aria.sections": "\u8A2D\u5B9A\u30AB\u30C6\u30B4\u30EA\u30FC",
   "aria.groups": "\u8A2D\u5B9A\u30B0\u30EB\u30FC\u30D7",
   "aria.scrollLeft": "\u30BF\u30D6\u3092\u5DE6\u3078\u30B9\u30AF\u30ED\u30FC\u30EB",
   "aria.scrollRight": "\u30BF\u30D6\u3092\u53F3\u3078\u30B9\u30AF\u30ED\u30FC\u30EB",
@@ -2172,7 +2197,6 @@ var translations3 = {
   "short.calloutTable": "\u8868",
   "short.imageSize": "\u30B5\u30A4\u30BA\u3068\u5916\u89B3",
   "body.group": "\u672C\u6587\u306E\u66F8\u5F0F",
-  "body.groupDesc": "\u901A\u5E38\u306E\u672C\u6587\u306E\u884C\u306E\u9AD8\u3055\u3001\u6BB5\u843D\u9593\u9694\u3001\u7A7A\u884C\u306E\u9AD8\u3055\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
   "body.lineHeight": "\u672C\u6587\u306E\u884C\u306E\u9AD8\u3055",
   "body.lineHeightDesc": "\u901A\u5E38\u306E\u672C\u6587\u306E\u884C\u306E\u9AD8\u3055\u3002",
   "body.emptyLine": "\u7A7A\u884C\u306E\u9AD8\u3055",
@@ -2190,11 +2214,9 @@ var translations3 = {
   "body.listBlockTopDesc": "\u672C\u6587\u306E\u30EA\u30B9\u30C8\u306E\u5148\u982D\u9805\u76EE\u3068\u305D\u306E\u524D\u306E\u5185\u5BB9\u3068\u306E\u8DDD\u96E2\u3002",
   "body.listBlockBottomDesc": "\u672C\u6587\u306E\u30EA\u30B9\u30C8\u306E\u672B\u5C3E\u9805\u76EE\u3068\u305D\u306E\u5F8C\u306E\u5185\u5BB9\u3068\u306E\u8DDD\u96E2\u3002",
   "headings.firstLine": "\u6587\u66F8\u306E\u5148\u982D\u884C",
-  "headings.firstLineDesc": "\u6587\u66F8\u306E\u5148\u982D\u884C\u304C\u898B\u51FA\u3057\u306E\u5834\u5408\u306B\u306E\u307F\u9069\u7528\u3059\u308B\u8ABF\u6574\u3002",
   "headings.firstTop": "\u5148\u982D\u884C\u306E\u898B\u51FA\u3057\u306E\u4E0A\u90E8\u8ABF\u6574",
   "headings.firstTopDesc": "\u6587\u66F8\u306E\u5148\u982D\u884C\u304C\u898B\u51FA\u3057\u306E\u5834\u5408\u306B\u3001\u4E0A\u90E8\u306E\u4F59\u767D\u3092\u5FAE\u8ABF\u6574\u3057\u307E\u3059\u3002",
   "headings.group": "\u5404\u30EC\u30D9\u30EB\u306E\u898B\u51FA\u3057\u306E\u66F8\u5F0F\u3068\u9593\u9694",
-  "headings.groupDesc": "\u4E0B\u306E H1\u2013H6 \u30BF\u30D6\u3067\u3001\u5404\u30EC\u30D9\u30EB\u306E\u898B\u51FA\u3057\u306E\u884C\u306E\u9AD8\u3055\u3068\u4E0A\u4E0B\u306E\u4F59\u767D\u3092\u8ABF\u6574\u3057\u307E\u3059\u3002",
   "headings.lineHeight": "{level} \u306E\u884C\u306E\u9AD8\u3055",
   "headings.top": "{level} \u306E\u4E0A\u306E\u9593\u9694",
   "headings.bottom": "{level} \u306E\u4E0B\u306E\u9593\u9694",
@@ -2214,13 +2236,11 @@ var translations3 = {
   "decoration.firstOffset": "\u5148\u982D\u884C\u306E\u88C5\u98FE\u306E\u8FFD\u52A0\u8ABF\u6574",
   "decoration.firstOffsetDesc": "\u6587\u66F8\u306E\u5148\u982D\u884C\u304C\u898B\u51FA\u3057\u306E\u5834\u5408\u306E\u307F\u52A0\u7B97\u3057\u307E\u3059\u3002\u6B63\u306E\u5024\u3067\u4E0B\u3078\u3001\u8CA0\u306E\u5024\u3067\u4E0A\u3078\u79FB\u52D5\u3057\u307E\u3059\u3002",
   "decoration.levels": "\u898B\u51FA\u3057\u306E\u88C5\u98FE\u306E\u9AD8\u3055\u3068\u7E26\u4F4D\u7F6E\u8ABF\u6574",
-  "decoration.levelsDesc": "\u4E0B\u306E H1\u2013H6 \u30BF\u30D6\u3067\u3001\u5404\u30EC\u30D9\u30EB\u306E\u88C5\u98FE\u7DDA\u306E\u9AD8\u3055\u3068\u7E26\u65B9\u5411\u306E\u4E2D\u592E\u4F4D\u7F6E\u3092\u5FAE\u8ABF\u6574\u3057\u307E\u3059\u3002",
   "decoration.height": "{level} \u306E\u9AD8\u3055",
   "decoration.offset": "{level} \u306E\u7E26\u4F4D\u7F6E\u8ABF\u6574",
   "decoration.heightDesc": "\u7591\u4F3C\u8981\u7D20\u306E\u9AD8\u3055\u3002",
   "decoration.offsetDesc": "\u6700\u521D\u306E\u884C\u306E\u7E26\u65B9\u5411\u306E\u4E2D\u592E\u3092\u57FA\u6E96\u306B\u5FAE\u8ABF\u6574\u3057\u307E\u3059\u3002\u6B63\u306E\u5024\u3067\u4E0B\u3078\u3001\u8CA0\u306E\u5024\u3067\u4E0A\u3078\u79FB\u52D5\u3057\u307E\u3059\u3002",
   "callout.appearance": "\u30AB\u30FC\u30C9\u306E\u5916\u89B3\u3068\u5916\u5074\u306E\u4F59\u767D",
-  "callout.appearanceDesc": "Callout \u30AB\u30FC\u30C9\u306E\u89D2\u306E\u4E38\u307F\u3068\u524D\u5F8C\u306E\u5185\u5BB9\u3068\u306E\u8DDD\u96E2\u3002",
   "callout.radius": "\u30AB\u30FC\u30C9\u306E\u89D2\u306E\u4E38\u307F",
   "callout.radiusDesc": "Callout \u30AB\u30FC\u30C9\u306E\u89D2\u306E\u534A\u5F84\u3002",
   "callout.marginTop": "\u30AB\u30FC\u30C9\u306E\u4E0A\u306E\u5916\u5074\u4F59\u767D",
@@ -2232,7 +2252,6 @@ var translations3 = {
   "callout.nestedMarginBottom": "\u5165\u308C\u5B50\u30AB\u30FC\u30C9\u306E\u4E0B\u306E\u5916\u5074\u4F59\u767D",
   "callout.nestedMarginBottomDesc": "\u5225\u306E Callout \u306E\u4E2D\u306B\u5165\u308C\u5B50\u306B\u306A\u3063\u305F Callout \u3068\u305D\u306E\u4E0B\u306E\u5185\u5BB9\u3068\u306E\u8DDD\u96E2\u3002",
   "callout.padding": "\u30AB\u30FC\u30C9\u306E\u5185\u5074\u4F59\u767D",
-  "callout.paddingDesc": "Callout \u306E\u5404\u8FBA\u3068\u5185\u90E8\u306E\u5185\u5BB9\u3068\u306E\u9593\u306E\u4F59\u767D\u3002",
   "callout.paddingTop": "\u30AB\u30FC\u30C9\u306E\u4E0A\u306E\u5185\u5074\u4F59\u767D",
   "callout.paddingTopDesc": "Callout \u30AB\u30FC\u30C9\u306E\u4E0A\u5074\u306E\u5185\u5074\u4F59\u767D\u3002",
   "callout.paddingBottom": "\u30AB\u30FC\u30C9\u306E\u4E0B\u306E\u5185\u5074\u4F59\u767D",
@@ -2242,7 +2261,6 @@ var translations3 = {
   "callout.paddingRight": "\u30AB\u30FC\u30C9\u306E\u53F3\u306E\u5185\u5074\u4F59\u767D",
   "callout.paddingRightDesc": "Callout \u30AB\u30FC\u30C9\u306E\u53F3\u5074\u306E\u5185\u5074\u4F59\u767D\u3002",
   "callout.title": "\u30BF\u30A4\u30C8\u30EB\u30D0\u30FC\u306E\u66F8\u5F0F\u3068\u4F59\u767D",
-  "callout.titleDesc": "Callout \u30BF\u30A4\u30C8\u30EB\u30D0\u30FC\u306E\u6587\u5B57\u3068\u6A19\u6E96\u306E\u5185\u5074\u4F59\u767D\u3002",
   "callout.titleLineHeight": "\u30BF\u30A4\u30C8\u30EB\u306E\u884C\u306E\u9AD8\u3055",
   "callout.titleLineHeightDesc": "\u30BF\u30A4\u30C8\u30EB\u30D0\u30FC\u306E\u6587\u5B57\u306E\u884C\u306E\u9AD8\u3055\u3002",
   "callout.titleTop": "\u30BF\u30A4\u30C8\u30EB\u306E\u4E0A\u306E\u5185\u5074\u4F59\u767D",
@@ -2254,7 +2272,6 @@ var translations3 = {
   "callout.titleRight": "\u30BF\u30A4\u30C8\u30EB\u306E\u53F3\u306E\u5185\u5074\u4F59\u767D",
   "callout.titleRightDesc": "\u30BF\u30A4\u30C8\u30EB\u30D0\u30FC\u306E\u53F3\u5074\u306E\u5185\u5074\u4F59\u767D\u3002",
   "callout.specialTitle": "\u7279\u6B8A\u306A\u72B6\u614B\u306E\u30BF\u30A4\u30C8\u30EB\u4F59\u767D",
-  "callout.specialTitleDesc": "\u30BF\u30A4\u30C8\u30EB\u306E\u307F\u306E\u30AB\u30FC\u30C9\u3068\u6298\u308A\u305F\u305F\u307F\u4E2D\u306E\u30AB\u30FC\u30C9\u306E\u5185\u5074\u4F59\u767D\u3092\u500B\u5225\u306B\u8ABF\u6574\u3057\u307E\u3059\u3002",
   "callout.titleOnlyTop": "\u30BF\u30A4\u30C8\u30EB\u306E\u307F\u306E\u5834\u5408\u306E\u4E0A\u306E\u4F59\u767D",
   "callout.titleOnlyTopDesc": "Callout \u304C\u30BF\u30A4\u30C8\u30EB\u306E\u307F\u306E\u5834\u5408\u306E\u4E0A\u5074\u306E\u5185\u5074\u4F59\u767D\u3002",
   "callout.titleOnlyBottom": "\u30BF\u30A4\u30C8\u30EB\u306E\u307F\u306E\u5834\u5408\u306E\u4E0B\u306E\u4F59\u767D",
@@ -2264,7 +2281,6 @@ var translations3 = {
   "callout.collapsedBottom": "\u6298\u308A\u305F\u305F\u307F\u6642\u306E\u4E0B\u306E\u4F59\u767D",
   "callout.collapsedBottomDesc": "\u6298\u308A\u305F\u305F\u3093\u3060 Callout \u306E\u4E0B\u5074\u306E\u5185\u5074\u4F59\u767D\u3002",
   "context.bodyGroup": "\u5185\u90E8\u306E\u672C\u6587\u3068\u30EA\u30B9\u30C8",
-  "callout.bodyDesc": "Callout \u5185\u306E\u6BB5\u843D\u3068\u30EA\u30B9\u30C8\u306E\u9593\u9694\u3092\u500B\u5225\u306B\u8A2D\u5B9A\u3057\u307E\u3059\u3002\u30EA\u30B9\u30C8\u306F\u9805\u76EE\u3068\u30EA\u30B9\u30C8\u5168\u4F53\u306B\u5206\u3051\u3066\u8ABF\u6574\u3067\u304D\u307E\u3059\u3002",
   "context.lineHeight": "\u5185\u90E8\u306E\u672C\u6587\u306E\u884C\u306E\u9AD8\u3055",
   "callout.lineHeightDesc": "Callout \u5185\u306E\u672C\u6587\u306E\u884C\u306E\u9AD8\u3055\u3002\u901A\u5E38\u306E\u672C\u6587\u3068\u306F\u72EC\u7ACB\u3057\u3066\u3044\u307E\u3059\u3002",
   "context.paragraphSpacing": "\u5185\u90E8\u306E\u6BB5\u843D\u9593\u9694",
@@ -2276,13 +2292,11 @@ var translations3 = {
   "callout.lastList": "\u672B\u5C3E\u30EA\u30B9\u30C8\u306E\u4E0B\u306E\u9593\u9694",
   "callout.lastListDesc": "\u30EA\u30B9\u30C8\u304C Callout \u306E\u6700\u5F8C\u306E\u8981\u7D20\u306E\u5834\u5408\u3001\u300C\u30EA\u30B9\u30C8\u5168\u4F53\u306E\u4E0B\u306E\u9593\u9694\u300D\u3092\u4E0A\u66F8\u304D\u3057\u307E\u3059\u3002",
   "callout.hr": "Callout \u5185\u306E\u6C34\u5E73\u7DDA",
-  "callout.hrDesc": "Callout \u5185\u306E\u6C34\u5E73\u7DDA\uFF08---\uFF09\u306E\u4E0A\u4E0B\u306E\u9593\u9694\u3002",
   "callout.hrMarginTop": "\u6C34\u5E73\u7DDA\u306E\u4E0A\u306E\u9593\u9694",
   "callout.hrMarginTopDesc": "\u6C34\u5E73\u7DDA\u3068\u305D\u306E\u4E0A\u306E\u5185\u5BB9\u3068\u306E\u8DDD\u96E2\u3002",
   "callout.hrMarginBottom": "\u6C34\u5E73\u7DDA\u306E\u4E0B\u306E\u9593\u9694",
   "callout.hrMarginBottomDesc": "\u6C34\u5E73\u7DDA\u3068\u305D\u306E\u4E0B\u306E\u5185\u5BB9\u3068\u306E\u8DDD\u96E2\u3002",
   "callout.image": "Callout \u5185\u306E\u57CB\u3081\u8FBC\u307F\u30B3\u30F3\u30C6\u30F3\u30C4",
-  "callout.imageDesc": "Callout \u5185\u306E\u753B\u50CF\u3068\u6709\u52B9\u5316\u3057\u305F\u57CB\u3081\u8FBC\u307F\u30AB\u30FC\u30C9\u306E\u6700\u5927\u5E45\u3001\u89D2\u306E\u4E38\u307F\u3001\u4E0A\u4E0B\u306E\u9593\u9694\u3092\u307E\u3068\u3081\u3066\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
   "callout.embedMarginTop": "\u5185\u90E8\u306E\u4E0A\u306E\u9593\u9694",
   "callout.embedMarginTopDesc": "Callout \u5185\u306E\u753B\u50CF\u3084\u6709\u52B9\u5316\u3057\u305F\u57CB\u3081\u8FBC\u307F\u30AB\u30FC\u30C9\u3068\u305D\u306E\u4E0A\u306E\u5185\u5BB9\u3068\u306E\u8DDD\u96E2\u3002\u898B\u51FA\u3057\u76F4\u5F8C\u306E\u9593\u9694\u306F\u4E0A\u66F8\u304D\u3057\u307E\u305B\u3093\u3002",
   "callout.embedMarginBottom": "\u5185\u90E8\u306E\u4E0B\u306E\u9593\u9694",
@@ -2290,10 +2304,8 @@ var translations3 = {
   "callout.lastEmbed": "\u672B\u5C3E\u306E\u57CB\u3081\u8FBC\u307F\u30B3\u30F3\u30C6\u30F3\u30C4\u306E\u4E0B\u306E\u9593\u9694",
   "callout.lastEmbedDesc": "\u753B\u50CF\u307E\u305F\u306F\u6709\u52B9\u5316\u3055\u308C\u305F\u57CB\u3081\u8FBC\u307F\u30AB\u30FC\u30C9\u304C Callout \u306E\u6700\u5F8C\u306E\u8981\u7D20\u306E\u5834\u5408\u3001\u300C\u5185\u90E8\u306E\u4E0B\u306E\u9593\u9694\u300D\u3092\u4E0A\u66F8\u304D\u3057\u307E\u3059\u3002",
   "callout.table": "Callout \u5185\u306E\u8868",
-  "callout.tableDesc": "Callout \u5185\u306E\u8868\u306E\u5185\u5074\u4F59\u767D\u3001\u67A0\u7DDA\u3001\u9593\u9694\u3002",
   "callout.lastTable": "\u672B\u5C3E\u306E\u8868\u306E\u4E0B\u306E\u9593\u9694",
   "callout.lastTableDesc": "\u8868\u304C Callout \u306E\u6700\u5F8C\u306E\u8981\u7D20\u306E\u5834\u5408\u3001\u300C\u8868\u306E\u4E0B\u306E\u9593\u9694\u300D\u3092\u4E0A\u66F8\u304D\u3057\u307E\u3059\u3002",
-  "blockquote.bodyDesc": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF\u5185\u306E\u6BB5\u843D\u3068\u30EA\u30B9\u30C8\u306E\u66F8\u5F0F\u30FB\u9593\u9694\u3092\u500B\u5225\u306B\u8A2D\u5B9A\u3057\u307E\u3059\u3002\u30EA\u30B9\u30C8\u306F\u9805\u76EE\u3068\u30EA\u30B9\u30C8\u5168\u4F53\u306B\u5206\u3051\u3066\u8ABF\u6574\u3067\u304D\u307E\u3059\u3002",
   "blockquote.lineHeightDesc": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF\u5185\u306E\u672C\u6587\u306E\u884C\u306E\u9AD8\u3055\u3002\u901A\u5E38\u306E\u672C\u6587\u3068\u306F\u72EC\u7ACB\u3057\u3066\u3044\u307E\u3059\u3002",
   "blockquote.paragraphSpacingDesc": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF\u5185\u306E\u6BB5\u843D\u9593\u9694\u3002",
   "blockquote.listItemTopDesc": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF\u5185\u306E\u30EA\u30B9\u30C8\u3067\u3001\u5404\u9805\u76EE\u3068\u524D\u306E\u9805\u76EE\u3068\u306E\u9593\u9694\u3002",
@@ -2301,14 +2313,11 @@ var translations3 = {
   "blockquote.listBlockTopDesc": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF\u5185\u306E\u30EA\u30B9\u30C8\u306E\u5148\u982D\u9805\u76EE\u3068\u305D\u306E\u524D\u306E\u5185\u5BB9\u3068\u306E\u8DDD\u96E2\u3002",
   "blockquote.listBlockBottomDesc": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF\u5185\u306E\u30EA\u30B9\u30C8\u306E\u672B\u5C3E\u9805\u76EE\u3068\u305D\u306E\u5F8C\u306E\u5185\u5BB9\u3068\u306E\u8DDD\u96E2\u3002",
   "blockquote.table": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF\u5185\u306E\u8868",
-  "blockquote.tableDesc": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF\u5185\u306E\u8868\u306E\u5185\u5074\u4F59\u767D\u3001\u67A0\u7DDA\u3001\u9593\u9694\u3002",
   "context.headings": "{context} \u5185\u306E\u898B\u51FA\u3057 (H1\u2013H6)",
-  "context.headingsDesc": "\u4E0B\u306E H1\u2013H6 \u30BF\u30D6\u3067\u3001{context}\u5185\u306E\u5404\u30EC\u30D9\u30EB\u306E\u898B\u51FA\u3057\u306E\u884C\u306E\u9AD8\u3055\u3068\u9593\u9694\u3092\u8ABF\u6574\u3057\u307E\u3059\u3002",
   "context.headingLineHeightDesc": "\u5185\u90E8\u306E\u898B\u51FA\u3057\u306E\u884C\u306E\u9AD8\u3055\u3002",
   "context.headingTopDesc": "\u5185\u90E8\u306E\u898B\u51FA\u3057\u306E\u4E0A\u306E\u9593\u9694\u3002",
   "context.headingBottomDesc": "\u5185\u90E8\u306E\u898B\u51FA\u3057\u306E\u4E0B\u306E\u9593\u9694\u3002",
   "image.group": "\u672C\u6587\u306E\u57CB\u3081\u8FBC\u307F\u30B3\u30F3\u30C6\u30F3\u30C4",
-  "image.groupDesc": "\u901A\u5E38\u306E\u672C\u6587\u306E\u753B\u50CF\u3068\u6709\u52B9\u5316\u3057\u305F\u57CB\u3081\u8FBC\u307F\u30AB\u30FC\u30C9\u306E\u30B5\u30A4\u30BA\u3001\u89D2\u306E\u4E38\u307F\u3001\u4E0A\u4E0B\u306E\u4F59\u767D\u3092\u307E\u3068\u3081\u3066\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
   "image.marginTop": "\u4E0A\u90E8\u9593\u9694",
   "image.marginBottom": "\u4E0B\u90E8\u9593\u9694",
   "image.marginTopEditDesc": "\u57CB\u3081\u8FBC\u307F\u30B3\u30F3\u30C6\u30F3\u30C4\u306E\u4E0A\u5074\u306E\u4F59\u767D\u3002\u30BD\u30FC\u30B9\u5185\u306E\u7A7A\u884C\u306F\u300C\u672C\u6587 \u2192 \u7A7A\u884C\u306E\u9AD8\u3055\u300D\u3067\u8ABF\u6574\u3057\u307E\u3059\u3002",
@@ -2349,12 +2358,15 @@ var translations3 = {
   "imageBg.modalPreview": "\u30D7\u30EC\u30D3\u30E5\u30FC",
   "imageBg.statusAutoDetected": "\u73FE\u5728\u306E\u72B6\u614B\uFF1A\u81EA\u52D5\u5224\u5B9A\u306B\u3088\u308A\u80CC\u666F\u3092\u9069\u7528\u4E2D",
   "imageBg.statusAutoNone": "\u73FE\u5728\u306E\u72B6\u614B\uFF1A\u81EA\u52D5\u5224\u5B9A\u3067\u306F\u80CC\u666F\u4E0D\u8981",
+  "imageBg.statusPending": "\u73FE\u5728\u306E\u72B6\u614B\uFF1A\u753B\u50CF\u306E\u8AAD\u307F\u8FBC\u307F\u5F85\u3061\u306E\u305F\u3081\u672A\u5224\u5B9A",
+  "imageBg.statusDisabled": "\u73FE\u5728\u306E\u72B6\u614B\uFF1A\u3053\u306E\u30D3\u30E5\u30FC\u307E\u305F\u306F\u30C6\u30FC\u30DE\u3067\u306F\u81EA\u52D5\u80CC\u666F\u304C\u7121\u52B9",
   "imageBg.statusCors": "\u73FE\u5728\u306E\u72B6\u614B\uFF1A\u5916\u90E8\u753B\u50CF\uFF08CORS \u30D5\u30A9\u30FC\u30EB\u30D0\u30C3\u30AF\u8A2D\u5B9A\u3092\u9069\u7528\u4E2D\uFF09",
+  "imageBg.statusCorsOff": "\u73FE\u5728\u306E\u72B6\u614B\uFF1A\u5916\u90E8\u753B\u50CF\uFF08CORS \u30D5\u30A9\u30FC\u30EB\u30D0\u30C3\u30AF\u306F\u7121\u52B9\uFF09",
   "imageBg.statusOverride": "\u73FE\u5728\u306E\u72B6\u614B\uFF1A\u753B\u50CF\u3054\u3068\u306E\u500B\u5225\u80CC\u666F\u3092\u9069\u7528\u4E2D",
   "imageBg.statusHashHint": "\u73FE\u5728\u306E\u72B6\u614B\uFF1A\u30EA\u30F3\u30AF\u672B\u5C3E\u306E\u6307\u5B9A\uFF08#no-bg / #light-bg\uFF09\u3067\u5236\u5FA1\u4E2D",
   "actions.save": "\u4FDD\u5B58",
   "mermaid.group": "\u56F3\u306E\u5E45\u306E\u81EA\u52D5\u8ABF\u6574",
-  "mermaid.groupDesc": "SVG \u306E\u5143\u306E viewBox \u306E\u7E26\u6A2A\u6BD4\u306B\u57FA\u3065\u3044\u3066\u3001\u7E26\u9577\u306E\u56F3\u3068\u901A\u5E38\u30FB\u6A2A\u9577\u306E\u56F3\u3092\u533A\u5225\u3057\u307E\u3059\u3002",
+  "mermaid.groupDesc": "\u56F3\u306E\u5143\u306E\u7E26\u6A2A\u6BD4\u306B\u57FA\u3065\u3044\u3066\u3001\u7E26\u9577\u306E\u56F3\u3068\u901A\u5E38\u30FB\u6A2A\u9577\u306E\u56F3\u3092\u533A\u5225\u3057\u307E\u3059\uFF08\u5F93\u6765\u7248\u306F viewBox\u3001Obsidian 1.15+ \u306F\u5143\u306E\u5E45\u30FB\u9AD8\u3055\u5C5E\u6027\u3092\u53C2\u7167\uFF09\u3002",
   "mermaid.portraitWidth": "\u7E26\u9577\u306E\u56F3\u306E\u6700\u5927\u5E45",
   "mermaid.portraitWidthDesc": "\u7E26\u9577\u306E\u56F3\u306F\u5143\u306E\u30B5\u30A4\u30BA\u3067\u4E2D\u592E\u306B\u914D\u7F6E\u3057\u3001\u62E1\u5927\u3057\u307E\u305B\u3093\u3002\u672C\u6587\u5E45\u306B\u5BFE\u3059\u308B\u3053\u306E\u5272\u5408\u3092\u8D85\u3048\u308B\u5834\u5408\u306E\u307F\u3001\u7E26\u6A2A\u6BD4\u3092\u4FDD\u3063\u3066\u7E2E\u5C0F\u3057\u307E\u3059\u3002",
   "mermaid.portraitRatio": "\u7E26\u9577\u3068\u5224\u5B9A\u3059\u308B\u7E26\u6A2A\u6BD4",
@@ -2363,7 +2375,6 @@ var translations3 = {
   "mermaid.landscapeWidthDesc": "\u901A\u5E38\u30FB\u6A2A\u9577\u306E Mermaid \u56F3\u306E\u6700\u5C0F\u5E45\u3002\u8868\u793A\u9818\u57DF\u304C\u8DB3\u308A\u306A\u3044\u5834\u5408\u306F\u6A2A\u30B9\u30AF\u30ED\u30FC\u30EB\u3067\u304D\u307E\u3059\u3002",
   "mermaid.landscapeWidthDisabledNotice": "Obsidian 1.15 \u4EE5\u964D\u3067\u306F Mermaid \u56F3\u306E\u81EA\u52D5\u8ABF\u6574\u3068\u30BA\u30FC\u30E0\u30FB\u30D1\u30F3\u306B\u6A19\u6E96\u5BFE\u5FDC\u3057\u3066\u3044\u308B\u305F\u3081\u3001\u6A2A\u65B9\u5411\u306E\u6700\u5C0F\u5E45\u3092\u5236\u9650\u3059\u308B\u5FC5\u8981\u304C\u306A\u304F\u306A\u308A\u3001\u3053\u306E\u30D0\u30FC\u30B8\u30E7\u30F3\u3067\u306F\u300C\u6A2A\u9577\u306E\u56F3\u306E\u6700\u5C0F\u5E45\u300D\u306F\u7121\u52B9\u5316\u3055\u308C\u3066\u3044\u307E\u3059\u3002",
   "table.group": "\u672C\u6587\u306E\u8868\u306E\u66F8\u5F0F\u3068\u5916\u89B3",
-  "table.groupDesc": "\u672C\u6587\u306E\u8868\u306E\u6587\u5B57\u30B5\u30A4\u30BA\u3001\u6587\u5B57\u306E\u884C\u306E\u9AD8\u3055\u3001\u7A7A\u884C\u306E\u9AD8\u3055\u3001\u30BB\u30EB\u5185\u4F59\u767D\u3001\u67A0\u7DDA\u3001\u89D2\u306E\u4E38\u307F\u3001\u4E0A\u4E0B\u306E\u9593\u9694\u3002",
   "table.fontSize": "\u6587\u5B57\u30B5\u30A4\u30BA",
   "table.fontSizeDesc": "\u898B\u51FA\u3057\u30BB\u30EB\u3068\u672C\u6587\u30BB\u30EB\u5185\u306E\u6587\u5B57\u306E\u5927\u304D\u3055\u3002",
   "table.lineHeight": "\u6587\u5B57\u306E\u884C\u306E\u9AD8\u3055",
@@ -2383,7 +2394,6 @@ var translations3 = {
   "table.bottom": "\u8868\u306E\u4E0B\u306E\u9593\u9694",
   "table.bottomDesc": "\u8868\u3068\u305D\u306E\u5F8C\u306E\u5185\u5BB9\u3068\u306E\u8DDD\u96E2\u3002",
   "code.group": "\u30B3\u30FC\u30C9\u30D6\u30ED\u30C3\u30AF\u306E\u66F8\u5F0F\u3068\u9593\u9694",
-  "code.groupDesc": "\u30B3\u30FC\u30C9\u30D6\u30ED\u30C3\u30AF\u5185\u306E\u884C\u306E\u9AD8\u3055\u3068\u5404\u30D3\u30E5\u30FC\u3067\u306E\u4F59\u767D\u3002",
   "code.lineHeight": "\u30B3\u30FC\u30C9\u306E\u884C\u306E\u9AD8\u3055",
   "code.lineHeightDesc": "\u30B3\u30FC\u30C9\u30D6\u30ED\u30C3\u30AF\u5185\u306E\u884C\u306E\u9AD8\u3055\u3002",
   "code.emptyLine": "\u5185\u90E8\u306E\u7A7A\u884C\u306E\u9593\u9694",
@@ -2395,7 +2405,6 @@ var translations3 = {
   "context.body": "\u672C\u6587",
   "context.quote": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF",
   "gap.group": "{context}\u5185\u306E\u898B\u51FA\u3057\u76F4\u5F8C\u306E\u9593\u9694",
-  "gap.groupDesc": "{context}\u5185\u306E\u898B\u51FA\u3057\u76F4\u5F8C\u306B\u7D9A\u304F\u8981\u7D20\u306E\u7A2E\u985E\u306B\u5FDC\u3058\u3066\u3001\u4E0A\u90E8\u306E\u9593\u9694\u3092\u8ABF\u6574\u3057\u307E\u3059\u3002",
   "gap.emptyLine": "\u898B\u51FA\u3057\u5F8C\u306E\u7A7A\u884C\u306E\u9AD8\u3055",
   "gap.emptyLineDesc": "\u898B\u51FA\u3057\u3068\u898B\u51FA\u3057\u4EE5\u5916\u306E\u8981\u7D20\u306E\u9593\u306B\u3042\u308B\u7A7A\u884C\u306E\u9AD8\u3055\u3002",
   "gap.paragraph": "\u76F4\u5F8C\u306E\u672C\u6587\u3068\u306E\u9593\u9694",
@@ -2507,12 +2516,13 @@ var ImageBackgroundOverrideModal = class extends import_obsidian2.Modal {
       cls: "rl-image-bg-preview-img",
       attr: { src: info.previewSrc, alt: info.label }
     });
-    const statusText = info.override !== null ? t("imageBg.statusOverride") : info.hashHint !== null ? t("imageBg.statusHashHint") : info.analysisStatus === "cors-blocked" ? t("imageBg.statusCors") : info.effective.state === "detected" ? t("imageBg.statusAutoDetected") : t("imageBg.statusAutoNone");
+    const bgSettings = this.plugin.getImageBackground(info.mode);
+    const statusText = info.override !== null ? t("imageBg.statusOverride") : info.hashHint !== null ? t("imageBg.statusHashHint") : !this.plugin.settings[info.mode].modules.images || !bgSettings.enabled || bgSettings[info.theme].preset === "off" ? t("imageBg.statusDisabled") : info.analysisStatus === "pending" ? t("imageBg.statusPending") : info.analysisStatus === "cors-blocked" ? t(bgSettings.corsFallback.preset === "off" ? "imageBg.statusCorsOff" : "imageBg.statusCors") : info.effective.state === "detected" ? t("imageBg.statusAutoDetected") : t("imageBg.statusAutoNone");
     previewSection.createDiv({ cls: "rl-image-bg-status", text: statusText });
     const updatePreview = () => {
       const effective = selectedPreset === "auto" ? resolveEffectiveImageBackground({
         theme: info.theme,
-        moduleEnabled: true,
+        moduleEnabled: this.plugin.settings[info.mode].modules.images,
         settings: this.plugin.getImageBackground(info.mode),
         override: null,
         hashHint: info.hashHint,
@@ -2632,6 +2642,8 @@ var ImageContextMenu = class {
       if (!target) return;
       const img = target.closest("img") ?? target.closest(".image-embed, .image-wrapper")?.querySelector("img[src]") ?? null;
       if (!this.plugin.isEligibleNoteImage(img)) return;
+      const mode = img.closest(".markdown-source-view.mod-cm6") ? "edit" : "read";
+      if (!this.plugin.settings[mode].modules.images) return;
       if (typeof import_obsidian3.Menu.forEvent !== "function") return;
       const menu = import_obsidian3.Menu.forEvent(evt);
       if (this.annotatedMenus.has(menu)) return;
@@ -2739,32 +2751,6 @@ function getSettingsTabs(t) {
     { id: "headingGap", label: t("tabs.headingGap"), description: t("tabs.headingGapDesc"), module: "headingGaps", reset: "headingGap" }
   ];
 }
-function inferNumberOptions(path, mode) {
-  const key = path[path.length - 1] ?? "";
-  const joined = path.join(".").toLowerCase();
-  const unit = key.endsWith("Em") ? "em" : key.endsWith("Px") ? "px" : key.endsWith("Pct") ? "%" : "";
-  if (unit === "%") {
-    return { unit, min: 10, max: 100, step: 1 };
-  }
-  if (unit === "" && key.toLowerCase().includes("lineheight")) {
-    return { unit: "ratio", min: 0.5, max: 3, step: 0.01 };
-  }
-  const isSourceViewPadding = mode === "edit" && /^(?:body|blockquote)\.list/.test(joined);
-  const allowsNegative = !isSourceViewPadding && (joined.includes("margin") || joined.includes("offset") || joined.includes("headinggap") || joined.includes("list") || key === "topEm" || key === "bottomEm" || key === "bottomPx" || key === "leftPx");
-  const isSize = joined.includes("radius") || joined.includes("border") || joined.includes("width") || joined.includes("height") || joined.includes("padding");
-  if (unit === "em") {
-    return { unit, min: allowsNegative ? -5 : 0, max: 10, step: 0.01 };
-  }
-  if (unit === "px") {
-    return {
-      unit,
-      min: allowsNegative ? -64 : 0,
-      max: isSize ? 128 : 256,
-      step: 0.5
-    };
-  }
-  return { unit, min: allowsNegative ? -10 : 0, max: 100, step: 0.01 };
-}
 function getGroupTabLabel(group) {
   return group.shortLabel ?? group.title;
 }
@@ -2816,23 +2802,20 @@ var SettingsCatalog = class {
     }
     return panel;
   }
-  addGroup(groups, id, title, description, options) {
+  addGroup(groups, id, title, options) {
     const fields = [];
-    const group = { id, title, description, fields };
-    if (options?.shortLabel !== void 0) group.shortLabel = options.shortLabel;
-    if (options?.infoBox !== void 0) group.infoBox = options.infoBox;
-    groups.push(group);
+    groups.push({ id, title, fields, ...options });
     return fields;
   }
-  addHeadingGroup(groups, id, title, description, context, shortLabel) {
+  addHeadingGroup(groups, id, title, shortLabel) {
     const levels = { h1: [], h2: [], h3: [], h4: [], h5: [], h6: [] };
-    const group = { id, title, description, context, levels };
+    const group = { id, title, levels };
     if (shortLabel !== void 0) group.shortLabel = shortLabel;
     groups.push(group);
     return levels;
   }
-  addNumber(fields, path, name, description, options = {}, disabled = false) {
-    const field = { path, name, description, options: { ...inferNumberOptions(path, this.mode), ...options } };
+  addNumber(fields, path, name, description, disabled = false) {
+    const field = { path, name, description, options: getNumberOptions(this.mode, path) };
     if (disabled) {
       field.disabled = true;
     }
@@ -2846,14 +2829,14 @@ var SettingsCatalog = class {
   }
   renderBodySection(container) {
     const content = container;
-    const bodyCard = this.addGroup(content, "body", this.t("body.group"), this.t("body.groupDesc"));
+    const bodyCard = this.addGroup(content, "body", this.t("body.group"));
     this.addNumber(bodyCard, ["body", "lineHeight"], this.t("body.lineHeight"), this.t("body.lineHeightDesc"));
     if (this.mode === "edit") {
       this.addNumber(bodyCard, ["body", "emptyLineHeightEm"], this.t("body.emptyLine"), this.t("body.emptyLineDesc"));
     } else {
       this.addNumber(bodyCard, ["body", "paragraphSpacingEm"], this.t("body.paragraphSpacing"), this.t("body.paragraphSpacingDesc"));
     }
-    const listCard = this.addGroup(content, "list", this.t("list.group"), this.t("list.groupDesc"));
+    const listCard = this.addGroup(content, "list", this.t("list.group"), { infoBoxes: [this.t("list.groupDesc")] });
     this.addNumber(listCard, ["body", "listItemStartEm"], this.t("list.itemTop"), this.t("body.listItemTopDesc"));
     this.addNumber(listCard, ["body", "listItemEndEm"], this.t("list.itemBottom"), this.t("body.listItemBottomDesc"));
     this.addNumber(listCard, ["body", "listBlockStartEm"], this.t("list.blockTop"), this.t("body.listBlockTopDesc"));
@@ -2862,15 +2845,13 @@ var SettingsCatalog = class {
   renderHeadingsSection(container) {
     const content = container;
     if (this.mode === "edit") {
-      const firstHeadingCard = this.addGroup(content, "firstLine", this.t("headings.firstLine"), this.t("headings.firstLineDesc"));
+      const firstHeadingCard = this.addGroup(content, "firstLine", this.t("headings.firstLine"));
       this.addNumber(firstHeadingCard, ["headingDecoration", "firstHeadingPaddingTopPx"], this.t("headings.firstTop"), this.t("headings.firstTopDesc"));
     }
     const levels = this.addHeadingGroup(
       content,
       "headings",
       this.t("headings.group"),
-      this.t("headings.groupDesc"),
-      "headings",
       this.t("short.headings")
     );
     for (const level of HEADING_LEVELS) {
@@ -2882,11 +2863,11 @@ var SettingsCatalog = class {
   }
   renderHeadingDecorationSection(container) {
     const content = container;
-    const appearanceCard = this.addGroup(content, "appearance", this.t("decoration.group"), this.t("decoration.groupDesc"));
+    const appearanceCard = this.addGroup(content, "appearance", this.t("decoration.group"), { infoBoxes: [this.t("decoration.groupDesc")] });
     this.addNumber(appearanceCard, ["headingDecoration", "leftPx"], this.t("decoration.left"), this.t("decoration.leftDesc"));
     this.addNumber(appearanceCard, ["headingDecoration", "widthPx"], this.t("decoration.width"), this.t("decoration.widthDesc"));
     this.addNumber(appearanceCard, ["headingDecoration", "radiusPx"], this.t("decoration.radius"), this.t("decoration.radiusDesc"));
-    this.addNumber(appearanceCard, ["headingDecoration", "marginRightPx"], this.t("decoration.right"), this.t("decoration.rightDesc"), { min: 0 });
+    this.addNumber(appearanceCard, ["headingDecoration", "marginRightPx"], this.t("decoration.right"), this.t("decoration.rightDesc"));
     if (this.mode === "edit") {
       this.addNumber(appearanceCard, ["headingDecoration", "firstHeadingDecorOffsetPx"], this.t("decoration.firstOffset"), this.t("decoration.firstOffsetDesc"));
     }
@@ -2894,8 +2875,6 @@ var SettingsCatalog = class {
       content,
       "levels",
       this.t("decoration.levels"),
-      this.t("decoration.levelsDesc"),
-      "headingDecoration",
       this.t("short.decorationLevels")
     );
     for (const level of HEADING_LEVELS) {
@@ -2906,7 +2885,7 @@ var SettingsCatalog = class {
   }
   renderCalloutSection(container) {
     const content = container;
-    const appearanceCard = this.addGroup(content, "appearance", this.t("callout.appearance"), this.t("callout.appearanceDesc"), {
+    const appearanceCard = this.addGroup(content, "appearance", this.t("callout.appearance"), {
       shortLabel: this.t("short.calloutAppearance")
     });
     this.addNumber(appearanceCard, ["callout", "radiusPx"], this.t("callout.radius"), this.t("callout.radiusDesc"));
@@ -2914,12 +2893,12 @@ var SettingsCatalog = class {
     this.addNumber(appearanceCard, ["callout", "marginBottomPx"], this.t("callout.marginBottom"), this.t("callout.marginBottomDesc"));
     this.addNumber(appearanceCard, ["callout", "nestedMarginTopPx"], this.t("callout.nestedMarginTop"), this.t("callout.nestedMarginTopDesc"));
     this.addNumber(appearanceCard, ["callout", "nestedMarginBottomPx"], this.t("callout.nestedMarginBottom"), this.t("callout.nestedMarginBottomDesc"));
-    const paddingCard = this.addGroup(content, "padding", this.t("callout.padding"), this.t("callout.paddingDesc"));
+    const paddingCard = this.addGroup(content, "padding", this.t("callout.padding"));
     this.addNumber(paddingCard, ["callout", "paddingTopPx"], this.t("callout.paddingTop"), this.t("callout.paddingTopDesc"));
     this.addNumber(paddingCard, ["callout", "paddingBottomPx"], this.t("callout.paddingBottom"), this.t("callout.paddingBottomDesc"));
     this.addNumber(paddingCard, ["callout", "paddingLeftPx"], this.t("callout.paddingLeft"), this.t("callout.paddingLeftDesc"));
     this.addNumber(paddingCard, ["callout", "paddingRightPx"], this.t("callout.paddingRight"), this.t("callout.paddingRightDesc"));
-    const titleCard = this.addGroup(content, "title", this.t("callout.title"), this.t("callout.titleDesc"), {
+    const titleCard = this.addGroup(content, "title", this.t("callout.title"), {
       shortLabel: this.t("short.calloutTitle")
     });
     this.addNumber(titleCard, ["callout", "titleLineHeight"], this.t("callout.titleLineHeight"), this.t("callout.titleLineHeightDesc"));
@@ -2927,14 +2906,14 @@ var SettingsCatalog = class {
     this.addNumber(titleCard, ["callout", "titlePaddingBottomEm"], this.t("callout.titleBottom"), this.t("callout.titleBottomDesc"));
     this.addNumber(titleCard, ["callout", "titlePaddingLeftPx"], this.t("callout.titleLeft"), this.t("callout.titleLeftDesc"));
     this.addNumber(titleCard, ["callout", "titlePaddingRightPx"], this.t("callout.titleRight"), this.t("callout.titleRightDesc"));
-    const specialTitleCard = this.addGroup(content, "specialTitle", this.t("callout.specialTitle"), this.t("callout.specialTitleDesc"), {
+    const specialTitleCard = this.addGroup(content, "specialTitle", this.t("callout.specialTitle"), {
       shortLabel: this.t("short.calloutSpecialTitle")
     });
     this.addNumber(specialTitleCard, ["callout", "titleOnlyPaddingTopEm"], this.t("callout.titleOnlyTop"), this.t("callout.titleOnlyTopDesc"));
     this.addNumber(specialTitleCard, ["callout", "titleOnlyPaddingBottomEm"], this.t("callout.titleOnlyBottom"), this.t("callout.titleOnlyBottomDesc"));
     this.addNumber(specialTitleCard, ["callout", "collapsedPaddingTopEm"], this.t("callout.collapsedTop"), this.t("callout.collapsedTopDesc"));
     this.addNumber(specialTitleCard, ["callout", "collapsedPaddingBottomEm"], this.t("callout.collapsedBottom"), this.t("callout.collapsedBottomDesc"));
-    const bodyCard = this.addGroup(content, "body", this.t("context.bodyGroup"), this.t("callout.bodyDesc"), {
+    const bodyCard = this.addGroup(content, "body", this.t("context.bodyGroup"), {
       shortLabel: this.t("short.calloutBody")
     });
     this.addNumber(bodyCard, ["callout", "paragraphLineHeight"], this.t("context.lineHeight"), this.t("callout.lineHeightDesc"));
@@ -2944,7 +2923,7 @@ var SettingsCatalog = class {
     this.addNumber(bodyCard, ["callout", "listBlockStartEm"], this.t("list.blockTop"), this.t("callout.listBlockTopDesc"));
     this.addNumber(bodyCard, ["callout", "listBlockEndEm"], this.t("list.blockBottom"), this.t("callout.listBlockBottomDesc"));
     this.addNumber(bodyCard, ["callout", "lastListEndEm"], this.t("callout.lastList"), this.t("callout.lastListDesc"));
-    const hrCard = this.addGroup(content, "hr", this.t("callout.hr"), this.t("callout.hrDesc"), {
+    const hrCard = this.addGroup(content, "hr", this.t("callout.hr"), {
       shortLabel: this.t("short.calloutHr")
     });
     this.addNumber(hrCard, ["callout", "hrMarginTopEm"], this.t("callout.hrMarginTop"), this.t("callout.hrMarginTopDesc"));
@@ -2955,15 +2934,14 @@ var SettingsCatalog = class {
       "table",
       ["callout", "table"],
       this.t("callout.table"),
-      this.t("callout.tableDesc"),
       this.t("short.calloutTable")
     );
-    this.addNumber(calloutTableCard, ["callout", "lastTableEndPx"], this.t("callout.lastTable"), this.t("callout.lastTableDesc"), { min: -64 });
+    this.addNumber(calloutTableCard, ["callout", "lastTableEndPx"], this.t("callout.lastTable"), this.t("callout.lastTableDesc"));
     this.renderContextHeadings(content, "callout", this.mode === "read");
   }
   renderBlockquoteSection(container) {
     const content = container;
-    const bodyCard = this.addGroup(content, "body", this.t("context.bodyGroup"), this.t("blockquote.bodyDesc"), {
+    const bodyCard = this.addGroup(content, "body", this.t("context.bodyGroup"), {
       shortLabel: this.t("short.calloutBody")
     });
     this.addNumber(bodyCard, ["blockquote", "paragraphLineHeight"], this.t("context.lineHeight"), this.t("blockquote.lineHeightDesc"));
@@ -2977,7 +2955,6 @@ var SettingsCatalog = class {
       "table",
       ["blockquote", "table"],
       this.t("blockquote.table"),
-      this.t("blockquote.tableDesc"),
       this.t("short.calloutTable")
     );
     this.renderContextHeadings(content, "blockquote", false);
@@ -2988,8 +2965,6 @@ var SettingsCatalog = class {
       container,
       "headings",
       this.t("context.headings", { context: label }),
-      this.t("context.headingsDesc", { context: label }),
-      `${context}-headings`,
       this.t("short.headings")
     );
     for (const level of HEADING_LEVELS) {
@@ -3003,34 +2978,34 @@ var SettingsCatalog = class {
   }
   renderImageSection(container) {
     const content = container;
-    this.renderImageFields(content, ["image"], this.t("image.group"), this.t("image.groupDesc"));
-    const embedsCard = this.addGroup(content, "embeds", this.t("embeds.group"), this.t("embeds.groupDesc"));
+    this.renderImageFields(content, ["image"], this.t("image.group"));
+    const embedsCard = this.addGroup(content, "embeds", this.t("embeds.group"), { infoBoxes: [this.t("embeds.groupDesc")] });
     this.addToggle(embedsCard, ["embeds", "mediaEnabled"], this.t("embeds.media"), this.t("embeds.mediaDesc"));
     this.addToggle(embedsCard, ["embeds", "genericEnabled"], this.t("embeds.generic"), this.t("embeds.genericDesc"));
-    const imageBgCard = this.addGroup(content, "imageBackground", this.t("imageBg.group"), this.t("imageBg.groupDesc"));
+    const imageBgCard = this.addGroup(content, "imageBackground", this.t("imageBg.group"), { infoBoxes: [this.t("imageBg.groupDesc")] });
     this.addToggle(imageBgCard, ["imageBackground", "enabled"], this.t("imageBg.enabled"), this.t("imageBg.enabledDesc"));
     this.addImageBackgroundSlot(imageBgCard, "dark", this.t("imageBg.dark"), this.t("imageBg.darkDesc"));
     this.addImageBackgroundSlot(imageBgCard, "light", this.t("imageBg.light"), this.t("imageBg.lightDesc"));
     this.addImageBackgroundSlot(imageBgCard, "corsFallback", this.t("imageBg.corsFallback"), this.t("imageBg.corsFallbackDesc"));
   }
   renderCalloutEmbedFields(container) {
-    const card = this.addGroup(container, "embeds", this.t("callout.image"), this.t("callout.imageDesc"), {
+    const card = this.addGroup(container, "embeds", this.t("callout.image"), {
       shortLabel: this.t("short.calloutEmbeds")
     });
     this.addNumber(card, ["callout", "image", "maxWidthPct"], this.t("image.maxWidth"), this.t("image.maxWidthDesc"));
     this.addNumber(card, ["callout", "image", "radiusPx"], this.t("image.radius"), this.t("image.radiusDesc"));
     this.addNumber(card, ["callout", "embedMarginTopPx"], this.t("callout.embedMarginTop"), this.t("callout.embedMarginTopDesc"));
     this.addNumber(card, ["callout", "embedMarginBottomPx"], this.t("callout.embedMarginBottom"), this.t("callout.embedMarginBottomDesc"));
-    this.addNumber(card, ["callout", "lastEmbedEndPx"], this.t("callout.lastEmbed"), this.t("callout.lastEmbedDesc"), { min: -64 });
+    this.addNumber(card, ["callout", "lastEmbedEndPx"], this.t("callout.lastEmbed"), this.t("callout.lastEmbedDesc"));
   }
-  renderImageFields(container, prefix, label, description) {
-    const card = this.addGroup(container, "size", label, description, {
+  renderImageFields(container, prefix, label) {
+    const card = this.addGroup(container, "size", label, {
       shortLabel: this.t("short.imageSize")
     });
     this.addNumber(card, [...prefix, "maxWidthPct"], this.t("image.maxWidth"), this.t("image.maxWidthDesc"));
     this.addNumber(card, [...prefix, "radiusPx"], this.t("image.radius"), this.t("image.radiusDesc"));
-    this.addNumber(card, [...prefix, "marginTopPx"], this.t("image.marginTop"), this.t(this.mode === "edit" ? "image.marginTopEditDesc" : "image.marginTopReadDesc"), { min: 0 });
-    this.addNumber(card, [...prefix, "marginBottomPx"], this.t("image.marginBottom"), this.t(this.mode === "edit" ? "image.marginBottomEditDesc" : "image.marginBottomReadDesc"), { min: 0 });
+    this.addNumber(card, [...prefix, "marginTopPx"], this.t("image.marginTop"), this.t(this.mode === "edit" ? "image.marginTopEditDesc" : "image.marginTopReadDesc"));
+    this.addNumber(card, [...prefix, "marginBottomPx"], this.t("image.marginBottom"), this.t(this.mode === "edit" ? "image.marginBottomEditDesc" : "image.marginBottomReadDesc"));
   }
   renderMermaidSection(container) {
     const content = container;
@@ -3038,33 +3013,33 @@ var SettingsCatalog = class {
       content,
       "mermaid",
       this.t("mermaid.group"),
-      this.t("mermaid.groupDesc"),
-      this.nativeMermaidZoom ? { infoBox: this.t("mermaid.landscapeWidthDisabledNotice") } : void 0
+      {
+        infoBoxes: [this.t("mermaid.groupDesc")],
+        ...this.nativeMermaidZoom ? { footerInfoBoxes: [this.t("mermaid.landscapeWidthDisabledNotice")] } : {}
+      }
     );
     this.addNumber(card, ["mermaid", "portraitMaxWidthPct"], this.t("mermaid.portraitWidth"), this.t("mermaid.portraitWidthDesc"));
-    this.addNumber(card, ["mermaid", "portraitAspectRatio"], this.t("mermaid.portraitRatio"), this.t("mermaid.portraitRatioDesc"), { min: 0.05, max: 5, step: 0.05 });
+    this.addNumber(card, ["mermaid", "portraitAspectRatio"], this.t("mermaid.portraitRatio"), this.t("mermaid.portraitRatioDesc"));
     this.addNumber(
       card,
       ["mermaid", "landscapeMinWidthPx"],
       this.t("mermaid.landscapeWidth"),
       this.t("mermaid.landscapeWidthDesc"),
-      { min: 0, max: 4096, step: 10 },
       this.nativeMermaidZoom
     );
   }
   renderTableSection(container) {
     const content = container;
-    this.renderTableFields(content, "table", ["table"], this.t("table.group"), this.t("table.groupDesc"));
+    this.renderTableFields(content, "table", ["table"], this.t("table.group"));
   }
-  renderTableFields(container, id, prefix, label, description, shortLabel) {
+  renderTableFields(container, id, prefix, label, shortLabel) {
     const card = this.addGroup(
       container,
       id,
       label,
-      description,
       shortLabel === void 0 ? void 0 : { shortLabel }
     );
-    this.addNumber(card, [...prefix, "fontSizePx"], this.t("table.fontSize"), this.t("table.fontSizeDesc"), { min: 1, max: 128, step: 0.5 });
+    this.addNumber(card, [...prefix, "fontSizePx"], this.t("table.fontSize"), this.t("table.fontSizeDesc"));
     this.addNumber(card, [...prefix, "lineHeight"], this.t("table.lineHeight"), this.t("table.lineHeightDesc"));
     this.addNumber(card, [...prefix, "emptyLineHeightEm"], this.t("table.emptyLine"), this.t("table.emptyLineDesc"));
     this.addNumber(card, [...prefix, "cellPaddingPx"], this.t("table.cellPadding"), this.t("table.cellPaddingDesc"));
@@ -3077,7 +3052,7 @@ var SettingsCatalog = class {
   }
   renderCodeBlockSection(container) {
     const content = container;
-    const card = this.addGroup(content, "codeBlock", this.t("code.group"), this.t("code.groupDesc"));
+    const card = this.addGroup(content, "codeBlock", this.t("code.group"));
     this.addNumber(card, ["codeBlock", "lineHeight"], this.t("code.lineHeight"), this.t("code.lineHeightDesc"));
     if (this.mode === "edit") {
       this.addNumber(card, ["codeBlock", "innerSpacingEm"], this.t("code.emptyLine"), this.t("code.emptyLineDesc"));
@@ -3097,12 +3072,13 @@ var SettingsCatalog = class {
       container,
       `gap-${context}`,
       this.t("gap.group", { context: label }),
-      this.t("gap.groupDesc", { context: label }),
       { shortLabel }
     );
     if (context === "body") {
+      if (this.mode === "edit") {
+        this.addNumber(card, ["headingGap", "body", "emptyLineEm"], this.t("gap.emptyLine"), this.t("gap.emptyLineDesc"));
+      }
       const bodyFields = [
-        ["emptyLineEm", this.t("gap.emptyLine"), this.t("gap.emptyLineDesc")],
         ["paragraphEm", this.t("gap.paragraph"), this.t("gap.paragraphDesc")],
         ["listEm", this.t("gap.list"), this.t("gap.listDesc")],
         ["quoteEm", this.t("gap.quote"), this.t("gap.quoteDesc")],
@@ -3140,27 +3116,55 @@ var SettingsCatalog = class {
 var import_obsidian4 = require("obsidian");
 var MODIFIER_KEYS = /* @__PURE__ */ new Set(["Shift", "Control", "Alt", "Meta", "CapsLock"]);
 var documentModality = /* @__PURE__ */ new WeakMap();
-var installedDocs = /* @__PURE__ */ new WeakSet();
+var installedDocs = /* @__PURE__ */ new Map();
 function ensureFocusModalityTracking(doc) {
-  if (!doc || typeof doc.addEventListener !== "function" || installedDocs.has(doc)) {
-    return;
+  if (!doc || typeof doc.addEventListener !== "function") {
+    return () => {
+    };
   }
-  installedDocs.add(doc);
-  documentModality.set(doc, false);
-  doc.addEventListener(
-    "keydown",
-    (event) => {
-      if (!MODIFIER_KEYS.has(event.key)) {
-        documentModality.set(doc, true);
+  const existing = installedDocs.get(doc);
+  if (existing) {
+    existing.count++;
+    let released2 = false;
+    return () => {
+      if (released2) return;
+      released2 = true;
+      existing.count--;
+      if (existing.count <= 0) {
+        existing.teardown();
       }
-    },
-    true
-  );
+    };
+  }
+  documentModality.set(doc, false);
+  const markKeyboard = (event) => {
+    if (!MODIFIER_KEYS.has(event.key)) {
+      documentModality.set(doc, true);
+    }
+  };
   const markPointer = () => {
     documentModality.set(doc, false);
   };
+  doc.addEventListener("keydown", markKeyboard, true);
   doc.addEventListener("pointerdown", markPointer, true);
   doc.addEventListener("mousedown", markPointer, true);
+  const teardown = () => {
+    doc.removeEventListener?.("keydown", markKeyboard, true);
+    doc.removeEventListener?.("pointerdown", markPointer, true);
+    doc.removeEventListener?.("mousedown", markPointer, true);
+    installedDocs.delete(doc);
+    documentModality.delete(doc);
+  };
+  const entry = { count: 1, teardown };
+  installedDocs.set(doc, entry);
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    entry.count--;
+    if (entry.count <= 0) {
+      entry.teardown();
+    }
+  };
 }
 function isKeyboardFocus(doc) {
   return doc ? documentModality.get(doc) === true : false;
@@ -3294,7 +3298,7 @@ function createSegmentedControl(options) {
   const { container, ariaLabel, items, onChange, cls } = options;
   const doc = container.ownerDocument;
   const win = doc?.defaultView ?? null;
-  ensureFocusModalityTracking(doc);
+  const releaseFocusModality = ensureFocusModalityTracking(doc);
   const root = createDomElement(container, "div", {
     cls: `rl-segmented rl-settings-mode-switch${cls ? ` ${cls}` : ""}`,
     attr: {
@@ -3471,6 +3475,7 @@ function createSegmentedControl(options) {
       }
       for (const cleanup of cleanups) cleanup();
       cleanups.length = 0;
+      releaseFocusModality();
     }
   };
 }
@@ -3478,7 +3483,7 @@ function createTabsControl(options) {
   const { container, variant, size, ariaLabel, onChange } = options;
   const doc = container.ownerDocument;
   const win = doc?.defaultView ?? null;
-  ensureFocusModalityTracking(doc);
+  const releaseFocusModality = ensureFocusModalityTracking(doc);
   const shell = createDomElement(container, "div", {
     cls: "rl-tabs__shell",
     attr: { "data-variant": variant, "data-size": size }
@@ -3830,6 +3835,7 @@ function createTabsControl(options) {
       }
       orderedEntries = [];
       entriesByValue.clear();
+      releaseFocusModality();
     }
   };
 }
@@ -3913,7 +3919,7 @@ var CategoryPageController = class {
     this.subWrapEl = null;
     this.headingWrapEl = null;
     this.moduleSync = null;
-    this.panels = [];
+    this.panels = /* @__PURE__ */ new Map();
     this.fieldSyncs = [];
     this.hasNav = false;
     this.focusInListener = null;
@@ -3926,7 +3932,7 @@ var CategoryPageController = class {
         const target = event.target;
         const panelEl = findAncestorByClass(target, "rl-settings-panel");
         if (!panelEl) return;
-        const match = this.panels.find((panel) => panel.el === panelEl);
+        const match = this.panels.get(panelEl)?.panel;
         if (!match) return;
         const currentMode = this.getMode();
         const currentGroups = this.groupsByMode[currentMode];
@@ -3943,9 +3949,6 @@ var CategoryPageController = class {
       };
       hostEl.addEventListener("focusin", this.focusInListener);
     }
-  }
-  isNavAttached() {
-    return this.hasNav;
   }
   matchesTab(tabId) {
     return !this.destroyed && this.tab.id === tabId;
@@ -4059,15 +4062,28 @@ var CategoryPageController = class {
     };
   }
   registerPanel(panel) {
-    const expectedId = this.panelDomId(panel.mode, panel.groupId, panel.headingLevel);
-    if (!panel.el.id && typeof panel.el.setAttribute === "function") {
-      panel.el.setAttribute("id", expectedId);
+    const existing = this.panels.get(panel.el);
+    if (existing) {
+      existing.count++;
+    } else {
+      const expectedId = this.panelDomId(panel.mode, panel.groupId, panel.headingLevel, panel.infoSlot);
+      if (!panel.el.id && typeof panel.el.setAttribute === "function") {
+        panel.el.setAttribute("id", expectedId);
+      }
+      this.panels.set(panel.el, { panel, count: 1 });
+      this.syncPanels();
     }
-    this.panels.push(panel);
-    this.syncPanels();
+    let released = false;
     return () => {
-      this.panels = this.panels.filter((entry) => entry !== panel);
-      this.checkEmpty();
+      if (released) return;
+      released = true;
+      const entry = this.panels.get(panel.el);
+      if (!entry) return;
+      entry.count--;
+      if (entry.count <= 0) {
+        this.panels.delete(panel.el);
+        this.checkEmpty();
+      }
     };
   }
   registerFieldSync(entry) {
@@ -4101,14 +4117,17 @@ var CategoryPageController = class {
       controlsId: this.findPanelId(mode, group.id, "levels" in group ? headingLevel : void 0)
     }));
   }
-  panelDomId(mode, groupId, headingLevel) {
-    return headingLevel ? `rl-panel-${this.tab.id}-${mode}-${groupId}-${headingLevel}` : `rl-panel-${this.tab.id}-${mode}-${groupId}`;
+  panelDomId(mode, groupId, headingLevel, infoSlot) {
+    const suffix = infoSlot ? `-info-${infoSlot}` : "";
+    return headingLevel ? `rl-panel-${this.tab.id}-${mode}-${groupId}-${headingLevel}${suffix}` : `rl-panel-${this.tab.id}-${mode}-${groupId}${suffix}`;
   }
   findPanelId(mode, groupId, headingLevel) {
-    const existing = this.panels.find(
-      (panel) => panel.mode === mode && panel.groupId === groupId && panel.headingLevel === headingLevel
-    );
-    return existing?.el.id || this.panelDomId(mode, groupId, headingLevel);
+    for (const { panel } of this.panels.values()) {
+      if (!panel.infoSlot && panel.mode === mode && panel.groupId === groupId && panel.headingLevel === headingLevel) {
+        return panel.el.id || this.panelDomId(mode, groupId, headingLevel);
+      }
+    }
+    return this.panelDomId(mode, groupId, headingLevel);
   }
   syncSubTabs(mode) {
     if (!this.subTabsControl) return;
@@ -4156,7 +4175,7 @@ var CategoryPageController = class {
       win?.clearTimeout?.(this.enterCleanupTimer);
       this.enterCleanupTimer = null;
     }
-    for (const panel of this.panels) {
+    for (const { panel } of this.panels.values()) {
       panel.el.removeAttribute?.("data-rl-transition");
     }
   }
@@ -4166,8 +4185,9 @@ var CategoryPageController = class {
     const activeGroupId = this.resolveGroupId(mode);
     const activeGroup = this.groupsByMode[mode].find((group) => group.id === activeGroupId);
     const activeHeading = this.getHeadingLevel(this.tab.id);
+    const panels = [...this.panels.values()].map((entry) => entry.panel);
     const targetSet = /* @__PURE__ */ new Set();
-    for (const panel of this.panels) {
+    for (const panel of panels) {
       const matchesModeAndGroup = panel.mode === mode && panel.groupId === activeGroupId;
       const matchesHeading = activeGroup && "levels" in activeGroup ? panel.headingLevel === activeHeading : panel.headingLevel === void 0;
       if (matchesModeAndGroup && matchesHeading) {
@@ -4178,14 +4198,14 @@ var CategoryPageController = class {
     const reduced = Boolean(win?.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
     const canAnimate = transition !== "none" && !reduced && typeof win?.getComputedStyle === "function" && typeof win?.setTimeout === "function";
     if (!canAnimate) {
-      for (const panel of this.panels) {
+      for (const panel of panels) {
         setElementHidden(panel.el, !targetSet.has(panel.el));
       }
       return;
     }
-    const exiting = this.panels.filter((panel) => !panel.el.hidden && !targetSet.has(panel.el));
+    const exiting = panels.filter((panel) => !panel.el.hidden && !targetSet.has(panel.el));
     if (exiting.length === 0 || targetSet.size === 0) {
-      for (const panel of this.panels) {
+      for (const panel of panels) {
         setElementHidden(panel.el, !targetSet.has(panel.el));
       }
       return;
@@ -4204,7 +4224,7 @@ var CategoryPageController = class {
         panel.el.removeAttribute("data-rl-transition");
         setElementHidden(panel.el, true);
       }
-      for (const panel of this.panels) {
+      for (const panel of panels) {
         if (targetSet.has(panel.el)) {
           setElementHidden(panel.el, false);
           panel.el.setAttribute("data-rl-transition", enterState);
@@ -4215,7 +4235,7 @@ var CategoryPageController = class {
       this.enterCleanupTimer = win.setTimeout(() => {
         this.enterCleanupTimer = null;
         if (this.destroyed) return;
-        for (const panel of this.panels) {
+        for (const panel of panels) {
           panel.el.removeAttribute("data-rl-transition");
         }
       }, enterMs);
@@ -4228,7 +4248,7 @@ var CategoryPageController = class {
     }
   }
   checkEmpty() {
-    if (!this.hasNavAlive() && this.panels.length === 0 && this.fieldSyncs.length === 0) {
+    if (!this.hasNavAlive() && this.panels.size === 0 && this.fieldSyncs.length === 0) {
       this.destroy();
     }
   }
@@ -4249,7 +4269,7 @@ var CategoryPageController = class {
     this.modeControl = null;
     this.subTabsControl = null;
     this.headingTabsControl = null;
-    this.panels = [];
+    this.panels.clear();
     this.fieldSyncs = [];
     this.onRelease();
   }
@@ -4487,6 +4507,35 @@ var RefinedLayoutSettingTab = class extends import_obsidian5.PluginSettingTab {
               };
             })
           });
+          const makeInfoBoxGroup = (messages, slot) => ({
+            type: "group",
+            cls: `refined-layout-settings rl-settings-scope rl-settings-native-group rl-settings-infobox-group rl-settings-infobox-${slot} rl-settings-panel rl-settings-panel-${mode}`,
+            items: [{
+              name: "",
+              searchable: false,
+              render: (setting, group) => {
+                setting.settingEl.empty();
+                setting.settingEl.addClass("refined-layout-settings", "rl-settings-infobox-row");
+                for (const message of messages) {
+                  this.renderInfoBox(setting.settingEl, message);
+                }
+                const controller = resolveHostController(setting, group);
+                const panelEl = findAncestorByClass(group?.listEl, "rl-settings-panel") ?? findAncestorByClass(setting.settingEl, "rl-settings-panel");
+                if (controller && panelEl) {
+                  return controller.registerPanel({
+                    el: panelEl,
+                    mode,
+                    groupId: catalogGroup.id,
+                    infoSlot: slot
+                  });
+                }
+                return void 0;
+              }
+            }]
+          });
+          if (catalogGroup.infoBoxes && catalogGroup.infoBoxes.length > 0) {
+            businessGroups.push(makeInfoBoxGroup(catalogGroup.infoBoxes, "top"));
+          }
           if ("fields" in catalogGroup) {
             businessGroups.push(makeNativeGroup(catalogGroup.title, catalogGroup.fields));
           } else {
@@ -4496,31 +4545,8 @@ var RefinedLayoutSettingTab = class extends import_obsidian5.PluginSettingTab {
               );
             }
           }
-          if (catalogGroup.infoBox !== void 0) {
-            const infoBox = catalogGroup.infoBox;
-            businessGroups.push({
-              type: "group",
-              cls: `refined-layout-settings rl-settings-scope rl-settings-native-group rl-settings-infobox-group rl-settings-panel rl-settings-panel-${mode}`,
-              items: [{
-                name: "",
-                searchable: false,
-                render: (setting, group) => {
-                  setting.settingEl.empty();
-                  setting.settingEl.addClass("refined-layout-settings", "rl-settings-infobox-row");
-                  this.renderInfoBox(setting.settingEl, infoBox);
-                  const controller = resolveHostController(setting, group);
-                  const panelEl = findAncestorByClass(group?.listEl, "rl-settings-panel") ?? findAncestorByClass(setting.settingEl, "rl-settings-panel");
-                  if (controller && panelEl) {
-                    return controller.registerPanel({
-                      el: panelEl,
-                      mode,
-                      groupId: catalogGroup.id
-                    });
-                  }
-                  return void 0;
-                }
-              }]
-            });
+          if (catalogGroup.footerInfoBoxes && catalogGroup.footerInfoBoxes.length > 0) {
+            businessGroups.push(makeInfoBoxGroup(catalogGroup.footerInfoBoxes, "bottom"));
           }
         }
       }
@@ -4888,11 +4914,12 @@ var RefinedLayoutSettingTab = class extends import_obsidian5.PluginSettingTab {
     sync();
     return { sync };
   }
-  renderNumber(setting, mode, tab, field, disabledOverride) {
+  renderNumber(setting, mode, tab, field) {
     const { path, name, description, options: config } = field;
-    const isDisabled = () => disabledOverride ?? this.isNumberDisabled(mode, tab, field);
+    const isDisabled = () => this.isNumberDisabled(mode, tab, field);
     let textRef = null;
     let syncing = false;
+    let cleanup;
     const sync = () => {
       const disabled = isDisabled();
       if (textRef) {
@@ -4916,16 +4943,33 @@ var RefinedLayoutSettingTab = class extends import_obsidian5.PluginSettingTab {
       text.inputEl.disabled = disabled;
       text.onChange((rawValue) => {
         if (syncing || isDisabled()) return;
-        const parsed = Number(rawValue);
+        const trimmed = rawValue.trim();
+        if (trimmed === "") return;
+        const parsed = Number(trimmed);
         if (!Number.isFinite(parsed) || parsed < config.min || parsed > config.max) return;
         this.plugin.setNumber(mode, path, parsed);
       });
+      const onBlur = () => {
+        const rawValue = typeof text.inputEl.value === "string" ? text.inputEl.value.trim() : "";
+        const parsed = Number(rawValue);
+        if (rawValue === "" || !Number.isFinite(parsed) || parsed < config.min || parsed > config.max) {
+          syncing = true;
+          text.setValue(String(this.plugin.getNumber(mode, path)));
+          syncing = false;
+        }
+      };
+      if (typeof text.inputEl.addEventListener === "function") {
+        text.inputEl.addEventListener("blur", onBlur);
+        cleanup = () => {
+          text.inputEl.removeEventListener?.("blur", onBlur);
+        };
+      }
     });
     if (config.unit !== "") {
       setting.controlEl.createSpan({ cls: "rl-settings-unit", text: config.unit === "ratio" ? this.t("unit.ratio") : config.unit });
     }
     setting.setDisabled(isDisabled());
-    return { sync };
+    return { sync, cleanup };
   }
 };
 function setDestructiveButton(button) {
@@ -5112,40 +5156,55 @@ function unwrap(element) {
 var TableTypography = class {
   constructor(getSettings) {
     this.getSettings = getSettings;
-    this.observer = null;
+    this.observers = /* @__PURE__ */ new Map();
   }
   start() {
-    this.observer = new MutationObserver((records) => {
+    this.attachDocument(document);
+  }
+  attachDocument(doc) {
+    if (this.observers.has(doc)) return;
+    const observer = new MutationObserver((records) => {
       const tables = /* @__PURE__ */ new Set();
-      const collect = (node) => {
-        const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
-        if (!element) return;
-        const table = element.closest("table");
-        if (table) tables.add(table);
-        for (const nested of element.querySelectorAll("table")) tables.add(nested);
-      };
       for (const record of records) {
-        collect(record.target);
-        for (const node of record.addedNodes) collect(node);
+        const target = record.type === "characterData" ? record.target.parentElement : record.target;
+        const table = target?.closest("table");
+        if (table) tables.add(table);
+        if (record.type !== "childList") continue;
+        for (const node of record.addedNodes) {
+          if (node.nodeType !== Node.ELEMENT_NODE) continue;
+          const element = node;
+          if (element.matches("table")) tables.add(element);
+          for (const nested of element.querySelectorAll("table")) tables.add(nested);
+        }
       }
       for (const table of tables) {
         if (table.isConnected) this.updateTable(table);
       }
     });
-    this.observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-    this.refresh();
+    observer.observe(doc.body, { childList: true, subtree: true, characterData: true });
+    this.observers.set(doc, observer);
+    this.refresh(doc);
   }
-  refresh() {
-    if (!this.observer) return;
-    for (const table of document.querySelectorAll("table")) this.updateTable(table);
+  refresh(doc) {
+    if (!doc) {
+      for (const attached of this.observers.keys()) this.refresh(attached);
+      return;
+    }
+    if (!this.observers.has(doc)) return;
+    for (const table of doc.querySelectorAll("table")) this.updateTable(table);
   }
   stop() {
-    this.observer?.disconnect();
-    this.observer = null;
-    for (const table of document.querySelectorAll(`table[${TABLE_ATTRIBUTE}]`)) {
+    for (const doc of this.observers.keys()) this.detachDocument(doc);
+  }
+  detachDocument(doc) {
+    const observer = this.observers.get(doc);
+    if (!observer) return;
+    observer.disconnect();
+    this.observers.delete(doc);
+    for (const table of doc.querySelectorAll(`table[${TABLE_ATTRIBUTE}]`)) {
       table.removeAttribute(TABLE_ATTRIBUTE);
     }
-    for (const blank of document.querySelectorAll(`span.${BLANK_CLASS}`)) unwrap(blank);
+    for (const blank of doc.querySelectorAll(`span.${BLANK_CLASS}`)) unwrap(blank);
   }
   updateTable(table) {
     const mode = table.closest(".markdown-source-view.mod-cm6") ? "edit" : table.closest(".markdown-preview-view.markdown-rendered") ? "read" : null;
@@ -5550,12 +5609,15 @@ function markFrame(element, kind) {
 var VideoEmbedClassifier = class {
   constructor(requestMeasure) {
     this.requestMeasure = requestMeasure;
-    this.observer = null;
+    this.observers = /* @__PURE__ */ new Map();
     this.measureFrame = null;
   }
   start() {
-    if (this.observer) return;
-    this.observer = new MutationObserver((records) => {
+    this.attachDocument(document);
+  }
+  attachDocument(doc) {
+    if (this.observers.has(doc)) return;
+    const observer = new MutationObserver((records) => {
       const targets = /* @__PURE__ */ new Set();
       const blocks = /* @__PURE__ */ new Set();
       const collect = (node) => {
@@ -5605,7 +5667,7 @@ var VideoEmbedClassifier = class {
       for (const block of blocks) collect(block);
       if (targets.size) this.update(targets);
     });
-    this.observer.observe(document.body, {
+    observer.observe(doc.body, {
       childList: true,
       subtree: true,
       characterData: true,
@@ -5613,10 +5675,15 @@ var VideoEmbedClassifier = class {
       attributeOldValue: true,
       attributeFilter: ["src", "srcdoc", "width", "height", "hidden", "aria-hidden", "controls", "style", "class"]
     });
-    this.refresh();
+    this.observers.set(doc, observer);
+    this.refresh(doc);
   }
-  refresh() {
-    if (this.observer) this.update(document.querySelectorAll(TARGETS));
+  refresh(doc) {
+    if (!doc) {
+      for (const attached of this.observers.keys()) this.refresh(attached);
+      return;
+    }
+    if (this.observers.has(doc)) this.update(doc.querySelectorAll(TARGETS));
   }
   update(targets) {
     let measure = false;
@@ -5649,11 +5716,16 @@ var VideoEmbedClassifier = class {
     }
   }
   stop() {
-    this.observer?.disconnect();
-    this.observer = null;
+    for (const doc of this.observers.keys()) this.detachDocument(doc);
     if (this.measureFrame !== null) cancelAnimationFrame(this.measureFrame);
     this.measureFrame = null;
-    for (const element of document.querySelectorAll(TARGETS)) {
+  }
+  detachDocument(doc) {
+    const observer = this.observers.get(doc);
+    if (!observer) return;
+    observer.disconnect();
+    this.observers.delete(doc);
+    for (const element of doc.querySelectorAll(TARGETS)) {
       if (element.tagName === "IFRAME") markFrame(element, null);
       attribute(element, AUDIO, null);
       attribute(element, WRAPPER, null);
@@ -5667,38 +5739,6 @@ var MERMAID_PORTRAIT_CLASS = "rl-mermaid-portrait";
 var MERMAID_NATURAL_WIDTH_PROPERTY = "--rl-mermaid-natural-width";
 var MERMAID_SVG_SELECTOR = ".mermaid > svg";
 var MERMAID_BYPASS_SELECTOR = ".block-language-dataviewjs, .canvas-wrapper, .canvas-node";
-function toKebabCase(value) {
-  return value.replace(/([a-z0-9])([A-Z])/g, "$1-$2").replace(/_/g, "-").toLowerCase();
-}
-function cssVariableName(mode, path) {
-  return `--rl-${mode}-${path.map(toKebabCase).join("-")}`;
-}
-function cssValue(key, value) {
-  if (key.endsWith("Em")) {
-    return `${value}em`;
-  }
-  if (key.endsWith("Px")) {
-    return `${value}px`;
-  }
-  if (key.endsWith("Pct")) {
-    return `${value}%`;
-  }
-  return String(value);
-}
-function collectVariables(mode, source, path = [], output = /* @__PURE__ */ new Map()) {
-  for (const [key, value] of Object.entries(source)) {
-    if (key === "modules" || key === "imageBackground" || key === "imageBackgroundOverrides") {
-      continue;
-    }
-    const nextPath = [...path, key];
-    if (typeof value === "number") {
-      output.set(cssVariableName(mode, nextPath), cssValue(key, value));
-    } else if (typeof value === "object" && value !== null) {
-      collectVariables(mode, value, nextPath, output);
-    }
-  }
-  return output;
-}
 function readNestedNumber(source, path) {
   let cursor = source;
   for (const key of path) {
@@ -5731,10 +5771,10 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
   constructor() {
     super(...arguments);
     this.settings = cloneDefaultSettings();
-    this.appliedProperties = /* @__PURE__ */ new Set();
-    this.appliedModuleClasses = /* @__PURE__ */ new Set();
+    this.attachedDocuments = /* @__PURE__ */ new Set();
+    this.appliedStyles = /* @__PURE__ */ new Map();
+    this.mermaidObservers = /* @__PURE__ */ new Map();
     this.saveTimer = null;
-    this.mermaidObserver = null;
     this.invalidMermaidSvgs = /* @__PURE__ */ new WeakSet();
     this.blankLineNavigation = createBlankLineNavigation();
     this.tableTypography = new TableTypography(() => this.settings);
@@ -5755,34 +5795,16 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
       this.lastSeenUpdateNotesId = data.lastSeenUpdateNotesId;
     }
     this.registerEditorExtension(this.blankLineNavigation.extension);
-    this.applySettings();
-    this.startMermaidObserver();
-    this.tableTypography.start();
-    this.videoEmbeds.start();
-    this.imageBackgrounds.start();
-    this.imageContextMenu.start();
+    if (globalThis.document?.body) this.attachDocument(document);
+    this.app.workspace.iterateAllLeaves?.((leaf) => {
+      const doc = leaf.view?.containerEl?.ownerDocument;
+      if (doc?.body) this.attachDocument(doc);
+    });
     this.registerEvent(this.app.workspace.on("css-change", () => this.imageBackgrounds.refresh()));
-    this.registerEvent(this.app.workspace.on("window-open", (_win, window2) => {
-      this.imageBackgrounds.attachDocument(window2.document);
-      this.imageContextMenu.attachDocument(window2.document);
-    }));
-    this.registerEvent(this.app.workspace.on("window-close", (_win, window2) => {
-      this.imageBackgrounds.detachDocument(window2.document);
-      this.imageContextMenu.detachDocument(window2.document);
-    }));
-    this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
-      const overrides = this.settings.imageBackgroundOverrides;
-      const oldKey = `vault:${oldPath}`;
-      const override = overrides[oldKey];
-      if (!override || oldPath === file.path) return;
-      overrides[`vault:${file.path}`] = override;
-      delete overrides[oldKey];
-      this.applyAndScheduleSave();
-    }));
-    this.registerEvent(this.app.vault.on("delete", (file) => {
-      const key = `vault:${file.path}`;
-      if (this.settings.imageBackgroundOverrides[key]) this.setImageBackgroundOverride(key, null);
-    }));
+    this.registerEvent(this.app.workspace.on("window-open", (_win, win) => this.attachDocument(win.document)));
+    this.registerEvent(this.app.workspace.on("window-close", (_win, win) => this.detachDocument(win.document)));
+    this.registerEvent(this.app.vault.on("rename", (file, oldPath) => this.moveOverrides(oldPath, file.path)));
+    this.registerEvent(this.app.vault.on("delete", (file) => this.moveOverrides(file.path)));
     this.addSettingTab(new RefinedLayoutSettingTab(this.app, this));
   }
   onunload() {
@@ -5790,7 +5812,7 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
     this.updateNotesSeenListeners.clear();
     this.updateNotesModal?.close();
     this.updateNotesModal = null;
-    this.stopMermaidObserver();
+    for (const doc of this.attachedDocuments) this.detachDocument(doc);
     this.tableTypography.stop();
     this.videoEmbeds.stop();
     this.imageBackgrounds.stop();
@@ -5800,7 +5822,7 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
       this.saveTimer = null;
       void this.savePluginData();
     }
-    this.clearAppliedStyles();
+    this.blankLineNavigation.requestMeasure();
   }
   getUpdateNotesNoticeState() {
     const notes = getUpdateNotes(this.settings.language, this.manifest.version);
@@ -5842,8 +5864,9 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
     return readNestedNumber(this.settings[mode], path);
   }
   setNumber(mode, path, value) {
+    if (this.getNumber(mode, path) === value) return;
     writeNestedNumber(this.settings[mode], path, value);
-    this.applyAndScheduleSave();
+    this.applyAndScheduleSave(path[0] === "mermaid" ? "all" : "layout");
   }
   getEmbedEnabled(mode, key) {
     return this.settings[mode].embeds[key];
@@ -5857,16 +5880,26 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
   }
   setImageBackgroundEnabled(mode, enabled) {
     this.settings[mode].imageBackground.enabled = enabled;
-    this.applyAndScheduleSave();
+    this.applyAndScheduleSave("images");
   }
   setImageBackgroundSlot(mode, slot, patch) {
     const background = this.settings[mode].imageBackground;
     background[slot] = normalizeImageBackgroundSlot(patch, background[slot]);
-    this.applyAndScheduleSave();
+    this.applyAndScheduleSave("images");
   }
-  getImageBackgroundOverride(key) {
+  moveOverrides(oldPath, newPath) {
+    if (oldPath === newPath) return;
     const overrides = this.settings.imageBackgroundOverrides;
-    return Object.prototype.hasOwnProperty.call(overrides, key) ? overrides[key] ?? null : null;
+    const oldKey = `vault:${oldPath}`;
+    const prefix = `${oldKey}/`;
+    let changed = false;
+    for (const key of Object.keys(overrides)) {
+      if (key !== oldKey && !key.startsWith(prefix)) continue;
+      if (newPath !== void 0) overrides[`vault:${newPath}${key.slice(oldKey.length)}`] = overrides[key];
+      delete overrides[key];
+      changed = true;
+    }
+    if (changed) this.applyAndScheduleSave("images");
   }
   setImageBackgroundOverride(key, override) {
     if (!key.trim()) return;
@@ -5877,7 +5910,7 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
       const value = normalizeImageBackgroundSlot(override, { preset: "off", customColor: NEUTRAL_LIGHT_GRAY_HEX });
       Object.defineProperty(overrides, key, { value, enumerable: true, writable: true, configurable: true });
     }
-    this.applyAndScheduleSave();
+    this.applyAndScheduleSave("images");
   }
   inspectImageBackground(img) {
     return this.imageBackgrounds.inspectImage(img);
@@ -5886,12 +5919,13 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
     return this.imageBackgrounds.isEligibleNoteImage(element);
   }
   setModule(mode, module2, enabled) {
+    if (this.settings[mode].modules[module2] === enabled) return;
     this.settings[mode].modules[module2] = enabled;
-    this.applyAndScheduleSave();
+    this.applyAndScheduleSave(module2 === "mermaid" ? "all" : "layout");
   }
   setLanguage(language) {
     this.settings.language = normalizeLanguagePreference(language);
-    this.applyAndScheduleSave();
+    this.applyAndScheduleSave("save-only");
   }
   resetSection(mode, section, module2) {
     const defaults = cloneDefaultSettings();
@@ -5910,7 +5944,7 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
     } else {
       this.settings[mode][section] = structuredClone(defaults[mode][section]);
     }
-    this.applyAndScheduleSave();
+    this.applyAndScheduleSave(section === "mermaid" ? "all" : "layout");
   }
   resetHeadingDecoration(mode) {
     const defaults = cloneDefaultSettings();
@@ -5927,7 +5961,7 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
     const language = this.settings.language;
     this.settings = cloneDefaultSettings();
     this.settings.language = language;
-    this.applyAndScheduleSave();
+    this.applyAndScheduleSave("all");
     new import_obsidian7.Notice(getTranslator(language)("notice.resetAll"));
   }
   exportSettings(ownerDoc) {
@@ -5962,12 +5996,13 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
       return false;
     }
     this.settings = imported;
-    this.applyAndScheduleSave();
+    this.applyAndScheduleSave("all");
     new import_obsidian7.Notice(getTranslator(this.settings.language)("notice.imported"));
     return true;
   }
-  applyAndScheduleSave() {
-    this.applySettings();
+  applyAndScheduleSave(scope = "layout") {
+    if (scope === "images") this.imageBackgrounds.refresh();
+    else if (scope !== "save-only") this.applySettings(scope === "all");
     if (this.saveTimer !== null) {
       window.clearTimeout(this.saveTimer);
     }
@@ -5976,44 +6011,67 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
       void this.savePluginData();
     }, 150);
   }
-  applySettings() {
-    const body = document.body;
-    body.classList.add(ROOT_CLASS);
-    for (const className of this.appliedModuleClasses) {
-      body.classList.remove(className);
-    }
-    this.appliedModuleClasses.clear();
-    for (const mode of ["edit", "read"]) {
+  attachDocument(doc) {
+    if (this.attachedDocuments.has(doc)) return;
+    this.attachedDocuments.add(doc);
+    this.applyStyles(doc, this.currentStyles());
+    this.startMermaidObserver(doc);
+    this.tableTypography.attachDocument(doc);
+    this.videoEmbeds.attachDocument(doc);
+    this.imageBackgrounds.attachDocument(doc);
+    this.imageContextMenu.attachDocument(doc);
+    this.blankLineNavigation.requestMeasure();
+  }
+  detachDocument(doc) {
+    if (!this.attachedDocuments.delete(doc)) return;
+    this.mermaidObservers.get(doc)?.disconnect();
+    this.mermaidObservers.delete(doc);
+    this.tableTypography.detachDocument(doc);
+    this.videoEmbeds.detachDocument(doc);
+    this.imageBackgrounds.detachDocument(doc);
+    this.imageContextMenu.detachDocument(doc);
+    this.clearAppliedStyles(doc);
+  }
+  currentStyles() {
+    const classes = /* @__PURE__ */ new Set([ROOT_CLASS]);
+    for (const mode of MODE_KEYS) {
       const { modules, embeds, image, callout } = this.settings[mode];
       for (const module2 of MODULE_KEYS) {
-        if (modules[module2]) this.appliedModuleClasses.add(`rl-${mode}-${toKebabCase(module2)}`);
+        if (modules[module2]) classes.add(`rl-${mode}-${toKebabCase(module2)}`);
       }
-      if (embeds.mediaEnabled) this.appliedModuleClasses.add(`rl-${mode}-media`);
-      if (embeds.genericEnabled) this.appliedModuleClasses.add(`rl-${mode}-generic-embeds`);
-      if (image.radiusPx > 0) this.appliedModuleClasses.add(`rl-${mode}-image-radius`);
-      if (callout.image.radiusPx > 0) this.appliedModuleClasses.add(`rl-${mode}-callout-image-radius`);
+      if (embeds.mediaEnabled) classes.add(`rl-${mode}-media`);
+      if (embeds.genericEnabled) classes.add(`rl-${mode}-generic-embeds`);
+      if (image.radiusPx > 0) classes.add(`rl-${mode}-image-radius`);
+      if (callout.image.radiusPx > 0) classes.add(`rl-${mode}-callout-image-radius`);
     }
-    for (const className of this.appliedModuleClasses) body.classList.add(className);
-    const variables = /* @__PURE__ */ new Map();
-    collectVariables("edit", this.settings.edit, [], variables);
-    collectVariables("read", this.settings.read, [], variables);
-    for (const property2 of this.appliedProperties) {
-      if (!variables.has(property2)) {
-        body.style.removeProperty(property2);
-      }
+    return { classes, variables: collectActiveCssVariables(this.settings) };
+  }
+  applyStyles(doc, next) {
+    const previous = this.appliedStyles.get(doc);
+    const { classList, style } = doc.body;
+    if (previous) {
+      for (const name of previous.classes) if (!next.classes.has(name)) classList.remove(name);
+      for (const key of previous.variables.keys()) if (!next.variables.has(key)) style.removeProperty(key);
     }
-    for (const [property2, value] of variables) {
-      body.style.setProperty(property2, value);
+    for (const name of next.classes) if (!previous?.classes.has(name)) classList.add(name);
+    for (const [key, value] of next.variables) {
+      if (previous?.variables.get(key) !== value) style.setProperty(key, value);
     }
-    this.appliedProperties = new Set(variables.keys());
-    this.refreshMermaidClassifications();
+    this.appliedStyles.set(doc, next);
+  }
+  applySettings(refreshMermaid) {
+    const styles = this.currentStyles();
+    for (const doc of this.attachedDocuments) {
+      this.applyStyles(doc, styles);
+      if (refreshMermaid) this.refreshMermaidClassifications(doc);
+    }
     this.tableTypography.refresh();
     this.videoEmbeds.refresh();
     this.imageBackgrounds.refresh();
     this.blankLineNavigation.requestMeasure();
   }
-  startMermaidObserver() {
-    this.mermaidObserver = new MutationObserver((records) => {
+  startMermaidObserver(doc) {
+    const observer = new MutationObserver((records) => {
       for (const record of records) {
         if (record.type === "attributes" && record.target.instanceOf(Element) && record.target.matches(MERMAID_SVG_SELECTOR)) {
           if (record.attributeName === "viewBox" && record.target.classList.contains("pele")) {
@@ -6034,20 +6092,17 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
         }
       }
     });
-    this.mermaidObserver.observe(document.body, {
+    this.mermaidObservers.set(doc, observer);
+    observer.observe(doc.body, {
       childList: true,
       subtree: true,
       attributes: true,
       attributeFilter: ["viewBox", "width", "height"]
     });
-    this.refreshMermaidClassifications();
+    this.refreshMermaidClassifications(doc);
   }
-  stopMermaidObserver() {
-    this.mermaidObserver?.disconnect();
-    this.mermaidObserver = null;
-  }
-  refreshMermaidClassifications() {
-    for (const svg of document.querySelectorAll(MERMAID_SVG_SELECTOR)) {
+  refreshMermaidClassifications(doc) {
+    for (const svg of doc.querySelectorAll(MERMAID_SVG_SELECTOR)) {
       this.classifyMermaid(svg);
     }
   }
@@ -6089,23 +6144,17 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
       isPortraitMermaid(width, height, portraitAspectRatio)
     );
   }
-  clearAppliedStyles() {
-    const body = document.body;
-    body.classList.remove(ROOT_CLASS);
-    for (const className of this.appliedModuleClasses) {
-      body.classList.remove(className);
-    }
-    for (const property2 of this.appliedProperties) {
-      body.style.removeProperty(property2);
-    }
-    this.appliedModuleClasses.clear();
-    this.appliedProperties.clear();
-    for (const svg of document.querySelectorAll(MERMAID_SVG_SELECTOR)) {
+  clearAppliedStyles(doc) {
+    const styles = this.appliedStyles.get(doc);
+    if (!styles) return;
+    this.appliedStyles.delete(doc);
+    for (const name of styles.classes) doc.body.classList.remove(name);
+    for (const key of styles.variables.keys()) doc.body.style.removeProperty(key);
+    for (const svg of doc.querySelectorAll(MERMAID_SVG_SELECTOR)) {
       svg.style.removeProperty(MERMAID_NATURAL_WIDTH_PROPERTY);
     }
-    for (const container of document.querySelectorAll(`.mermaid.${MERMAID_PORTRAIT_CLASS}`)) {
+    for (const container of doc.querySelectorAll(`.mermaid.${MERMAID_PORTRAIT_CLASS}`)) {
       container.classList.remove(MERMAID_PORTRAIT_CLASS);
     }
-    this.blankLineNavigation.requestMeasure();
   }
 };

@@ -5,10 +5,40 @@ import { build } from "esbuild";
 
 const bundle = await build({
   stdin: {
-    contents: `export * from "./src/settings"; export * from "./src/image-background";`,
+    contents: `export * from "./src/settings";
+      export * from "./src/image-background";
+      export { ImageContextMenu } from "./src/image-context-menu";
+      export { default as LayoutPlugin } from "./src/main";`,
     resolveDir: fileURLToPath(new URL("../../", import.meta.url)),
     loader: "ts",
   },
+  loader: { ".md": "text" },
+  banner: { js: "const window = globalThis;" },
+  plugins: [{
+    name: "image-host",
+    setup(builder) {
+      builder.onResolve({ filter: /^obsidian$/ }, () => ({ path: "obsidian", namespace: "host" }));
+      builder.onLoad({ filter: /.*/, namespace: "host" }, () => ({ contents: `
+        export class Plugin {
+          constructor(app) { this.app = app; }
+          registerEditorExtension() {}
+          registerEvent() {}
+          addSettingTab() {}
+        }
+        export class Menu { static forEvent(event) { return event.menu; } }
+        export class Modal {}
+        export class PluginSettingTab {}
+        export class Component {}
+        export class MarkdownRenderer {}
+        export class Notice {}
+        export class Setting {}
+        export class SettingGroup {}
+        export function getLanguage() { return "en"; }
+        export function requireApiVersion() { return true; }
+        export function setIcon() {}
+      ` }));
+    },
+  }],
   bundle: true, format: "esm", platform: "node", target: "es2021", write: false,
 });
 const {
@@ -16,6 +46,7 @@ const {
   parseImageHashHint, normalizeExternalImageUrl, hashDataUri, normalizeHexColor,
   DEFAULT_SETTINGS, mergeSettings, parseSettingsJson,
   matchVaultPathFromResourceUrl, resolveLightboxMode,
+  cacheKeyForImageUrl, ImageBackgroundController, ImageContextMenu, LayoutPlugin,
 } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString("base64")}`);
 
 test("Lightbox resolves encoded and raw Windows vault URLs without changing the relative filename", () => {
@@ -147,7 +178,6 @@ test("colors, link hints and external identities normalize without losing query 
 });
 
 test("default and custom mode settings and overrides round-trip through load and import", () => {
-  assert.deepEqual(parseSettingsJson(JSON.stringify(DEFAULT_SETTINGS)), DEFAULT_SETTINGS);
   const saved = structuredClone(DEFAULT_SETTINGS);
   saved.edit.imageBackground = { enabled: false, dark: custom, light: off, corsFallback: custom };
   saved.read.imageBackground = { enabled: true, dark: off, light: custom, corsFallback: off };
@@ -174,4 +204,181 @@ test("older configurations inherit independent edit and read defaults", () => {
     saved.edit.imageBackground.dark.preset = "off";
     assert.equal(saved.read.imageBackground.dark.preset, "neutral-light-gray");
   }
+});
+
+function imageFixture() {
+  const config = structuredClone(DEFAULT_SETTINGS);
+  const images = [];
+  const doc = {
+    querySelectorAll: selector => selector === "img" ? images.filter(img => img.isConnected) : [],
+    body: { classList: { contains: name => name === "theme-dark" } },
+    canvases: 0,
+    createElement(tag) {
+      if (tag !== "canvas") throw new Error(`Unexpected element ${tag}`);
+      this.canvases++;
+      return { getContext: () => ({
+        drawImage() {},
+        getImageData: () => ({ data: new Uint8ClampedArray([...clear, ...black]) }),
+      }) };
+    },
+  };
+  const app = { workspace: { getLeavesOfType: () => [] } };
+  const controller = new ImageBackgroundController(app, () => config);
+  function image(src, mode = "read") {
+    const attrs = new Map([["src", src]]);
+    const styles = new Map();
+    const img = {
+      nodeType: 1, tagName: "IMG", ownerDocument: doc, src, currentSrc: src, isConnected: true,
+      complete: true, naturalWidth: 2, naturalHeight: 1,
+      getAttribute: key => attrs.get(key) ?? null,
+      setAttribute: (key, value) => attrs.set(key, value),
+      removeAttribute: key => attrs.delete(key),
+      style: {
+        getPropertyValue: key => styles.get(key) ?? "",
+        setProperty: (key, value) => styles.set(key, value),
+        removeProperty: key => styles.delete(key),
+      },
+      matches: () => false,
+      closest(selector) {
+        if (selector === "img") return this;
+        if (selector === ".lightbox" || selector === ".lightbox .media-wrapper") return mode === "lightbox" ? this : null;
+        if (selector === ".markdown-source-view.mod-cm6") return mode === "edit" ? this : null;
+        if (selector.includes(".cm-content")) return mode !== "lightbox" ? this : null;
+        return null;
+      },
+    };
+    images.push(img);
+    return img;
+  }
+  return { app, config, controller, doc, image };
+}
+
+test("Lightbox keeps query-specific overrides separate and distinguishes conflicting fragment hints", () => {
+  const { controller, config, image } = imageFixture();
+  const a = "https://example.org/file?id=1";
+  const b = "https://example.org/file?id=2";
+  assert.notEqual(cacheKeyForImageUrl(a), cacheKeyForImageUrl(b));
+  assert.equal(cacheKeyForImageUrl(`${a}#no-bg`), cacheKeyForImageUrl(a));
+  assert.notEqual(cacheKeyForImageUrl("http://example.org/?a"), cacheKeyForImageUrl("http://example.org/?b"));
+  for (const local of ["app://vault/a.png", "folder/a.png"]) {
+    assert.equal(cacheKeyForImageUrl(`${local}?v=1#light-bg`), local);
+    assert.equal(cacheKeyForImageUrl(`${local}#no-bg`), local);
+  }
+  config.imageBackgroundOverrides[`url:${a}`] = custom;
+  controller.update(image(a));
+  controller.update(image(`${b}#no-bg`));
+  const inspect = src => controller.inspectImage(image(src, "lightbox"));
+  assert.deepEqual(inspect(a).effective, { state: "override", color: custom.customColor });
+  assert.equal(inspect(b).override, null);
+  assert.equal(inspect(b).hashHint, "off");
+  assert.deepEqual(inspect(b).effective, none);
+  controller.update(image(`${b}#light-bg`));
+  assert.deepEqual(inspect(`${b}#no-bg`).effective, none);
+  assert.deepEqual(inspect(`${b}#light-bg`).effective, { state: "override", color: "#dcdfe4" });
+  assert.equal(inspect(b).hashHint, null, "A missing fragment must not inherit the last conflicting hint");
+});
+
+test("fragmentless Lightbox inherits only surviving note hints immediately after removal", () => {
+  const { controller, image } = imageFixture();
+  const src = "https://example.org/image.png";
+  const first = image(`${src}#no-bg`);
+  const second = image(`${src}#light-bg`);
+  controller.update(first);
+  controller.update(second);
+  const inspect = () => controller.inspectImage(image(src, "lightbox"));
+  assert.equal(inspect().hashHint, null);
+  first.isConnected = false;
+  assert.equal(inspect().hashHint, "neutral-light-gray");
+  second.isConnected = false;
+  assert.equal(inspect().hashHint, null);
+  first.isConnected = true;
+  assert.equal(inspect().hashHint, "off");
+});
+
+test("automatic updates only read pixels when needed; inspection always analyzes a loaded image", () => {
+  const src = "https://example.org/photo.png";
+  for (const [name, configure, suffix = "", state = null] of [
+    ["module off", s => { s.read.modules.images = false; }],
+    ["detection off", s => { s.read.imageBackground.enabled = false; }],
+    ["theme off", s => { s.read.imageBackground.dark = off; }],
+    ["override", s => { s.imageBackgroundOverrides[`url:${src}`] = custom; }, "", "override"],
+    ["off hint", null, "#no-bg"], ["light hint", null, "#light-bg", "override"],
+  ]) {
+    const { config, controller, doc, image } = imageFixture();
+    configure?.(config);
+    const img = image(src + suffix);
+    controller.update(img);
+    assert.equal(doc.canvases, 0, name);
+    assert.equal(img.getAttribute("data-rl-img-bg"), state, name);
+    const info = controller.inspectImage(img);
+    assert.equal(doc.canvases, 1, name);
+    assert.equal(info.analysisStatus, "analyzed", name);
+    assert.equal(info.analysis.needsDarkBackdrop, true, name);
+  }
+  const { controller, image, doc } = imageFixture();
+  const img = image(src);
+  controller.update(img);
+  assert.equal(doc.canvases, 1);
+  assert.equal(img.getAttribute("data-rl-img-bg"), "detected");
+});
+
+test("image menu follows the clicked view's module independently of the other view", () => {
+  const { app, config, image, controller } = imageFixture();
+  const menu = new ImageContextMenu(app, { settings: config, isEligibleNoteImage: img => controller.isEligibleNoteImage(img) });
+  const listeners = new Map();
+  const doc = { addEventListener: (name, fn) => listeners.set(name, fn), removeEventListener: name => listeners.delete(name) };
+  menu.attachDocument(doc);
+  for (const mode of ["edit", "read"]) {
+    for (const enabled of [false, true]) {
+      config[mode].modules.images = enabled;
+      config[mode === "edit" ? "read" : "edit"].modules.images = !enabled;
+      const items = [];
+      const event = { target: image("https://example.org/photo.png", mode), menu: { addItem(callback) {
+        const item = { setSection() { return this; }, setTitle() { return this; }, setIcon() { return this; },
+          onClick(fn) { this.click = fn; return this; } };
+        callback(item);
+        items.push(item);
+      } } };
+      listeners.get("contextmenu")(event);
+      listeners.get("contextmenu")(event);
+      assert.equal(items.length, enabled ? 1 : 0, mode);
+      if (enabled) assert.equal(typeof items[0].click, "function");
+    }
+  }
+  menu.stop();
+  assert.equal(listeners.has("contextmenu"), false);
+});
+
+test("vault rename and delete migrate exact and nested overrides without touching similar folders or URLs", async () => {
+  const handlers = new Map();
+  const plugin = new LayoutPlugin({
+    workspace: { on() {} },
+    vault: { on(name, handler) { handlers.set(name, handler); } },
+  });
+  const untouched = { "vault:ABC/a.png": custom, "url:https://example.org/A/a.png": off };
+  plugin.loadData = async () => ({ schemaVersion: 3, imageBackgroundOverrides: {
+    ...untouched, "vault:A": off, "vault:A/a.png": custom, "vault:A/sub/b.png": off,
+  } });
+  const writes = [];
+  plugin.saveData = async data => { writes.push(data); };
+  let refreshes = 0;
+  plugin.imageBackgrounds.refresh = () => { refreshes++; };
+  await plugin.onload();
+  try {
+    handlers.get("rename")({ path: "B" }, "A");
+    assert.deepEqual(plugin.settings.imageBackgroundOverrides, {
+      ...untouched, "vault:B": off, "vault:B/a.png": custom, "vault:B/sub/b.png": off,
+    });
+    assert.equal(refreshes, 1);
+    handlers.get("delete")({ path: "B" });
+    assert.deepEqual(plugin.settings.imageBackgroundOverrides, untouched);
+    assert.equal(refreshes, 2);
+    handlers.get("rename")({ path: "C" }, "A");
+    handlers.get("delete")({ path: "B" });
+    assert.equal(refreshes, 2);
+  } finally {
+    plugin.onunload();
+    await plugin.saveQueue;
+  }
+  assert.deepEqual(writes.map(data => data.imageBackgroundOverrides), [untouched]);
 });

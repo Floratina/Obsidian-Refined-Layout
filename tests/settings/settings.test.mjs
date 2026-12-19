@@ -1,0 +1,227 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+
+const bundle = await build({
+  entryPoints: [fileURLToPath(new URL("../../src/settings.ts", import.meta.url))],
+  bundle: true, platform: "node", format: "esm", write: false,
+});
+const { DEFAULT_SETTINGS, getNumberOptions, mergeSettings, parseSettingsJson, SettingsImportError } =
+  await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString("base64")}`);
+
+const importSettings = value => parseSettingsJson(JSON.stringify(value));
+const modes = ["edit", "read"];
+
+test("margin bounds survive load and import while editor-only padding stays nonnegative", () => {
+  const saved = structuredClone(DEFAULT_SETTINGS);
+  for (const mode of modes) {
+    const paths = ["headingDecoration.marginRightPx", "image.marginTopPx", "image.marginBottomPx",
+      "callout.paragraphSpacingEm", "callout.table.spacingTopPx", "callout.table.spacingBottomPx",
+      "blockquote.table.spacingTopPx", "blockquote.table.spacingBottomPx"];
+    if (mode === "read") paths.push("body.paragraphSpacingEm", "blockquote.paragraphSpacingEm", "table.spacingTopPx", "table.spacingBottomPx");
+    for (const name of paths) {
+      const path = name.split(".");
+      const min = name.endsWith("Em") ? -5 : -64;
+      assert.equal(getNumberOptions(mode, path).min, min, `${mode}.${name}`);
+      const key = path.pop();
+      const section = path.reduce((obj, part) => obj[part], saved[mode]);
+      section[key] = key === "marginRightPx" ? -1 : min;
+    }
+  }
+  for (const name of ["table.spacingTopPx", "table.spacingBottomPx", "blockquote.paragraphSpacingEm"]) {
+    assert.equal(getNumberOptions("edit", name.split(".")).min, 0, name);
+  }
+  assert.deepEqual(mergeSettings(saved), saved);
+  assert.deepEqual(importSettings(saved), saved);
+});
+
+test("exported settings round-trip without changing mode-specific values", () => {
+  assert.deepEqual(importSettings(DEFAULT_SETTINGS), DEFAULT_SETTINGS);
+  const saved = structuredClone(DEFAULT_SETTINGS);
+  saved.language = "ja";
+  saved.edit.body.lineHeight = 1.23;
+  saved.read.callout.lastTableEndPx = -5;
+  saved.read.image.maxWidthPct = 73;
+  assert.deepEqual(importSettings(saved), saved);
+});
+
+test("invalid JSON, roots and unsupported schemas fail with distinct import errors", () => {
+  for (const [source, code] of [["{", "invalidJson"], ["null", "invalidRoot"], ["[]", "invalidRoot"],
+    ["42", "invalidRoot"], ["{}", "unsupportedVersion"], ['{"schemaVersion":4}', "unsupportedVersion"]]) {
+    assert.throws(() => parseSettingsJson(source), error => error instanceof SettingsImportError
+      && error.code === code && (code !== "invalidJson" || error.originalError instanceof SyntaxError), source);
+  }
+});
+
+for (const [action, load] of [["load", mergeSettings], ["import", importSettings]]) {
+  test(`${action}: schema 1 separates heading gaps by context and fills missing features`, () => {
+    const body = { emptyLineEm: 1, paragraphEm: 2, listEm: 3, quoteEm: 4, codeEm: 5, tableEm: 6, imageEm: 7, calloutEm: 8 };
+    const { schemaVersion, edit, read } = load({ schemaVersion: 1,
+      edit: { headingGap: { ...body, calloutParagraphPx: -3, calloutListPx: -5, calloutTablePx: -1 } },
+      read: { headingGap: { calloutParagraphPx: 0, calloutListPx: 6, calloutTablePx: 8 } },
+    });
+    assert.equal(schemaVersion, 3);
+    assert.deepEqual(edit.headingGap.body, { ...body, videoEm: DEFAULT_SETTINGS.edit.headingGap.body.videoEm });
+    assert.equal(edit.headingGap.callout.listPx, -5);
+    assert.equal(read.headingGap.callout.listPx, 6);
+    assert.equal(read.headingGap.callout.tablePx, 8);
+    assert.equal(edit.callout.image.maxWidthPct, DEFAULT_SETTINGS.edit.image.maxWidthPct);
+    assert.equal(read.image.marginBottomPx, DEFAULT_SETTINGS.read.image.marginBottomPx);
+    assert.equal(edit.modules.mermaid, true);
+    assert.deepEqual(edit.mermaid, DEFAULT_SETTINGS.edit.mermaid);
+    assert.deepEqual(read.mermaid, DEFAULT_SETTINGS.read.mermaid);
+    assert.deepEqual(edit.embeds, { mediaEnabled: true, genericEnabled: false });
+  });
+
+  test(`${action}: schema 2 preserves block edges and copies only CM6 list gaps to items`, () => {
+    const saved = { schemaVersion: 2, edit: { modules: { body: false } }, read: {} };
+    const cases = [
+      ["edit", "body", 0.4, 0.6, true], ["edit", "blockquote", 0.1, 0.2, true], ["edit", "callout", 0.8, 0.9, false],
+      ["read", "body", 1.1, 1.2, false], ["read", "blockquote", 1.5, 1.6, false], ["read", "callout", 1.3, 1.4, false],
+    ];
+    for (const [mode, context, listStartEm, listEndEm] of cases) saved[mode][context] = { listStartEm, listEndEm };
+    const result = load(saved);
+    assert.equal(result.schemaVersion, 3);
+    assert.equal(result.edit.modules.body, false);
+    assert.equal(result.edit.modules.mermaid, true);
+    assert.deepEqual(result.edit.mermaid, DEFAULT_SETTINGS.edit.mermaid);
+    assert.deepEqual(result.read.mermaid, DEFAULT_SETTINGS.read.mermaid);
+    assert.equal(result.edit.image.radiusPx, DEFAULT_SETTINGS.edit.image.radiusPx);
+    assert.deepEqual(result.read.embeds, DEFAULT_SETTINGS.read.embeds);
+    for (const [mode, context, start, end, items] of cases) {
+      const value = result[mode][context];
+      assert.deepEqual([value.listBlockStartEm, value.listBlockEndEm, value.listItemStartEm, value.listItemEndEm],
+        [start, end, items ? start : 0, items ? end : 0], `${mode}.${context}`);
+      assert.equal("listStartEm" in value || "listEndEm" in value, false);
+    }
+  });
+
+  test(`${action}: invalid lengths, ratios, percentages and CM6 padding revert independently`, () => {
+    const invalid = {
+      body: { lineHeight: -1, listItemStartEm: -1, listBlockEndEm: -1 },
+      headings: { h1: { topEm: -1, bottomEm: -1 } },
+      blockquote: { paragraphSpacingEm: -1, listBlockStartEm: -1, headings: { h6: { topEm: -1, bottomEm: -1 } } },
+      image: { maxWidthPct: 500, radiusPx: Infinity },
+      mermaid: { portraitAspectRatio: 0, landscapeMinWidthPx: 4097 },
+      table: { fontSizePx: 129, lineHeight: NaN, spacingTopPx: -1, spacingBottomPx: -1 },
+      headingGap: {
+        body: { emptyLineEm: -1, paragraphEm: -1, listEm: -1, codeEm: -1, quoteEm: -1, imageEm: -1 },
+        callout: { emptyLineEm: -1 },
+        blockquote: { emptyLineEm: -1, paragraphPx: -1, listPx: -1, quotePx: -1, codePx: -1 },
+      },
+    };
+    const result = load({ schemaVersion: 3, edit: invalid, read: { body: { lineHeight: 4 }, image: { maxWidthPct: 9 } } });
+    assert.deepEqual(result.edit, DEFAULT_SETTINGS.edit);
+    assert.deepEqual(result.read, DEFAULT_SETTINGS.read);
+  });
+
+  test(`${action}: negative margins, offsets and exact numeric limits survive validation`, () => {
+    const saved = structuredClone(DEFAULT_SETTINGS);
+    saved.edit.headingGap.callout = { emptyLineEm: 0, paragraphPx: -3, listPx: -5, tablePx: -1,
+      imagePx: -64, videoPx: -3, quotePx: -4, codePx: -2, calloutPx: -6 };
+    Object.assign(saved.edit.headingGap.body, { tableEm: -5, videoEm: -2, calloutEm: -1 });
+    Object.assign(saved.edit.headingGap.blockquote, { tablePx: -64, imagePx: -1, videoPx: -2, calloutPx: -3 });
+    Object.assign(saved.edit.headingDecoration, { leftPx: -8, firstHeadingDecorOffsetPx: -64 });
+    Object.assign(saved.edit.callout, { lastTableEndPx: -5, lastEmbedEndPx: -64, lastListEndEm: -5, listBlockEndEm: -1 });
+    saved.edit.callout.headings.h3.topEm = -2;
+    saved.edit.headings.h2.decorOffsetPx = -4;
+    saved.edit.mermaid.portraitAspectRatio = 0.05;
+    saved.read.mermaid.landscapeMinWidthPx = 4096;
+    saved.read.body.listItemEndEm = -5;
+    saved.read.headings.h6.bottomEm = -2;
+    saved.read.headingGap.body.imageEm = -4;
+    saved.read.codeBlock.marginTopEm = -1;
+    saved.read.callout.marginBottomPx = -64;
+    assert.deepEqual(load(saved), saved);
+    // Distinguish accepted negative values from fallback to negative defaults.
+    Object.assign(saved.edit.headingGap.callout, { paragraphPx: -7, listPx: -8, tablePx: -9 });
+    saved.edit.headingDecoration.leftPx = -12;
+    assert.deepEqual(load(saved), saved);
+  });
+
+  for (const schemaVersion of [1, 2, 3]) {
+    test(`${action} schema ${schemaVersion}: Callout end gaps, nested margins and dividers migrate per side`, () => {
+      const pairs = [
+        [["lastEmbedEndPx", "lastTableEndPx"], [
+          [{}, [6, 6]], [{ table: { spacingBottomPx: 12 } }, [6, 12]], [{ table: { spacingBottomPx: -5 } }, [6, -5]],
+          [{ table: { spacingBottomPx: 12 }, lastEmbedEndPx: 14, lastTableEndPx: 0 }, [14, 0]],
+          [{ table: { spacingBottomPx: 12 }, lastEmbedEndPx: -2, lastTableEndPx: -4 }, [-2, -4]],
+          [{ table: { spacingBottomPx: 0 }, lastEmbedEndPx: NaN, lastTableEndPx: Infinity }, [6, 0]],
+          [{ table: { spacingBottomPx: NaN }, lastTableEndPx: "7" }, [6, 6]],
+        ]],
+        [["nestedMarginTopPx", "nestedMarginBottomPx"], [
+          [{}, [4, 2], [10, 9]], [{ marginTopPx: 13, marginBottomPx: -4 }, [13, -4]],
+          [{ marginTopPx: 0, marginBottomPx: 21.5 }, [0, 21.5]],
+          [{ marginTopPx: 13, marginBottomPx: -4, nestedMarginTopPx: NaN, nestedMarginBottomPx: Infinity }, [13, -4]],
+          [{ marginTopPx: 0, marginBottomPx: 21.5, nestedMarginTopPx: "7", nestedMarginBottomPx: -Infinity }, [0, 21.5]],
+          [{ marginTopPx: 13, marginBottomPx: -4, nestedMarginTopPx: 0 }, [0, -4]],
+          [{ marginTopPx: 0, marginBottomPx: 21.5, nestedMarginBottomPx: -3 }, [0, -3]],
+          [{ marginTopPx: 13, marginBottomPx: -4, nestedMarginTopPx: -5, nestedMarginBottomPx: 0 }, [-5, 0]],
+          [{ nestedMarginTopPx: 7.5, nestedMarginBottomPx: -2 }, [7.5, -2]],
+        ]],
+        [["hrMarginTopEm", "hrMarginBottomEm"], [
+          [{}, [0.55, 0.6]], [{ hrMarginTopEm: 0, hrMarginBottomEm: -0.25 }, [0, -0.25]],
+          [{ hrMarginTopEm: -0.25, hrMarginBottomEm: 0 }, [-0.25, 0]],
+          [{ hrMarginTopEm: NaN, hrMarginBottomEm: Infinity }, [0.55, 0.6]],
+          [{ hrMarginTopEm: "1", hrMarginBottomEm: "0" }, [0.55, 0.6]],
+          [{ hrMarginTopEm: "2", hrMarginBottomEm: 1.25 }, [0.55, 1.25]],
+          [{ hrMarginTopEm: 1.5, hrMarginBottomEm: NaN }, [1.5, 0.6]],
+        ]],
+      ];
+      for (const [keys, cases] of pairs) {
+        for (const [callout, edit, read = edit] of cases) {
+          const result = load({ schemaVersion, edit: { callout }, read: { callout } });
+          for (const mode of modes) {
+            const actual = result[mode].callout;
+            assert.deepEqual(keys.map(key => actual[key]), mode === "edit" ? edit : read, `${mode}.${keys}: ${JSON.stringify(callout)}`);
+            if (callout.table?.spacingBottomPx === -5) {
+              assert.equal(actual.table.spacingBottomPx, -5);
+              assert.equal(actual.lastTableEndPx, -5);
+            }
+          }
+        }
+      }
+    });
+
+    test(`${action} schema ${schemaVersion}: migrate embed gaps and discard obsolete card settings`, () => {
+      const obsolete = { video: { maxWidthPct: 68 }, audio: { radiusPx: 9 }, generic: { borderPx: 3 } };
+      const table = { innerBorderPx: 4, outerBorderPx: 6 };
+      for (const [gap, top, bottom] of [
+        [{}, 12, 12], [{ embedGapPx: 0 }, 0, 0], [{ embedGapPx: 23.5 }, 23.5, 23.5],
+        [{ embedGapPx: 12, embedMarginTopPx: 0 }, 0, 12], [{ embedGapPx: 12, embedMarginBottomPx: -3 }, 12, -3],
+        [{ embedGapPx: 12, embedMarginTopPx: -2, embedMarginBottomPx: 0 }, -2, 0],
+        [{ embedGapPx: 12, embedMarginTopPx: NaN, embedMarginBottomPx: "5" }, 12, 12],
+        [{ embedGapPx: Infinity }, 12, 12], [{ embedMarginTopPx: 25.5, embedMarginBottomPx: -3 }, 25.5, -3],
+      ]) {
+        const saved = { schemaVersion };
+        for (const mode of modes) {
+          const edit = mode === "edit";
+          saved[mode] = {
+            ...obsolete, table, modules: { images: false }, embeds: { mediaEnabled: false, genericEnabled: edit },
+            image: { maxWidthPct: edit ? 73 : 81, radiusPx: edit ? 0 : 4, marginTopPx: 7, marginBottomPx: 15, borderPx: 2 },
+            callout: { ...obsolete, table, ...gap, image: { maxWidthPct: 62, radiusPx: edit ? 12 : 3, borderPx: 1 } },
+          };
+        }
+        const result = load(saved);
+        assert.equal(result.schemaVersion, 3);
+        for (const mode of modes) {
+          const current = result[mode];
+          assert.equal(current.modules.images, false);
+          assert.deepEqual(current.embeds, saved[mode].embeds);
+          assert.deepEqual([current.callout.embedMarginTopPx, current.callout.embedMarginBottomPx], [top, bottom]);
+          assert.equal("embedGapPx" in current.callout, false);
+          for (const [section, original] of [[current, saved[mode]], [current.callout, saved[mode].callout]]) {
+            const expected = { ...original.image };
+            delete expected.borderPx;
+            assert.deepEqual(section.image, expected);
+            for (const key of Object.keys(obsolete)) assert.equal(key in section, false, key);
+            assert.equal(section.table.innerBorderPx, 4);
+            assert.equal(section.table.outerBorderPx, 6);
+          }
+        }
+        assert.deepEqual(load(result), result);
+      }
+    });
+  }
+}

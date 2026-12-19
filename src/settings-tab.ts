@@ -73,6 +73,12 @@ interface RegisteredPanel {
   mode: ModeKey;
   groupId: string;
   headingLevel?: HeadingLevel;
+  infoSlot?: "top" | "bottom";
+}
+
+interface RegisteredPanelEntry {
+  panel: RegisteredPanel;
+  count: number;
 }
 
 interface MountedFieldSync {
@@ -167,7 +173,7 @@ class CategoryPageController {
   private subWrapEl: HTMLElement | null = null;
   private headingWrapEl: HTMLElement | null = null;
   private moduleSync: (() => void) | null = null;
-  private panels: RegisteredPanel[] = [];
+  private panels = new Map<HTMLElement, RegisteredPanelEntry>();
   private fieldSyncs: MountedFieldSync[] = [];
   private hasNav = false;
   private focusInListener: ((event: FocusEvent) => void) | null = null;
@@ -196,7 +202,7 @@ class CategoryPageController {
         const target = event.target as HTMLElement | null;
         const panelEl = findAncestorByClass(target, "rl-settings-panel");
         if (!panelEl) return;
-        const match = this.panels.find((panel) => panel.el === panelEl);
+        const match = this.panels.get(panelEl)?.panel;
         if (!match) return;
         const currentMode = this.getMode();
         const currentGroups = this.groupsByMode[currentMode];
@@ -213,10 +219,6 @@ class CategoryPageController {
       };
       hostEl.addEventListener("focusin", this.focusInListener);
     }
-  }
-
-  isNavAttached(): boolean {
-    return this.hasNav;
   }
 
   matchesTab(tabId: SettingsTabId): boolean {
@@ -345,15 +347,28 @@ class CategoryPageController {
   }
 
   registerPanel(panel: RegisteredPanel): () => void {
-    const expectedId = this.panelDomId(panel.mode, panel.groupId, panel.headingLevel);
-    if (!panel.el.id && typeof panel.el.setAttribute === "function") {
-      panel.el.setAttribute("id", expectedId);
+    const existing = this.panels.get(panel.el);
+    if (existing) {
+      existing.count++;
+    } else {
+      const expectedId = this.panelDomId(panel.mode, panel.groupId, panel.headingLevel, panel.infoSlot);
+      if (!panel.el.id && typeof panel.el.setAttribute === "function") {
+        panel.el.setAttribute("id", expectedId);
+      }
+      this.panels.set(panel.el, { panel, count: 1 });
+      this.syncPanels();
     }
-    this.panels.push(panel);
-    this.syncPanels();
+    let released = false;
     return () => {
-      this.panels = this.panels.filter((entry) => entry !== panel);
-      this.checkEmpty();
+      if (released) return;
+      released = true;
+      const entry = this.panels.get(panel.el);
+      if (!entry) return;
+      entry.count--;
+      if (entry.count <= 0) {
+        this.panels.delete(panel.el);
+        this.checkEmpty();
+      }
     };
   }
 
@@ -393,17 +408,25 @@ class CategoryPageController {
     }));
   }
 
-  private panelDomId(mode: ModeKey, groupId: string, headingLevel?: HeadingLevel): string {
+  private panelDomId(
+    mode: ModeKey,
+    groupId: string,
+    headingLevel?: HeadingLevel,
+    infoSlot?: "top" | "bottom",
+  ): string {
+    const suffix = infoSlot ? `-info-${infoSlot}` : "";
     return headingLevel
-      ? `rl-panel-${this.tab.id}-${mode}-${groupId}-${headingLevel}`
-      : `rl-panel-${this.tab.id}-${mode}-${groupId}`;
+      ? `rl-panel-${this.tab.id}-${mode}-${groupId}-${headingLevel}${suffix}`
+      : `rl-panel-${this.tab.id}-${mode}-${groupId}${suffix}`;
   }
 
   private findPanelId(mode: ModeKey, groupId: string, headingLevel?: HeadingLevel): string {
-    const existing = this.panels.find(
-      (panel) => panel.mode === mode && panel.groupId === groupId && panel.headingLevel === headingLevel,
-    );
-    return existing?.el.id || this.panelDomId(mode, groupId, headingLevel);
+    for (const { panel } of this.panels.values()) {
+      if (!panel.infoSlot && panel.mode === mode && panel.groupId === groupId && panel.headingLevel === headingLevel) {
+        return panel.el.id || this.panelDomId(mode, groupId, headingLevel);
+      }
+    }
+    return this.panelDomId(mode, groupId, headingLevel);
   }
 
   private syncSubTabs(mode: ModeKey): void {
@@ -456,7 +479,7 @@ class CategoryPageController {
       win?.clearTimeout?.(this.enterCleanupTimer);
       this.enterCleanupTimer = null;
     }
-    for (const panel of this.panels) {
+    for (const { panel } of this.panels.values()) {
       panel.el.removeAttribute?.("data-rl-transition");
     }
   }
@@ -468,9 +491,10 @@ class CategoryPageController {
     const activeGroupId = this.resolveGroupId(mode);
     const activeGroup = this.groupsByMode[mode].find((group) => group.id === activeGroupId);
     const activeHeading = this.getHeadingLevel(this.tab.id);
+    const panels = [...this.panels.values()].map((entry) => entry.panel);
 
     const targetSet = new Set<HTMLElement>();
-    for (const panel of this.panels) {
+    for (const panel of panels) {
       const matchesModeAndGroup = panel.mode === mode && panel.groupId === activeGroupId;
       const matchesHeading = activeGroup && "levels" in activeGroup
         ? panel.headingLevel === activeHeading
@@ -488,15 +512,15 @@ class CategoryPageController {
       && typeof win?.setTimeout === "function";
 
     if (!canAnimate) {
-      for (const panel of this.panels) {
+      for (const panel of panels) {
         setElementHidden(panel.el, !targetSet.has(panel.el));
       }
       return;
     }
 
-    const exiting = this.panels.filter((panel) => !panel.el.hidden && !targetSet.has(panel.el));
+    const exiting = panels.filter((panel) => !panel.el.hidden && !targetSet.has(panel.el));
     if (exiting.length === 0 || targetSet.size === 0) {
-      for (const panel of this.panels) {
+      for (const panel of panels) {
         setElementHidden(panel.el, !targetSet.has(panel.el));
       }
       return;
@@ -522,7 +546,7 @@ class CategoryPageController {
         panel.el.removeAttribute("data-rl-transition");
         setElementHidden(panel.el, true);
       }
-      for (const panel of this.panels) {
+      for (const panel of panels) {
         if (targetSet.has(panel.el)) {
           setElementHidden(panel.el, false);
           panel.el.setAttribute("data-rl-transition", enterState);
@@ -533,7 +557,7 @@ class CategoryPageController {
       this.enterCleanupTimer = win.setTimeout(() => {
         this.enterCleanupTimer = null;
         if (this.destroyed) return;
-        for (const panel of this.panels) {
+        for (const panel of panels) {
           panel.el.removeAttribute("data-rl-transition");
         }
       }, enterMs);
@@ -550,7 +574,7 @@ class CategoryPageController {
   private checkEmpty(): void {
     if (
       !this.hasNavAlive()
-      && this.panels.length === 0
+      && this.panels.size === 0
       && this.fieldSyncs.length === 0
     ) {
       this.destroy();
@@ -575,7 +599,7 @@ class CategoryPageController {
     this.modeControl = null;
     this.subTabsControl = null;
     this.headingTabsControl = null;
-    this.panels = [];
+    this.panels.clear();
     this.fieldSyncs = [];
     this.onRelease();
   }
@@ -855,6 +879,38 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
             }),
           });
 
+          const makeInfoBoxGroup = (messages: string[], slot: "top" | "bottom"): SettingDefinitionGroup => ({
+            type: "group",
+            cls: `refined-layout-settings rl-settings-scope rl-settings-native-group rl-settings-infobox-group rl-settings-infobox-${slot} rl-settings-panel rl-settings-panel-${mode}`,
+            items: [{
+              name: "",
+              searchable: false,
+              render: (setting, group) => {
+                setting.settingEl.empty();
+                setting.settingEl.addClass("refined-layout-settings", "rl-settings-infobox-row");
+                for (const message of messages) {
+                  this.renderInfoBox(setting.settingEl, message);
+                }
+                const controller = resolveHostController(setting, group);
+                const panelEl = findAncestorByClass(group?.listEl, "rl-settings-panel")
+                  ?? findAncestorByClass(setting.settingEl, "rl-settings-panel");
+                if (controller && panelEl) {
+                  return controller.registerPanel({
+                    el: panelEl,
+                    mode,
+                    groupId: catalogGroup.id,
+                    infoSlot: slot,
+                  });
+                }
+                return undefined;
+              },
+            }],
+          });
+
+          if (catalogGroup.infoBoxes && catalogGroup.infoBoxes.length > 0) {
+            businessGroups.push(makeInfoBoxGroup(catalogGroup.infoBoxes, "top"));
+          }
+
           if ("fields" in catalogGroup) {
             businessGroups.push(makeNativeGroup(catalogGroup.title, catalogGroup.fields));
           } else {
@@ -865,32 +921,8 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
             }
           }
 
-          if (catalogGroup.infoBox !== undefined) {
-            const infoBox = catalogGroup.infoBox;
-            businessGroups.push({
-              type: "group",
-              cls: `refined-layout-settings rl-settings-scope rl-settings-native-group rl-settings-infobox-group rl-settings-panel rl-settings-panel-${mode}`,
-              items: [{
-                name: "",
-                searchable: false,
-                render: (setting, group) => {
-                  setting.settingEl.empty();
-                  setting.settingEl.addClass("refined-layout-settings", "rl-settings-infobox-row");
-                  this.renderInfoBox(setting.settingEl, infoBox);
-                  const controller = resolveHostController(setting, group);
-                  const panelEl = findAncestorByClass(group?.listEl, "rl-settings-panel")
-                    ?? findAncestorByClass(setting.settingEl, "rl-settings-panel");
-                  if (controller && panelEl) {
-                    return controller.registerPanel({
-                      el: panelEl,
-                      mode,
-                      groupId: catalogGroup.id,
-                    });
-                  }
-                  return undefined;
-                },
-              }],
-            });
+          if (catalogGroup.footerInfoBoxes && catalogGroup.footerInfoBoxes.length > 0) {
+            businessGroups.push(makeInfoBoxGroup(catalogGroup.footerInfoBoxes, "bottom"));
           }
         }
       }
@@ -1350,12 +1382,12 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
     mode: ModeKey,
     tab: SettingsTabDefinition,
     field: NumberField,
-    disabledOverride?: boolean,
-  ): { sync: () => void } {
+  ): { sync: () => void; cleanup?: () => void } {
     const { path, name, description, options: config } = field;
-    const isDisabled = () => disabledOverride ?? this.isNumberDisabled(mode, tab, field);
+    const isDisabled = () => this.isNumberDisabled(mode, tab, field);
     let textRef: TextComponent | null = null;
     let syncing = false;
+    let cleanup: (() => void) | undefined;
 
     const sync = () => {
       const disabled = isDisabled();
@@ -1381,16 +1413,33 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
       text.inputEl.disabled = disabled;
       text.onChange((rawValue) => {
         if (syncing || isDisabled()) return;
-        const parsed = Number(rawValue);
+        const trimmed = rawValue.trim();
+        if (trimmed === "") return;
+        const parsed = Number(trimmed);
         if (!Number.isFinite(parsed) || parsed < config.min || parsed > config.max) return;
         this.plugin.setNumber(mode, path, parsed);
       });
+      const onBlur = () => {
+        const rawValue = typeof text.inputEl.value === "string" ? text.inputEl.value.trim() : "";
+        const parsed = Number(rawValue);
+        if (rawValue === "" || !Number.isFinite(parsed) || parsed < config.min || parsed > config.max) {
+          syncing = true;
+          text.setValue(String(this.plugin.getNumber(mode, path)));
+          syncing = false;
+        }
+      };
+      if (typeof text.inputEl.addEventListener === "function") {
+        text.inputEl.addEventListener("blur", onBlur);
+        cleanup = () => {
+          text.inputEl.removeEventListener?.("blur", onBlur);
+        };
+      }
     });
     if (config.unit !== "") {
       setting.controlEl.createSpan({ cls: "rl-settings-unit", text: config.unit === "ratio" ? this.t("unit.ratio") : config.unit });
     }
     setting.setDisabled(isDisabled());
-    return { sync };
+    return { sync, cleanup };
   }
 }
 

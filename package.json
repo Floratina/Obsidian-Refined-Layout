@@ -10,6 +10,8 @@
     "build": "tsc --noEmit --skipLibCheck && node esbuild.config.mjs production",
     "lint": "eslint . && stylelint styles.css",
     "check:css": "node scripts/check-css.mjs",
+    "test:mermaid": "node --test tests/mermaid/*.test.mjs",
+    "test:settings": "node --test tests/settings/*.test.mjs",
     "test:i18n": "node --test tests/i18n/*.test.mjs",
     "test:settings-search": "node --test tests/settings-search/*.test.mjs",
     "test:navigation": "node --test tests/blank-line-navigation/*.test.mjs",
@@ -18,7 +20,7 @@
     "test:image-background": "node --test tests/image-background/*.test.mjs",
     "test:navigation:browser": "node scripts/test-navigation-browser.mjs",
     "test:video:browser": "node scripts/test-video-layout-browser.mjs",
-    "check": "npm run lint && npm run check:css && npm run test:i18n && npm run test:settings-search && npm run test:navigation && npm run test:video-embed && npm run test:update-notes && npm run test:image-background && npm run build -- --no-sync"
+    "check": "npm run lint && npm run check:css && npm run test:mermaid && npm run test:settings && npm run test:i18n && npm run test:settings-search && npm run test:navigation && npm run test:video-embed && npm run test:update-notes && npm run test:image-background && npm run build -- --no-sync"
   },
   "devDependencies": {
     "@codemirror/commands": "6.8.1",

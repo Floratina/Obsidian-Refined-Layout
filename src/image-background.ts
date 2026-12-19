@@ -142,6 +142,10 @@ export function normalizeExternalImageUrl(rawSrc: string): string | null {
   }
 }
 
+export function cacheKeyForImageUrl(raw: string): string {
+  return normalizeExternalImageUrl(raw) ?? withoutSuffix(raw);
+}
+
 export function hashDataUri(dataUri: string): string {
   let first = 0x811c9dc5;
   let second = 0x9e3779b9;
@@ -204,7 +208,6 @@ function themeOf(doc: Document): ImageTheme {
 export class ImageBackgroundController {
   private readonly observers = new Map<Document, MutationObserver>();
   private readonly cache = new Map<string, Measurement>();
-  private readonly noteImageRecords = new Map<string, ImageRecord>();
   private measureFrame: number | null = null;
 
   constructor(
@@ -256,23 +259,35 @@ export class ImageBackgroundController {
     return this.app.workspace.getActiveFile()?.path ?? "";
   }
 
-  resolveImageIdentity(img: HTMLImageElement): ImageIdentity | null {
-    return this.resolveRecord(img, !!img.closest(".lightbox"))?.identity ?? null;
-  }
-
   private resolveRecord(img: HTMLImageElement, lightbox: boolean): ImageRecord | null {
-    const resource = withoutSuffix(img.currentSrc || img.src);
-    const cached = lightbox ? this.noteImageRecords.get(resource) : undefined;
-    const identity = lightbox ? cached?.identity ?? this.resolveSourceIdentity(img.src) : this.resolveNoteIdentity(img);
-    if (!identity) return null;
+    const src = img.currentSrc || img.src;
     const embedHint = lightbox ? null : parseImageHashHint(img.closest(".internal-embed")?.getAttribute("src"));
-    const hashHint = embedHint ?? parseImageHashHint(img.getAttribute("src")) ?? parseImageHashHint(img.src) ?? cached?.hashHint ?? null;
-    const record = { identity, hashHint };
+    const hashHint = embedHint ?? parseImageHashHint(img.getAttribute("src")) ?? parseImageHashHint(img.src)
+      ?? parseImageHashHint(src);
     if (!lightbox) {
-      this.noteImageRecords.set(resource, record);
-      if (this.noteImageRecords.size > 500) this.noteImageRecords.delete(this.noteImageRecords.keys().next().value!);
+      const identity = this.resolveNoteIdentity(img);
+      return identity ? { identity, hashHint } : null;
     }
-    return record;
+
+    // Lightbox can drop the fragment. Only live note references can disambiguate it.
+    const resource = cacheKeyForImageUrl(src);
+    let match: ImageRecord | null = null;
+    for (const note of img.ownerDocument.querySelectorAll("img")) {
+      if (!note.isConnected || !this.isEligibleNoteImage(note)
+        || cacheKeyForImageUrl(note.currentSrc || note.src) !== resource) continue;
+      const record = this.resolveRecord(note, false);
+      if (!record) continue;
+      if (record.hashHint === hashHint) return record;
+      if (hashHint) continue;
+      if (match && match.hashHint !== record.hashHint) {
+        match = null;
+        break;
+      }
+      match = record;
+    }
+    if (match) return match;
+    const identity = this.resolveSourceIdentity(src);
+    return identity ? { identity, hashHint } : null;
   }
 
   private resolveNoteIdentity(img: HTMLImageElement): ImageIdentity | null {
@@ -325,7 +340,7 @@ export class ImageBackgroundController {
     return result;
   }
 
-  inspectImage(img: HTMLImageElement): ImageInspectionInfo | null {
+  private imageContext(img: HTMLImageElement) {
     if (!this.isManagedImage(img)) return null;
     const lightbox = !!img.closest(".lightbox");
     const record = this.resolveRecord(img, lightbox);
@@ -335,11 +350,18 @@ export class ImageBackgroundController {
     const mode = lightbox ? this.lightboxMode(img.ownerDocument, settings) : img.closest(EDIT_VIEW) ? "edit" : "read";
     const theme = themeOf(img.ownerDocument);
     const override = settings.imageBackgroundOverrides[identity.key] ?? null;
+    return {
+      mode, identity, theme, moduleEnabled: settings[mode].modules.images, settings: settings[mode].imageBackground,
+      override, hashHint, rawSrc: identity.rawLinkOrSrc,
+    };
+  }
+
+  inspectImage(img: HTMLImageElement): ImageInspectionInfo | null {
+    const context = this.imageContext(img);
+    if (!context) return null;
+    const { identity, mode, theme, override, hashHint } = context;
     const measurement = this.analyze(img);
-    const effective = resolveEffectiveImageBackground({
-      theme, moduleEnabled: settings[mode].modules.images, settings: settings[mode].imageBackground,
-      override, hashHint, ...measurement, rawSrc: identity.rawLinkOrSrc,
-    });
+    const effective = resolveEffectiveImageBackground({ ...context, ...measurement });
     return {
       key: identity.key, label: identity.label, previewSrc: img.currentSrc || img.src,
       mode, theme, override, hashHint, ...measurement, effective,
@@ -347,7 +369,15 @@ export class ImageBackgroundController {
   }
 
   private update(img: HTMLImageElement): void {
-    const effective = this.inspectImage(img)?.effective ?? NONE;
+    const context = this.imageContext(img);
+    let effective = NONE;
+    if (context?.moduleEnabled) {
+      const { override, hashHint, settings, theme } = context;
+      const detect = !override && !hashHint && settings.enabled && settings[theme].preset !== "off";
+      effective = resolveEffectiveImageBackground(detect
+        ? { ...context, ...this.analyze(img) }
+        : { ...context, analysisStatus: "pending" });
+    }
     const state = effective.state === "none" || !effective.color ? null : effective.state;
     if (img.getAttribute(ATTRIBUTE) === state && img.style.getPropertyValue(COLOR) === (effective.color ?? "")) return;
     if (state && effective.color) {
@@ -426,6 +456,5 @@ export class ImageBackgroundController {
     if (this.measureFrame !== null) cancelAnimationFrame(this.measureFrame);
     this.measureFrame = null;
     this.cache.clear();
-    this.noteImageRecords.clear();
   }
 }

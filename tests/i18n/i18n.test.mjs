@@ -75,22 +75,9 @@ test("missing or empty translations fall back to English, including templates", 
   assert.equal(t("headings.top", { level: "H2" }), "Space above H2");
 });
 
-test("import failures expose stable codes and localized notices instead of raw exceptions", () => {
-  const cases = [
-    ["{", "invalidJson"],
-    ["null", "invalidRoot"],
-    ["[]", "invalidRoot"],
-    ["42", "invalidRoot"],
-    ["{}", "unsupportedVersion"],
-    ['{"schemaVersion":4}', "unsupportedVersion"],
-  ];
-  for (const [source, code] of cases) {
-    let captured;
-    assert.throws(() => parseSettingsJson(source), (error) => {
-      captured = error;
-      return error instanceof SettingsImportError && error.code === code;
-    });
-    if (code === "invalidJson") assert.ok(captured.originalError instanceof SyntaxError);
+test("import failures expose localized notices instead of raw exceptions", () => {
+  for (const code of ["invalidJson", "invalidRoot", "unsupportedVersion"]) {
+    const captured = new SettingsImportError(code);
     for (const locale of Object.keys(dictionaries)) {
       const t = translatorForLocale(locale);
       const notice = formatImportError(captured, t);

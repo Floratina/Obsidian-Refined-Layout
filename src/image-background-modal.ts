@@ -48,22 +48,29 @@ export class ImageBackgroundOverrideModal extends Modal {
       attr: { src: info.previewSrc, alt: info.label },
     });
 
+    const bgSettings = this.plugin.getImageBackground(info.mode);
     const statusText = info.override !== null
       ? t("imageBg.statusOverride")
       : info.hashHint !== null
         ? t("imageBg.statusHashHint")
-        : info.analysisStatus === "cors-blocked"
-          ? t("imageBg.statusCors")
-          : info.effective.state === "detected"
-            ? t("imageBg.statusAutoDetected")
-            : t("imageBg.statusAutoNone");
+        : !this.plugin.settings[info.mode].modules.images
+          || !bgSettings.enabled
+          || bgSettings[info.theme].preset === "off"
+          ? t("imageBg.statusDisabled")
+          : info.analysisStatus === "pending"
+            ? t("imageBg.statusPending")
+            : info.analysisStatus === "cors-blocked"
+              ? t(bgSettings.corsFallback.preset === "off" ? "imageBg.statusCorsOff" : "imageBg.statusCors")
+              : info.effective.state === "detected"
+                ? t("imageBg.statusAutoDetected")
+                : t("imageBg.statusAutoNone");
     previewSection.createDiv({ cls: "rl-image-bg-status", text: statusText });
 
     const updatePreview = (): void => {
       const effective = selectedPreset === "auto"
         ? resolveEffectiveImageBackground({
             theme: info.theme,
-            moduleEnabled: true,
+            moduleEnabled: this.plugin.settings[info.mode].modules.images,
             settings: this.plugin.getImageBackground(info.mode),
             override: null,
             hashHint: info.hashHint,

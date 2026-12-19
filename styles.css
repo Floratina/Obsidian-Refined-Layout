@@ -1,5 +1,5 @@
 /*
- * Refined Layout 1.0.2
+ * Refined Layout
  * Production styles are intentionally free of arithmetic expressions.
  * Runtime values are supplied by the plugin through --rl-* properties.
  */
@@ -2234,7 +2234,7 @@ body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 .
   padding-top: var(--rl-edit-heading-gap-body-list-em) !important;
 }
 
-body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 .cm-content > [class*="HyperMD-header"] + [class*="HyperMD-quote"]:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 .cm-content > [class*="HyperMD-header"]:not([class*="HyperMD-quote"]) + [class*="HyperMD-quote"]:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   padding-top: var(--rl-edit-heading-gap-body-quote-em) !important;
 }
 
@@ -2273,28 +2273,47 @@ body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 .
 }
 
 /* Callout context in Live Preview. */
-body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > .cm-line:has(> br:only-child):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > [class*="HyperMD-header"] + .cm-line:has(> br:only-child):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   line-height: var(--rl-edit-heading-gap-callout-empty-line-em) !important;
 }
 
-body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > [class*="HyperMD-header"] + .cm-line:not(:has(> br:only-child)):not([class*="HyperMD"]):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > [class*="HyperMD-header"] + .cm-line:not(:has(> br:only-child)):not([class*="HyperMD"]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   padding-top: var(--rl-edit-heading-gap-callout-paragraph-px) !important;
 }
 
-body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > [class*="HyperMD-header"] + [class*="HyperMD-list-line"]:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > :is(h1, h2, h3, h4, h5, h6) + p:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+  margin-block-start: var(--rl-edit-heading-gap-callout-paragraph-px) !important;
+}
+
+body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > [class*="HyperMD-header"] + [class*="HyperMD-list-line"]:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   padding-top: var(--rl-edit-heading-gap-callout-list-px) !important;
 }
 
-body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > [class*="HyperMD-header"] + [class*="HyperMD-quote"]:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > :is(h1, h2, h3, h4, h5, h6) + :is(ul, ol):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+  margin-block-start: var(--rl-edit-heading-gap-callout-list-px) !important;
+}
+
+body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > [class*="HyperMD-header"] + [class*="HyperMD-quote"]:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   padding-top: var(--rl-edit-heading-gap-callout-quote-px) !important;
 }
 
-body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > [class*="HyperMD-header"] + .HyperMD-codeblock-begin:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > :is(h1, h2, h3, h4, h5, h6) + blockquote:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+  margin-block-start: var(--rl-edit-heading-gap-callout-quote-px) !important;
+}
+
+body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > [class*="HyperMD-header"] + .HyperMD-codeblock-begin:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   padding-top: var(--rl-edit-heading-gap-callout-code-px) !important;
 }
 
-body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > [class*="HyperMD-header"] + .cm-table-widget:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
-  margin-block-start: var(--rl-edit-heading-gap-callout-table-px) !important;
+body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > :is(h1, h2, h3, h4, h5, h6) + pre:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+  margin-block-start: var(--rl-edit-heading-gap-callout-code-px) !important;
+}
+
+body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > [class*="HyperMD-header"] + .cm-table-widget:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
+body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > :is(h1, h2, h3, h4, h5, h6) + table:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
+body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > :is(h1, h2, h3, h4, h5, h6) + :is(.table-wrapper, .el-table) > table:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
+body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > :is(h1, h2, h3, h4, h5, h6) + .cm-table-widget table:not(table *):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+  margin-top: var(--rl-edit-heading-gap-callout-table-px) !important;
 }
 
 body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > [class*="HyperMD-header"] + .image-embed:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
@@ -2323,7 +2342,7 @@ body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 .
   line-height: var(--rl-edit-heading-gap-blockquote-empty-line-em) !important;
 }
 
-body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 .cm-content > [class*="HyperMD-header"][class*="HyperMD-quote"] + [class*="HyperMD-quote"]:not([class*="HyperMD-header"]):not([class*="HyperMD-list-line"]):not([class*="HyperMD-codeblock"]):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 .cm-content > [class*="HyperMD-header"][class*="HyperMD-quote"] + [class*="HyperMD-quote"]:not([class*="HyperMD-header"]):not([class*="HyperMD-list-line"]):not([class*="HyperMD-codeblock"]):not(:has(> br:only-child)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   padding-top: var(--rl-edit-heading-gap-blockquote-paragraph-px) !important;
 }
 
@@ -2331,7 +2350,11 @@ body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 .
   padding-top: var(--rl-edit-heading-gap-blockquote-list-px) !important;
 }
 
-body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 .cm-content > [class*="HyperMD-header"][class*="HyperMD-quote"] + [class*="HyperMD-quote"]:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 .cm-content > [class*="HyperMD-header"].HyperMD-quote-1 + .HyperMD-quote-2:not([class*="HyperMD-header"]):not([class*="HyperMD-list-line"]):not([class*="HyperMD-codeblock"]):not(:has(> br:only-child)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
+body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 .cm-content > [class*="HyperMD-header"].HyperMD-quote-2 + .HyperMD-quote-3:not([class*="HyperMD-header"]):not([class*="HyperMD-list-line"]):not([class*="HyperMD-codeblock"]):not(:has(> br:only-child)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
+body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 .cm-content > [class*="HyperMD-header"].HyperMD-quote-3 + .HyperMD-quote-4:not([class*="HyperMD-header"]):not([class*="HyperMD-list-line"]):not([class*="HyperMD-codeblock"]):not(:has(> br:only-child)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
+body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 .cm-content > [class*="HyperMD-header"].HyperMD-quote-4 + .HyperMD-quote-5:not([class*="HyperMD-header"]):not([class*="HyperMD-list-line"]):not([class*="HyperMD-codeblock"]):not(:has(> br:only-child)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
+body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 .cm-content > [class*="HyperMD-header"].HyperMD-quote-5 + .HyperMD-quote-6:not([class*="HyperMD-header"]):not([class*="HyperMD-list-line"]):not([class*="HyperMD-codeblock"]):not(:has(> br:only-child)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   padding-top: var(--rl-edit-heading-gap-blockquote-quote-px) !important;
 }
 
@@ -2442,27 +2465,35 @@ body.refined-layout-enabled.rl-read-heading-gaps .markdown-preview-view.markdown
 }
 
 /* Reading view: Quote context. */
-body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .el-blockquote > :is(h1, h2, h3, h4, h5, h6) + p:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .el-blockquote > :is(h1, h2, h3, h4, h5, h6) + p:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
+body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .el-blockquote > blockquote > :is(h1, h2, h3, h4, h5, h6) + p:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   margin-top: var(--rl-read-heading-gap-blockquote-paragraph-px) !important;
 }
 
-body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .el-blockquote > :is(h1, h2, h3, h4, h5, h6) + :is(ul, ol):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .el-blockquote > :is(h1, h2, h3, h4, h5, h6) + :is(ul, ol):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
+body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .el-blockquote > blockquote > :is(h1, h2, h3, h4, h5, h6) + :is(ul, ol):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   margin-top: var(--rl-read-heading-gap-blockquote-list-px) !important;
 }
 
-body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .el-blockquote > :is(h1, h2, h3, h4, h5, h6) + blockquote:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .el-blockquote > :is(h1, h2, h3, h4, h5, h6) + blockquote:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
+body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .el-blockquote > blockquote > :is(h1, h2, h3, h4, h5, h6) + blockquote:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   margin-top: var(--rl-read-heading-gap-blockquote-quote-px) !important;
 }
 
-body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .el-blockquote > :is(h1, h2, h3, h4, h5, h6) + pre:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .el-blockquote > :is(h1, h2, h3, h4, h5, h6) + pre:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
+body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .el-blockquote > blockquote > :is(h1, h2, h3, h4, h5, h6) + pre:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   margin-top: var(--rl-read-heading-gap-blockquote-code-px) !important;
 }
 
-body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .el-blockquote > :is(h1, h2, h3, h4, h5, h6) + table:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .el-blockquote > :is(h1, h2, h3, h4, h5, h6) + table:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
+body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .el-blockquote > :is(h1, h2, h3, h4, h5, h6) + :is(.table-wrapper, .el-table) > table:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
+body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .el-blockquote > blockquote > :is(h1, h2, h3, h4, h5, h6) + table:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
+body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .el-blockquote > blockquote > :is(h1, h2, h3, h4, h5, h6) + :is(.table-wrapper, .el-table) > table:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   margin-top: var(--rl-read-heading-gap-blockquote-table-px) !important;
 }
 
-body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .el-blockquote > :is(h1, h2, h3, h4, h5, h6) + p:has(> img[src]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .el-blockquote > :is(h1, h2, h3, h4, h5, h6) + :is(.image-embed, p:has(> :is(img[src], .image-embed))):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
+body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .el-blockquote > blockquote > :is(h1, h2, h3, h4, h5, h6) + :is(.image-embed, p:has(> :is(img[src], .image-embed))):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   margin-top: var(--rl-read-heading-gap-blockquote-image-px) !important;
 }
 
@@ -2471,7 +2502,8 @@ body.refined-layout-enabled.rl-read-heading-gaps.rl-read-media .markdown-preview
   margin-top: var(--rl-read-heading-gap-blockquote-video-px) !important;
 }
 
-body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .el-blockquote > :is(h1, h2, h3, h4, h5, h6) + .callout:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .el-blockquote > :is(h1, h2, h3, h4, h5, h6) + .callout:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
+body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .el-blockquote > blockquote > :is(h1, h2, h3, h4, h5, h6) + .callout:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   margin-top: var(--rl-read-heading-gap-blockquote-callout-px) !important;
 }
 
@@ -2707,6 +2739,13 @@ body.refined-layout-enabled.rl-read-code-blocks .markdown-rendered code[class*="
   gap: var(--size-4-3, 12px);
 }
 
+.refined-layout-settings.rl-settings-infobox-group .setting-item.rl-settings-infobox-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--size-4-2, 8px);
+}
+
 .refined-layout-settings.rl-settings-mode-group,
 .refined-layout-settings.rl-settings-module-group,
 .refined-layout-settings.rl-settings-subtabs-group,
@@ -2726,7 +2765,11 @@ body.refined-layout-enabled.rl-read-code-blocks .markdown-rendered code[class*="
   margin-bottom: var(--size-4-3, 12px);
 }
 
-.refined-layout-settings.rl-settings-infobox-group {
+.refined-layout-settings.rl-settings-infobox-group.rl-settings-infobox-top {
+  margin-bottom: var(--size-4-3, 12px);
+}
+
+.refined-layout-settings.rl-settings-infobox-group.rl-settings-infobox-bottom {
   margin-top: var(--size-4-3, 12px);
 }
 
@@ -3367,21 +3410,40 @@ body.refined-layout-enabled.rl-read-code-blocks .markdown-rendered code[class*="
 .refined-layout-settings .callout.rl-settings-infobox {
   display: flex;
   align-items: flex-start;
-  gap: var(--size-4-2, 8px);
+  gap: 8px;
   margin: 0;
-  padding: var(--size-4-3, 12px) var(--setting-items-padding-x, 16px);
+  padding: 8px 12px;
   border-radius: var(--setting-items-radius, var(--callout-radius, 8px));
+  font-size: var(--font-ui-small, 13px);
+  line-height: 1.45;
   mix-blend-mode: normal;
 }
 
 .refined-layout-settings .rl-settings-infobox .callout-icon {
-  margin-top: 2px;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  height: 1.45em;
+  margin: 0;
+  padding: 0;
+}
+
+@supports (height: 1lh) {
+  .refined-layout-settings .rl-settings-infobox .callout-icon {
+    height: 1lh;
+  }
+}
+
+.refined-layout-settings .rl-settings-infobox .callout-icon svg {
+  display: block;
+  width: 15px;
+  height: 15px;
 }
 
 .refined-layout-settings .rl-settings-infobox-content {
+  min-width: 0;
   color: var(--text-normal);
-  font-size: var(--font-ui-small, 13px);
-  line-height: var(--line-height-normal, 1.5);
 }
 
 .refined-layout-settings .rl-image-bg-hex {

@@ -462,14 +462,18 @@ function markFrame(element: HTMLElement, kind: EmbedKind | null): boolean {
 }
 
 export class VideoEmbedClassifier {
-  private observer: MutationObserver | null = null;
+  private readonly observers = new Map<Document, MutationObserver>();
   private measureFrame: number | null = null;
 
   constructor(private readonly requestMeasure?: () => void) {}
 
   start(): void {
-    if (this.observer) return;
-    this.observer = new MutationObserver((records) => {
+    this.attachDocument(document);
+  }
+
+  attachDocument(doc: Document): void {
+    if (this.observers.has(doc)) return;
+    const observer = new MutationObserver((records) => {
       const targets = new Set<HTMLElement>();
       const blocks = new Set<Element>();
       const collect = (node: Node): void => {
@@ -523,15 +527,20 @@ export class VideoEmbedClassifier {
       for (const block of blocks) collect(block);
       if (targets.size) this.update(targets);
     });
-    this.observer.observe(document.body, {
+    observer.observe(doc.body, {
       childList: true, subtree: true, characterData: true, attributes: true, attributeOldValue: true,
       attributeFilter: ["src", "srcdoc", "width", "height", "hidden", "aria-hidden", "controls", "style", "class"],
     });
-    this.refresh();
+    this.observers.set(doc, observer);
+    this.refresh(doc);
   }
 
-  refresh(): void {
-    if (this.observer) this.update(document.querySelectorAll<HTMLElement>(TARGETS));
+  refresh(doc?: Document): void {
+    if (!doc) {
+      for (const attached of this.observers.keys()) this.refresh(attached);
+      return;
+    }
+    if (this.observers.has(doc)) this.update(doc.querySelectorAll<HTMLElement>(TARGETS));
   }
 
   private update(targets: Iterable<HTMLElement>): void {
@@ -566,11 +575,17 @@ export class VideoEmbedClassifier {
   }
 
   stop(): void {
-    this.observer?.disconnect();
-    this.observer = null;
+    for (const doc of this.observers.keys()) this.detachDocument(doc);
     if (this.measureFrame !== null) cancelAnimationFrame(this.measureFrame);
     this.measureFrame = null;
-    for (const element of document.querySelectorAll<HTMLElement>(TARGETS)) {
+  }
+
+  detachDocument(doc: Document): void {
+    const observer = this.observers.get(doc);
+    if (!observer) return;
+    observer.disconnect();
+    this.observers.delete(doc);
+    for (const element of doc.querySelectorAll<HTMLElement>(TARGETS)) {
       if (element.tagName === "IFRAME") markFrame(element, null);
       attribute(element, AUDIO, null);
       attribute(element, WRAPPER, null);

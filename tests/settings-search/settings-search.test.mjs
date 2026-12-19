@@ -10,6 +10,7 @@ const result = await build({
     contents: `export * from "./src/settings-catalog";
       export * from "./src/settings";
       export * from "./src/settings-tab";
+      export * from "./src/settings-tabs-ui";
       export * from "./src/i18n/core";
       export { default as LayoutPlugin } from "./src/main";
       export { PluginSettingTab, Setting, SettingGroup, Notice, Modal, setHostApiVersion, createMockDocument } from "obsidian";`,
@@ -81,6 +82,7 @@ const result = await build({
         export function createMockDocument() {
           const listeners = new Map();
           const doc = {
+            listenerCount(type) { return listeners.get(type)?.size ?? 0; },
             defaultView: {
               focused: null,
               setTimeout: globalThis.setTimeout.bind(globalThis),
@@ -240,9 +242,12 @@ const result = await build({
           setDisabled(value) { this.disabled = value; return this; }
           addText(callback) {
             const text = {
-              inputEl: { addClass() {}, disabled: false },
-              setValue(value) { this.value = value; return this; },
-              onChange(fn) { this.change = fn; return this; },
+              inputEl: this.controlEl.createEl("input"),
+              setValue(value) { this.inputEl.value = this.value = value; return this; },
+              onChange(fn) {
+                this.change = value => { this.inputEl.value = value; fn(value); };
+                return this;
+              },
             };
             this.text = text; callback(text); return this;
           }
@@ -308,7 +313,7 @@ const result = await build({
 const {
   SettingsCatalog, getSettingsTabs, cloneDefaultSettings, HEADING_LEVELS,
   translatorForLocale, RefinedLayoutSettingTab, LayoutPlugin, PluginSettingTab, Setting, SettingGroup,
-  Notice, Modal, setHostApiVersion, createMockDocument,
+  Notice, Modal, setHostApiVersion, createMockDocument, createSegmentedControl, createTabsControl,
 } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString("base64")}`);
 
 function numericPaths(value, prefix = []) {
@@ -475,6 +480,7 @@ test("global actions import through the clicked window and reset both views with
   importButton.click();
   const imported = cloneDefaultSettings();
   imported.language = "zh-CN";
+  imported.imageBackgroundOverrides = { "vault:图.png": { preset: "custom", customColor: "#123456" } };
   imported.edit.body.lineHeight = 2.3;
   imported.read.body.lineHeight = 2.7;
   imported.edit.modules.body = false;
@@ -492,6 +498,7 @@ test("global actions import through the clicked window and reset both views with
   const t = translatorForLocale(imported.language);
   assert.equal(Modal.current.title, t("resetAll.title"));
   assert.equal(Modal.current.description, t("resetAll.description"));
+  assert.match(Modal.current.description, /清空.*单图.*背景/);
   assert.deepEqual(plugin.saved, imported, "Opening the confirmation must not reset settings");
   Modal.current.close();
   assert.deepEqual(plugin.settings, imported, "Closing the dialog must keep settings");
@@ -511,6 +518,8 @@ test("global actions import through the clicked window and reset both views with
   const defaults = cloneDefaultSettings();
   defaults.language = imported.language;
   assert.deepEqual(plugin.settings, defaults, "Reset restores both views and retains the language");
+  assert.deepEqual(plugin.saved.imageBackgroundOverrides, {});
+  assert.equal(plugin.saved.language, "zh-CN");
   assert.deepEqual(plugin.saved, defaults);
   assert.equal(tab.updates, 2);
   assert.equal(Notice.messages.at(-1), translatorForLocale(imported.language)("notice.resetAll"));
@@ -521,7 +530,7 @@ test("catalog covers every applicable numeric setting, including all heading lev
   for (const mode of ["edit", "read"]) {
     const unused = mode === "edit"
       ? /^(body\.paragraphSpacingEm|(?:callout|blockquote)\.headings\.h[1-6]\.bottomPx|codeBlock\.margin(?:Top|Bottom)Em)$/
-      : /^(body\.emptyLineHeightEm|headingDecoration\.firstHeading(?:PaddingTop|DecorOffset)Px|callout\.headings\.h[1-6]\.bottomEm|blockquote\.headings\.h[1-6]\.bottomPx|codeBlock\.innerSpacingEm|headingGap\.(?:callout|blockquote)\.emptyLineEm)$/;
+      : /^(body\.emptyLineHeightEm|headingDecoration\.firstHeading(?:PaddingTop|DecorOffset)Px|callout\.headings\.h[1-6]\.bottomEm|blockquote\.headings\.h[1-6]\.bottomPx|codeBlock\.innerSpacingEm|headingGap\.(?:body|callout|blockquote)\.emptyLineEm)$/;
     const expected = numericPaths(defaults[mode]).filter((path) => !unused.test(path)).sort();
     const fields = fieldsFor(mode);
     const numberFields = fields.filter((field) => !field.kind || field.kind === "number");
@@ -728,15 +737,193 @@ test("language refresh rebuilds translated search entries, preserves navigation 
   }
 });
 
-test("Mermaid landscape minimum width stays active below 1.15 and shows a localized infobox while disabled on 1.15+", () => {
+test("only the five designated groups provide contextual help above their headings", () => {
+  const { tab } = fixture();
+  const t = translatorForLocale("en");
+  const pages = getCategoryPages(tab);
+  const expected = [
+    ["body.list", t("list.groupDesc")],
+    ["headingDecoration.appearance", t("decoration.groupDesc")],
+    ["image.embeds", t("embeds.groupDesc")],
+    ["image.imageBackground", t("imageBg.groupDesc")],
+    ["mermaid.mermaid", t("mermaid.groupDesc")],
+  ];
+  for (const mode of ["edit", "read"]) {
+    const catalog = new SettingsCatalog(t, mode);
+    const help = getSettingsTabs(t).flatMap(tabDef => catalog.build(tabDef)
+      .filter(group => group.infoBoxes !== undefined || group.footerInfoBoxes !== undefined)
+      .map(group => [`${tabDef.id}.${group.id}`, { infoBoxes: group.infoBoxes, footerInfoBoxes: group.footerInfoBoxes }]));
+    assert.deepEqual(help, expected.map(([id, message]) => [id, { infoBoxes: [message], footerInfoBoxes: undefined }]), mode);
+
+    for (const [id, message] of expected) {
+      const [tabId, groupId] = id.split(".");
+      const page = pages.find(p => p.id === tabId);
+      const groups = getModeGroups(page, mode);
+      const groupTitle = catalog.build(getSettingsTabs(t).find(def => def.id === tabId))
+        .find(group => group.id === groupId).title;
+      const fieldIdx = groups.findIndex(group => group.heading === groupTitle);
+      assert.ok(fieldIdx > 0, `${mode}.${id} should follow its top infobox`);
+      const topGroup = groups[fieldIdx - 1];
+      assert.ok(topGroup.cls?.includes("rl-settings-infobox-top"), `${mode}.${id} top class`);
+      const boxes = renderField(topGroup.items[0]).settingEl.children;
+      assert.deepEqual(boxes.map(box => box.children[1].text), [message], `${mode}.${id}`);
+    }
+  }
+});
+
+test("empty, whitespace and out-of-range inputs leave a zero-capable field unchanged and revert on blur", () => {
+  const { plugin, tab } = fixture();
+  const page = getCategoryPages(tab).find(p => p.id === "image");
+  const { item } = nativeFields(getModeGroups(page, "edit")).find(({ item }) => item.aliases?.at(-1) === "image radiusPx");
+  const { text } = renderField(item);
+  text.change("17.5");
+  assert.equal(plugin.saved.edit.image.radiusPx, 17.5);
+  for (const raw of ["", " \t ", "-1", "129"]) {
+    const before = plugin.saved;
+    text.change(raw);
+    assert.equal(plugin.settings.edit.image.radiusPx, 17.5);
+    assert.equal(plugin.saved, before, `Unexpected save: ${JSON.stringify(raw)}`);
+    text.inputEl.dispatchEvent({ type: "blur" });
+    assert.equal(text.inputEl.value, "17.5");
+  }
+  text.change("0");
+  assert.equal(plugin.saved.edit.image.radiusPx, 0);
+});
+
+test("rendered numeric controls distinguish CM6 padding from signed margins and offsets", () => {
+  const { tab } = fixture();
+  const pages = getCategoryPages(tab);
+  for (const mode of ["edit", "read"]) {
+    const fields = new Map(pages.flatMap(page => nativeFields(getModeGroups(page, mode)))
+      .filter(({ item }) => item.aliases).map(({ item }) => [item.aliases.at(-1), item]));
+    const check = (path, min) => {
+      const item = fields.get(path.replaceAll(".", " "));
+      assert.ok(item, `${mode}.${path}`);
+      assert.equal(renderField(item).text.inputEl.min, String(min), `${mode}.${path}`);
+    };
+    check("headingDecoration.leftPx", -64);
+    check("headingDecoration.marginRightPx", -64);
+    check("callout.paragraphSpacingEm", -5);
+    check("blockquote.paragraphSpacingEm", mode === "edit" ? 0 : -5);
+    if (mode === "read") check("body.paragraphSpacingEm", -5);
+    for (const edge of ["Top", "Bottom"]) {
+      check(`image.margin${edge}Px`, -64);
+      check(`callout.table.spacing${edge}Px`, -64);
+      check(`blockquote.table.spacing${edge}Px`, -64);
+      check(`table.spacing${edge}Px`, mode === "edit" ? 0 : -64);
+    }
+    for (const key of ["paragraph", "list", "quote", "code", "table", "image", "video", "callout"]) {
+      check(`headingGap.callout.${key}Px`, -64);
+    }
+    for (const context of ["body", "blockquote"]) {
+      for (const layer of ["ItemStart", "ItemEnd", "BlockStart", "BlockEnd"]) {
+        check(`${context}.list${layer}Em`, mode === "edit" ? 0 : -5);
+      }
+    }
+    for (const level of HEADING_LEVELS) {
+      for (const edge of ["topEm", "bottomEm"]) {
+        check(`headings.${level}.${edge}`, mode === "edit" ? 0 : -5);
+        check(`blockquote.headings.${level}.${edge}`, mode === "edit" ? 0 : -5);
+      }
+    }
+    for (const key of ["paragraph", "list", "quote", "code", "image"]) {
+      check(`headingGap.body.${key}Em`, mode === "edit" ? 0 : -5);
+      if (key !== "image") check(`headingGap.blockquote.${key}Px`, mode === "edit" ? 0 : -64);
+    }
+    if (mode === "edit") {
+      for (const context of ["body", "callout", "blockquote"]) check(`headingGap.${context}.emptyLineEm`, 0);
+    } else check("codeBlock.marginTopEm", -5);
+  }
+});
+
+test("list tabs target the fields panel, not its help panel", () => {
+  const { tab } = fixture();
+  const view = renderDeclarativePage(getCategoryPages(tab).find(page => page.id === "body"));
+  try {
+    const list = view.subTabButtons()[1];
+    list.click();
+    const fields = view.visiblePanels()[0].group.groupEl;
+    const help = view.groups.find(({ def, group }) => def.cls?.includes("rl-settings-infobox-group") && !group.groupEl.hidden);
+    assert.ok(fields.id && help.group.groupEl.id);
+    assert.notEqual(help.group.groupEl.id, fields.id);
+    assert.equal(list.getAttribute("aria-controls"), fields.id);
+  } finally {
+    view.cleanupAll();
+  }
+});
+
+test("fields sharing a panel retain one registration until its last field unmounts", () => {
+  const { tab } = fixture();
+  const page = getCategoryPages(tab).find(p => p.id === "body");
+  const def = getModeGroups(page, "edit").find(group => group.heading && group.items.length >= 2);
+  const host = createMockDocument().createElement("div");
+  const group = new SettingGroup(host).addClass(...def.cls.split(/\s+/));
+  const [first, second] = def.items.slice(0, 2).map(item => item.render(new Setting(group.listEl), group));
+  const controller = tab.controllersByHost.get(host);
+  assert.equal(controller.panels.size, 1);
+  assert.ok(controller.panels.has(group.groupEl));
+  first();
+  assert.ok(controller.panels.has(group.groupEl));
+  assert.equal(tab.controllersByHost.get(host), controller);
+  second();
+  assert.equal(controller.panels.size, 0);
+  assert.equal(tab.controllersByHost.has(host), false);
+});
+
+test("segmented controls and tabs share focus listeners until the last control is destroyed", () => {
+  const doc = createMockDocument();
+  const options = { container: doc.createElement("div"), ariaLabel: "Mode", value: "edit",
+    items: [{ value: "edit", label: "Edit" }, { value: "read", label: "Read" }], onChange() {} };
+  const counts = () => ["keydown", "pointerdown", "mousedown"].map(type => doc.listenerCount(type));
+  const segmented = createSegmentedControl(options);
+  const tabs = createTabsControl({ ...options, variant: "line", size: "sm" });
+  assert.deepEqual(counts(), [1, 1, 1]);
+  segmented.destroy();
+  assert.deepEqual(counts(), [1, 1, 1]);
+  tabs.destroy();
+  assert.deepEqual(counts(), [0, 0, 0]);
+  const next = createSegmentedControl(options);
+  assert.deepEqual(counts(), [1, 1, 1]);
+  next.destroy();
+  assert.deepEqual(counts(), [0, 0, 0]);
+});
+
+function assertMermaidHelp(modeGroups, topMessages, bottomMessages = []) {
+  const infoGroups = modeGroups.filter(group => group.cls?.includes("rl-settings-infobox-group"));
+  const fieldIdx = modeGroups.findIndex(group => group.heading && !group.cls?.includes("rl-settings-infobox-group"));
+  const expectedCount = (topMessages.length ? 1 : 0) + (bottomMessages.length ? 1 : 0);
+  assert.equal(infoGroups.length, expectedCount);
+
+  const checkBoxes = (group, messages, slot) => {
+    assert.ok(group.cls?.includes(`rl-settings-infobox-${slot}`), `Expected ${slot} infobox class`);
+    const boxes = renderField(group.items[0]).settingEl.children;
+    assert.deepEqual(boxes.map(box => box.children[1].text), messages);
+    for (const box of boxes) {
+      assert.equal(box.attr["data-callout"], "info");
+      assert.equal(box.children[0].icon, "lucide-info");
+    }
+  };
+
+  if (topMessages.length) {
+    assert.equal(modeGroups.indexOf(infoGroups[0]), fieldIdx - 1, "Top infobox must precede Mermaid fields");
+    checkBoxes(infoGroups[0], topMessages, "top");
+  }
+  if (bottomMessages.length) {
+    const bottomGroup = infoGroups[topMessages.length ? 1 : 0];
+    assert.equal(modeGroups.indexOf(bottomGroup), fieldIdx + 1, "Disabled notice must follow Mermaid fields");
+    checkBoxes(bottomGroup, bottomMessages, "bottom");
+  }
+}
+
+test("Mermaid explains sizing above the card and places the 1.15+ disabled-width notice below it", () => {
   const { plugin, tab } = fixture();
   try {
     setHostApiVersion("1.14.4");
     for (const mode of ["edit", "read"]) {
       const page = getCategoryPages(tab).find((p) => p.id === "mermaid");
       const modeGroups = getModeGroups(page, mode);
+      assertMermaidHelp(modeGroups, [translatorForLocale("en")("mermaid.groupDesc")]);
       const mermaidItems = nativeFields(modeGroups);
-      assert.equal(mermaidItems.filter(({ item }) => item.searchable === false).length, 0, "No infobox below 1.15");
       const landscape = mermaidItems.find(({ item }) => item.aliases?.at(-1) === "mermaid landscapeMinWidthPx");
       const setting = renderField(landscape.item);
       assert.equal(setting.disabled, false);
@@ -751,7 +938,8 @@ test("Mermaid landscape minimum width stays active below 1.15 and shows a locali
       const t = translatorForLocale(locale);
       const page = getCategoryPages(tab).find((p) => p.id === "mermaid");
       for (const mode of ["edit", "read"]) {
-        const mermaidItems = nativeFields(getModeGroups(page, mode, locale));
+        const modeGroups = getModeGroups(page, mode, locale);
+        const mermaidItems = nativeFields(modeGroups);
         const portrait = mermaidItems.find(({ item }) => item.aliases?.at(-1) === "mermaid portraitMaxWidthPct");
         assert.equal(renderField(portrait.item).disabled, false);
 
@@ -762,16 +950,25 @@ test("Mermaid landscape minimum width stays active below 1.15 and shows a locali
         landscapeSetting.text.change("640");
         assert.equal(plugin.settings[mode].mermaid.landscapeMinWidthPx, 520, "Disabled input must not mutate settings");
 
-        const infoBoxes = mermaidItems.filter(({ item }) => item.searchable === false);
-        assert.equal(infoBoxes.length, 1);
-        const infoSetting = renderField(infoBoxes[0].item);
-        assert.equal(infoSetting.settingEl.children.length, 1);
-        const callout = infoSetting.settingEl.children[0];
-        assert.equal(callout.cls, "callout rl-settings-infobox");
-        assert.equal(callout.attr["data-callout"], "info");
-        assert.equal(callout.children[0].icon, "lucide-info");
-        assert.equal(callout.children[1].text, t("mermaid.landscapeWidthDisabledNotice"));
+        assertMermaidHelp(modeGroups, [t("mermaid.groupDesc")], [t("mermaid.landscapeWidthDisabledNotice")]);
       }
+    }
+
+    const mermaidView = renderDeclarativePage(getCategoryPages(tab).find(p => p.id === "mermaid"));
+    try {
+      const visible = mermaidView.groups
+        .filter(({ def, group }) => def.cls?.includes("rl-settings-panel") && !group.groupEl.hidden)
+        .map(({ group }) => group.groupEl);
+      assert.equal(visible.length, 3);
+      const ids = visible.map(el => el.id);
+      assert.equal(new Set(ids).size, 3, "Top infobox, fields, and bottom infobox must have distinct DOM IDs");
+      assert.ok(ids[0].endsWith("-info-top"));
+      assert.ok(!ids[1].includes("-info-"));
+      assert.ok(ids[2].endsWith("-info-bottom"));
+      const controller = mermaidView.groups.map(({ group }) => tab.controllersByHost.get(group.groupEl.parentElement)).find(Boolean);
+      assert.equal(controller.findPanelId("edit", "mermaid"), ids[1]);
+    } finally {
+      mermaidView.cleanupAll();
     }
   } finally {
     setHostApiVersion("1.14.4");
@@ -869,7 +1066,7 @@ for (const mode of ["edit", "read"]) {
     assert.equal(t("tabs.image"), "Embedded content");
     const pages = getCategoryPages(tab);
     const page = pages.find((p) => p.id === "image");
-    const groups = getModeGroups(page, mode);
+    const groups = getModeGroups(page, mode).filter(group => !group.cls.includes("rl-settings-infobox-group"));
     assert.deepEqual(groups.map((group) => group.heading), [t("image.group"), t("embeds.group"), t("imageBg.group")]);
     const [body, switches, imageBgGroup] = groups;
     const aliases = (group) => group.items.map((item) => item.aliases.at(-1));

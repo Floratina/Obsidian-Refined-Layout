@@ -4,7 +4,7 @@
 
 ## 本地检查与开发
 
-`npm run check` 会依次运行代码检查、CSS 检查、多语言测试、设置搜索测试、TypeScript 类型检查和生产构建。生成的 `main.js` 留在开发目录，不同步到 Obsidian。
+`npm run check` 会依次运行代码检查（ESLint 与 Stylelint）、CSS 检查、Mermaid 测试、设置迁移与范围测试、多语言测试、设置搜索测试、空行导航测试、视频与嵌入内容测试、更新说明测试、图片背景测试以及无同步 TypeScript 类型检查与生产构建。生成的 `main.js` 留在开发目录，不同步到 Obsidian。
 
 - `npm run build -- --no-sync`：仅进行类型检查和生产构建，不同步插件运行文件。
 - `npm run build`：生产构建后，将 `main.js`、`styles.css`、`manifest.json` 同步到构建配置指定的本地插件目录。

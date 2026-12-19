@@ -79,6 +79,8 @@ Body images, embedded videos, music/audio cards, and other standalone embeds sha
 - **Video, audio & local media** (enabled by default): Covers local video (`![[video.mp4]]`, `<video>`) and local audio (`![[audio.mp3]]`, `<audio controls>`), Obsidian external video embeds, common video platform `<iframe>` embeds (YouTube, Bilibili, Vimeo, Twitch, Niconico, etc.), and common music/podcast platform `<iframe>` embeds (Spotify, Apple Music, Apple Podcasts, SoundCloud, Bandcamp, NetEase Cloud Music, QQ Music, TIDAL, Deezer, Mixcloud, Audiomack, and common podcast players). Video iframes scale by aspect ratio (preserving valid explicit dimensions, or falling back to 16:9); music and podcast cards preserve native height and respect platform width caps (such as Apple Music's `max-width`), fixed-width compact players, and inline corner radii (such as Spotify's `border-radius`; 0 leaves unrounded cards untouched). Native `<audio controls>` bars keep their browser styling without forced outer radii.
 - **Other standalone embeds** (disabled by default): Applies horizontal centering, the shared maximum width cap (without stretching narrower cards), corner radius (respecting inline radii; 0 leaves unrounded cards untouched), and vertical spacing to other standalone web `<iframe>` embeds (maps, calendars, posts, web documents, etc.). Inline mixed content, multi-column layouts, hidden frames, and Obsidian note/PDF/Canvas embeds are left untouched.
 
+- **Transparent image background**: Automatically detects transparent images (including SVG files) and adds a backdrop when foreground details blend into the current theme background. Dark mode, light mode, and CORS-blocked external image fallback colors can be configured separately, and individual images can be overridden via the right-click menu or `#no-bg` / `#light-bg` link hints. Backdrops also sync with the native fullscreen lightbox.
+
 In Live Preview Mode, embedded content spacing is controlled separately from actual blank lines in the Markdown: adjust space around images and enabled embed cards in the Embedded content section, and adjust blank line height in the Body Text and Lists section. Embedded content inside callouts uses its dedicated settings.
 
 ### Tables
@@ -105,16 +107,16 @@ Mermaid generates flowcharts and other diagrams from text syntax. The plugin use
 
 Once the plugin is enabled, open **Refined Layout** in Obsidian’s settings.
 
-1. Select Live Preview Mode or reading mode you want to configure.
-2. Open the relevant section, enable modules as needed, and adjust the values.
+1. Open a category page and switch between **Editing view** and **Reading view** at the top of the page.
+2. Enable modules as needed and adjust the values.
 3. Return to your note to see the result. Changes apply immediately and are saved automatically.
 
-Module toggles and layout values are independent for the two modes. Some settings also differ between modes because Live Preview Mode and reading mode have different structures.
+Module toggles and layout values are independent for the two modes, while the selected view is shared across category pages. Some settings also differ between modes because Live Preview Mode and reading mode have different structures.
 
 ### Restoring Defaults and Moving Settings
 
 - **Reset section**: Restore only the settings for the current section.
-- **Reset all**: Restore both Live Preview Mode and reading mode configurations, including all module toggles, while keeping your interface language choice.
+- **Reset all**: Restore both Live Preview Mode and reading mode configurations, reset all module toggles, and clear all custom per-image backgrounds, while keeping your interface language choice.
 - **Export settings**: Save the complete configuration for both modes as a JSON file for backup or transfer.
 - **Import settings**: Read settings from a JSON file and replace the current configuration immediately after a successful import. Export a backup first if you want to keep your existing settings.
 
@@ -124,9 +126,9 @@ The settings page supports following Obsidian’s language, Simplified Chinese, 
 
 ### Settings Search
 
-Language, import/export, and reset controls are on the settings home page. Switch between **Live Preview Mode** (labelled **Editing view** in settings) and **Reading view**, then open a category to edit its settings. Navigation has only two levels, and each view keeps its own values and module switches.
+Language, import/export, changelog, and reset controls are on the settings home page alongside ten unified category entries. Inside each category page, switch between **Editing view** and **Reading view** at the top; navigation has only two levels, and each view keeps its own values and module switches.
 
-On Obsidian 1.13 or later, native settings search covers the currently selected view, including all H1–H6 levels. Switching the view on the home page updates both category contents and search results. Earlier supported versions use the same two-level layout without native settings search.
+On Obsidian 1.13 or later, native settings search indexes both views at once (including all H1–H6 levels) and labels each result with its view. Earlier supported versions use the same two-level layout without native settings search.
 
 ## Scope and Compatibility
 

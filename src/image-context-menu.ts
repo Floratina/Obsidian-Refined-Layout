@@ -44,6 +44,8 @@ export class ImageContextMenu {
       ?? target.closest(".image-embed, .image-wrapper")?.querySelector<HTMLImageElement>("img[src]")
       ?? null;
     if (!this.plugin.isEligibleNoteImage(img)) return;
+    const mode = img.closest(".markdown-source-view.mod-cm6") ? "edit" : "read";
+    if (!this.plugin.settings[mode].modules.images) return;
     if (typeof Menu.forEvent !== "function") return;
 
     const menu = Menu.forEvent(evt);

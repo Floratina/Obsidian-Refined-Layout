@@ -62,28 +62,55 @@ interface IndicatorRect {
 
 const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta", "CapsLock"]);
 const documentModality = new WeakMap<Document, boolean>();
-const installedDocs = new WeakSet<Document>();
+const installedDocs = new Map<Document, { count: number; teardown: () => void }>();
 
-function ensureFocusModalityTracking(doc: Document | null | undefined): void {
-  if (!doc || typeof doc.addEventListener !== "function" || installedDocs.has(doc)) {
-    return;
+function ensureFocusModalityTracking(doc: Document | null | undefined): () => void {
+  if (!doc || typeof doc.addEventListener !== "function") {
+    return () => {};
   }
-  installedDocs.add(doc);
-  documentModality.set(doc, false);
-  doc.addEventListener(
-    "keydown",
-    (event) => {
-      if (!MODIFIER_KEYS.has(event.key)) {
-        documentModality.set(doc, true);
+  const existing = installedDocs.get(doc);
+  if (existing) {
+    existing.count++;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      existing.count--;
+      if (existing.count <= 0) {
+        existing.teardown();
       }
-    },
-    true,
-  );
+    };
+  }
+  documentModality.set(doc, false);
+  const markKeyboard = (event: KeyboardEvent) => {
+    if (!MODIFIER_KEYS.has(event.key)) {
+      documentModality.set(doc, true);
+    }
+  };
   const markPointer = () => {
     documentModality.set(doc, false);
   };
+  doc.addEventListener("keydown", markKeyboard, true);
   doc.addEventListener("pointerdown", markPointer, true);
   doc.addEventListener("mousedown", markPointer, true);
+  const teardown = () => {
+    doc.removeEventListener?.("keydown", markKeyboard, true);
+    doc.removeEventListener?.("pointerdown", markPointer, true);
+    doc.removeEventListener?.("mousedown", markPointer, true);
+    installedDocs.delete(doc);
+    documentModality.delete(doc);
+  };
+  const entry = { count: 1, teardown };
+  installedDocs.set(doc, entry);
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    entry.count--;
+    if (entry.count <= 0) {
+      entry.teardown();
+    }
+  };
 }
 
 function isKeyboardFocus(doc: Document | null | undefined): boolean {
@@ -250,7 +277,7 @@ export function createSegmentedControl<T extends string>(
   const { container, ariaLabel, items, onChange, cls } = options;
   const doc = container.ownerDocument;
   const win = doc?.defaultView ?? null;
-  ensureFocusModalityTracking(doc);
+  const releaseFocusModality = ensureFocusModalityTracking(doc);
 
   const root = createDomElement(container, "div", {
     cls: `rl-segmented rl-settings-mode-switch${cls ? ` ${cls}` : ""}`,
@@ -440,6 +467,7 @@ export function createSegmentedControl<T extends string>(
       }
       for (const cleanup of cleanups) cleanup();
       cleanups.length = 0;
+      releaseFocusModality();
     },
   };
 }
@@ -450,7 +478,7 @@ export function createTabsControl<T extends string>(
   const { container, variant, size, ariaLabel, onChange } = options;
   const doc = container.ownerDocument;
   const win = doc?.defaultView ?? null;
-  ensureFocusModalityTracking(doc);
+  const releaseFocusModality = ensureFocusModalityTracking(doc);
 
   const shell = createDomElement(container, "div", {
     cls: "rl-tabs__shell",
@@ -833,6 +861,7 @@ export function createTabsControl<T extends string>(
       }
       orderedEntries = [];
       entriesByValue.clear();
+      releaseFocusModality();
     },
   };
 }

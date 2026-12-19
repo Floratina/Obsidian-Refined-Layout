@@ -615,9 +615,90 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
   },
 };
 
-function mergeKnown<T>(defaults: T, candidate: unknown): T {
+export interface NumberOptions {
+  unit?: "" | "em" | "px" | "%" | "ratio";
+  min?: number;
+  max?: number;
+  step?: number;
+}
+
+function lengthUnit(key: string): "em" | "px" | "%" | "" {
+  return key.endsWith("Em") ? "em" : key.endsWith("Px") ? "px" : key.endsWith("Pct") ? "%" : "";
+}
+
+export function getNumberOptions(mode: ModeKey, path: readonly string[]): Required<NumberOptions> {
+  const key = path[path.length - 1] ?? "";
+  const name = path.join(".");
+  if (name === "mermaid.portraitAspectRatio") return { unit: "", min: 0.05, max: 5, step: 0.05 };
+  if (name === "mermaid.landscapeMinWidthPx") return { unit: "px", min: 0, max: 4096, step: 10 };
+  if (name === "table.fontSizePx" || name.endsWith(".table.fontSizePx")) {
+    return { unit: "px", min: 1, max: 128, step: 0.5 };
+  }
+  const unit = lengthUnit(key);
+  if (unit === "%") return { unit, min: 10, max: 100, step: 1 };
+  if (!unit && /lineHeight/i.test(key)) return { unit: "ratio", min: 0.5, max: 3, step: 0.01 };
+
+  // CM6 uses padding or line-height here; rendered Callouts use margins.
+  const sourcePadding = mode === "edit" && (
+    /^(body|blockquote)\.list/.test(name)
+    || /^(blockquote\.)?headings\.h[1-6]\.(top|bottom)Em$/.test(name)
+    || /^headingGap\.(body|callout|blockquote)\.emptyLineEm$/.test(name)
+    || /^headingGap\.body\.(paragraph|list|quote|code|image)Em$/.test(name)
+    || /^headingGap\.blockquote\.(paragraph|list|quote|code)Px$/.test(name)
+  );
+  const marginSpacing = (key === "paragraphSpacingEm" && (mode === "read" || path[0] === "callout"))
+    || (/^spacing(Top|Bottom)Px$/.test(key) && (mode === "read" || path[0] !== "table"));
+  const negative = !sourcePadding
+    && (marginSpacing || /margin|offset|headingGap|list/i.test(name) || /^(topEm|bottomEm|bottomPx|leftPx)$/.test(key)
+      || name === "callout.lastEmbedEndPx" || name === "callout.lastTableEndPx");
+  if (unit === "em") return { unit, min: negative ? -5 : 0, max: 10, step: 0.01 };
+  if (unit === "px") {
+    const size = /radius|border|width|height|padding/i.test(name);
+    return { unit, min: negative ? -64 : 0, max: size ? 128 : 256, step: 0.5 };
+  }
+  return { unit, min: negative ? -10 : 0, max: 100, step: 0.01 };
+}
+
+export function toKebabCase(value: string): string {
+  return value.replace(/([a-z0-9])([A-Z])/g, "$1-$2").replace(/_/g, "-").toLowerCase();
+}
+
+export function isInactiveNumericPath(mode: ModeKey, path: string): boolean {
+  if (path === "mermaid.portraitAspectRatio" || /^blockquote\.headings\.h[1-6]\.bottomPx$/.test(path)) return true;
+  if (mode === "edit") {
+    return path === "body.paragraphSpacingEm" || /^callout\.headings\.h[1-6]\.bottomPx$/.test(path)
+      || path === "codeBlock.marginTopEm" || path === "codeBlock.marginBottomEm";
+  }
+  return path === "body.emptyLineHeightEm" || path === "headingDecoration.firstHeadingPaddingTopPx"
+    || path === "headingDecoration.firstHeadingDecorOffsetPx" || path === "codeBlock.innerSpacingEm"
+    || /^callout\.headings\.h[1-6]\.bottomEm$/.test(path)
+    || /^headingGap\.(body|callout|blockquote)\.emptyLineEm$/.test(path);
+}
+
+export function collectActiveCssVariables(settings: RefinedLayoutSettings): Map<string, string> {
+  const variables = new Map<string, string>();
+  function collect(mode: ModeKey, source: object, prefix: string): void {
+    for (const [key, value] of Object.entries(source)) {
+      if (key === "modules" || key === "imageBackground" || key === "imageBackgroundOverrides") continue;
+      const path = prefix + key;
+      if (typeof value === "number") {
+        if (!isInactiveNumericPath(mode, path)) {
+          variables.set(`--rl-${mode}-${toKebabCase(path).replace(/\./g, "-")}`, `${value}${lengthUnit(key)}`);
+        }
+      } else if (value && typeof value === "object") {
+        collect(mode, value, `${path}.`);
+      }
+    }
+  }
+  for (const mode of MODE_KEYS) collect(mode, settings[mode], "");
+  return variables;
+}
+
+function mergeKnown<T>(defaults: T, candidate: unknown, mode?: ModeKey, path: string[] = []): T {
   if (typeof defaults === "number") {
-    return (typeof candidate === "number" && Number.isFinite(candidate) ? candidate : defaults) as T;
+    if (!mode || typeof candidate !== "number" || !Number.isFinite(candidate)) return defaults;
+    const { min, max } = getNumberOptions(mode, path);
+    return (candidate >= min && candidate <= max ? candidate : defaults) as T;
   }
 
   if (typeof defaults === "boolean") {
@@ -634,7 +715,9 @@ function mergeKnown<T>(defaults: T, candidate: unknown): T {
   const merged: Record<string, unknown> = {};
 
   for (const [key, value] of Object.entries(defaults as Record<string, unknown>)) {
-    merged[key] = mergeKnown(value, source[key]);
+    merged[key] = !mode && (key === "edit" || key === "read")
+      ? mergeKnown(value, source[key], key)
+      : mergeKnown(value, source[key], mode, [...path, key]);
   }
 
   return merged as T;
@@ -780,7 +863,7 @@ function migrateSettings(candidate: unknown): unknown {
 
 export function mergeSettings(candidate: unknown): RefinedLayoutSettings {
   const migrated = migrateSettings(candidate);
-  const settings = mergeKnown(cloneDefaultSettings(), migrated);
+  const settings = mergeKnown(DEFAULT_SETTINGS, migrated);
   const source = (typeof migrated === "object" && migrated !== null ? migrated : {}) as Partial<RefinedLayoutSettings>;
   settings.language = normalizeLanguagePreference(source.language);
   for (const mode of MODE_KEYS) {

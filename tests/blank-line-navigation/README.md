@@ -24,8 +24,6 @@ The browser fixture also places real CM6 inline widgets on ordinary text: fold i
 
 These browser checks are separate from `npm run check`, so ordinary static/Node checks do not require a locally installed browser.
 
-For interactive inspection, the `blank-line-navigation` entry in `.claude/launch.json` opens the same fixture in the Browser pane. Restart that preview after editing the fixture or extension, as its bundle is built once at startup.
-
 ## Obsidian checks
 
 Use `tests/blank-line-navigation-fixture.md` in Obsidian after building and reloading the plugin. The browser fixture is **not** Obsidian and cannot validate its exact theme, suggestion UI, Vim implementation, third-party plugins, or nested widgets.
