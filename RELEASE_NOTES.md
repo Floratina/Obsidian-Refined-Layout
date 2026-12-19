@@ -2,6 +2,38 @@
 
 **English** | [简体中文](RELEASE_NOTES_zh-CN.md) | [繁體中文](RELEASE_NOTES_zh-TW.md) | [日本語](RELEASE_NOTES_ja.md)
 
+## 1.2.0
+
+#### Unified embedded content layout
+
+- Merged the former "Images" section into **Embedded content**, applying shared maximum width, corner radius, and top/bottom spacing to body images, embedded videos, music and audio cards, and other standalone embeds. Removed the image border width option.
+- Added the **Video, audio & local media** switch (enabled by default), supporting local video and audio (`![[video.mp4]]`, `![[audio.mp3]]`, `<video>`, `<audio controls>`), Obsidian external video embeds, and common video, music, and podcast platform `<iframe>` embeds (YouTube, Bilibili, Vimeo, Twitch, Niconico, Spotify, Apple Music, Apple Podcasts, SoundCloud, Bandcamp, NetEase Cloud Music, QQ Music, TIDAL, Deezer, Mixcloud, Audiomack, and more). Web video iframes scale proportionally (defaulting to 16:9); music and podcast cards preserve their native height while respecting platform width caps and inline corner radii; native `<audio controls>` bars keep their default browser styling.
+- Added the **Other standalone embeds** switch (disabled by default) to center and size other standalone web `<iframe>` embeds (maps, calendars, posts, web documents, etc.) with maximum width limits, corner radius, and vertical spacing, while leaving inline mixed content, multi-column layouts, hidden frames, and Obsidian note, PDF, and Canvas embeds untouched.
+- Added **Following media card spacing** under **After headings** for the main body, Callouts, and blockquotes.
+
+#### Transparent image background and per-image overrides
+
+- Added **Transparent image background** under **Embedded content** to detect transparent images (including embedded SVG files) and apply a subtle backdrop when foreground text or lines blend into the current theme background.
+- Supports separate configuration for **Dark mode background**, **Light mode background**, and **CORS-blocked external image fallback** (automatically skipping opaque formats such as JPG and BMP).
+- Supports per-image overrides via **Set image background** in the image context menu (with live preview and quick swatches) or `#no-bg` / `#light-bg` link tags, and syncs backdrops to the native fullscreen lightbox.
+- **Reset settings** now also clears all custom per-image backgrounds while keeping your interface language choice.
+
+#### Callout inner layout and spacing improvements
+
+- Added dedicated **Nested card top margin** and **Nested card bottom margin** settings for Callouts nested inside another Callout.
+- Added **Horizontal rule top spacing** and **Horizontal rule bottom spacing** for dividers inside Callouts.
+- Expanded Callout images into **Callout embedded content** with shared width, corner radius, and top/bottom spacing controls for images and enabled embed cards, plus dedicated **Last embedded content bottom spacing** and **Last table bottom spacing** options.
+
+#### Settings navigation redesign and inline changelog notice
+
+- Reorganized the settings interface: the home page brings together language, settings management, changelog, and ten unified category entries. **Editing view** and **Reading view** switching now lives at the top of each category page and is shared across categories, paired with compact badges and horizontally scrollable group and H1–H6 tab bars. Native settings search on Obsidian 1.13+ indexes both views and labels each result with its view.
+- Replaced the automatic update notes popup on install or update with an inline highlight on the **Changelog** row on the settings home page, which clears once you open the changelog.
+
+#### Other improvements and fixes
+
+- Improved pop-out window support for table blank lines, embedded media, and transparent image backgrounds.
+- Refined settings callout notice styling, panel transitions, and keyboard focus sync; existing settings files remain compatible.
+
 ## 1.0.4
 
 #### Obsidian 1.15 Mermaid compatibility
