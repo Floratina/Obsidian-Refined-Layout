@@ -7,7 +7,7 @@
 
 **English** | [简体中文](README_zh-CN.md)
 
-Refined Layout is an Obsidian plugin for adjusting the layout and typography of your notes. Without writing CSS (styling code), you can change the line height, spacing, and appearance of body text, lists, headings, images, tables, callouts, blockquotes, code blocks, and Mermaid diagrams from the settings page.
+Refined Layout is an Obsidian plugin for adjusting the layout and typography of your notes. Without writing CSS (styling code), you can change the line height, spacing, and appearance of body text, lists, headings, images, embedded videos, music and audio embeds, tables, callouts, blockquotes, code blocks, and Mermaid diagrams from the settings page.
 
 The plugin provides separate configurations for **Live Preview Mode** and **reading mode**. You can choose which layout modules to enable and set different values for each mode. Changes take effect immediately and are saved automatically.
 
@@ -19,7 +19,7 @@ The screenshots retain the colors and fonts of the theme used for the examples. 
 
 ### Body Paragraphs and Images
 
-Adjust body line height, paragraph spacing, and image width, corners, borders, and vertical spacing to balance images with the surrounding text.
+Adjust body line height, paragraph spacing, and image width, corners, and vertical spacing to balance images with the surrounding text.
 
 | Before | After |
 | :---: | :---: |
@@ -60,22 +60,28 @@ For heading decorations already supplied by a theme, the plugin can adjust horiz
 
 Callouts have layout settings independent of ordinary body text, with controls for both the card itself and its contents.
 
-- **Card appearance**: Rounded corners, top and bottom margins, and padding on all four sides.
+- **Card appearance**: Rounded corners, outer top and bottom margins, separate top and bottom margins for nested callouts, and padding on all four sides.
 - **Title bar**: Text line height and padding on all four sides, with separate top and bottom spacing for title-only and collapsed callouts.
 - **Body text and lists**: Body line height, paragraph spacing, list item spacing, and overall list spacing. A list at the end of a callout can have its own bottom spacing.
+- **Horizontal rules**: Top and bottom spacing for dividing lines inside callouts.
 - **Headings**: Independent line height and vertical spacing for H1–H6.
-- **Images**: Maximum width, rounded corners, and borders.
-- **Tables**: Cell padding, inner and outer borders, rounded corners, and vertical spacing.
+- **Embedded content**: Set the maximum width, corner radius, and top and bottom spacing for images and enabled embed cards inside callouts, plus separate bottom spacing for an item at the end of a callout.
+- **Tables**: Cell padding, inner and outer borders, rounded corners, and vertical spacing, with an independent bottom spacing option when a table is the last element in a callout.
 
 ### Blockquotes
 
 Independently adjust body line height, paragraph spacing, list item spacing, and overall list spacing inside blockquotes. Internal H1–H6 headings have their own line height and vertical spacing settings, while tables support padding, borders, rounded corners, and vertical spacing.
 
-### Images
+### Embedded Content
 
-Set the maximum width of ordinary body images relative to the content area, along with corner radius, border width, and spacing above and below.
+Body images, embedded videos, music/audio cards, and other standalone embeds share a unified **Embedded content** configuration (maximum width, corner radius, and top/bottom spacing), alongside two mode-specific embed switches:
 
-In Live Preview Mode, image spacing and actual blank lines in the Markdown are controlled separately: adjust the space around images in the Images section, and the height of actual blank lines in the Body Text and Lists section. Images inside callouts use their dedicated settings.
+- **Video, audio & local media** (enabled by default): Covers local video (`![[video.mp4]]`, `<video>`) and local audio (`![[audio.mp3]]`, `<audio controls>`), Obsidian external video embeds, common video platform `<iframe>` embeds (YouTube, Bilibili, Vimeo, Twitch, Niconico, etc.), and common music/podcast platform `<iframe>` embeds (Spotify, Apple Music, Apple Podcasts, SoundCloud, Bandcamp, NetEase Cloud Music, QQ Music, TIDAL, Deezer, Mixcloud, Audiomack, and common podcast players). Video iframes scale by aspect ratio (preserving valid explicit dimensions, or falling back to 16:9); music and podcast cards preserve native height and respect platform width caps (such as Apple Music's `max-width`), fixed-width compact players, and inline corner radii (such as Spotify's `border-radius`; 0 leaves unrounded cards untouched). Native `<audio controls>` bars keep their browser styling without forced outer radii.
+- **Other standalone embeds** (disabled by default): Applies horizontal centering, the shared maximum width cap (without stretching narrower cards), corner radius (respecting inline radii; 0 leaves unrounded cards untouched), and vertical spacing to other standalone web `<iframe>` embeds (maps, calendars, posts, web documents, etc.). Inline mixed content, multi-column layouts, hidden frames, and Obsidian note/PDF/Canvas embeds are left untouched.
+
+- **Transparent image background**: Automatically detects transparent images (including SVG files) and adds a backdrop when foreground details blend into the current theme background. Dark mode, light mode, and CORS-blocked external image fallback colors can be configured separately, and individual images can be overridden via the right-click menu or `#no-bg` / `#light-bg` link hints. Backdrops also sync with the native fullscreen lightbox.
+
+In Live Preview Mode, embedded content spacing is controlled separately from actual blank lines in the Markdown: adjust space around images and enabled embed cards in the Embedded content section, and adjust blank line height in the Body Text and Lists section. Embedded content inside callouts uses its dedicated settings.
 
 ### Tables
 
@@ -87,7 +93,7 @@ Both modes support code line height adjustments. Live Preview Mode also lets you
 
 ### Spacing After Headings
 
-When a heading is immediately followed by a paragraph, list, blockquote, code block, table, image, or callout, you can adjust the gap according to the content type. Separate settings are available for headings in the main body, callouts, and blockquotes. Live Preview Mode also lets you adjust the height of blank lines after headings.
+When a heading is immediately followed by a paragraph, list, blockquote, code block, table, image, media card (video, audio, or enabled embed), or callout, you can adjust the gap according to the content type. Separate settings are available for headings in the main body, callouts, and blockquotes. Live Preview Mode also lets you adjust the height of blank lines after headings.
 
 ### Mermaid Diagrams
 
@@ -101,16 +107,16 @@ Mermaid generates flowcharts and other diagrams from text syntax. The plugin use
 
 Once the plugin is enabled, open **Refined Layout** in Obsidian’s settings.
 
-1. Select Live Preview Mode or reading mode you want to configure.
-2. Open the relevant section, enable modules as needed, and adjust the values.
+1. Open a category page and switch between **Editing view** and **Reading view** at the top of the page.
+2. Enable modules as needed and adjust the values.
 3. Return to your note to see the result. Changes apply immediately and are saved automatically.
 
-Module toggles and layout values are independent for the two modes. Some settings also differ between modes because Live Preview Mode and reading mode have different structures.
+Module toggles and layout values are independent for the two modes, while the selected view is shared across category pages. Some settings also differ between modes because Live Preview Mode and reading mode have different structures.
 
 ### Restoring Defaults and Moving Settings
 
 - **Reset section**: Restore only the settings for the current section.
-- **Reset all**: Restore both Live Preview Mode and reading mode configurations, including all module toggles, while keeping your interface language choice.
+- **Reset all**: Restore both Live Preview Mode and reading mode configurations, reset all module toggles, and clear all custom per-image backgrounds, while keeping your interface language choice.
 - **Export settings**: Save the complete configuration for both modes as a JSON file for backup or transfer.
 - **Import settings**: Read settings from a JSON file and replace the current configuration immediately after a successful import. Export a backup first if you want to keep your existing settings.
 
@@ -120,9 +126,9 @@ The settings page supports following Obsidian’s language, Simplified Chinese, 
 
 ### Settings Search
 
-Language, import/export, and reset controls are on the settings home page. Switch between **Live Preview Mode** (labelled **Editing view** in settings) and **Reading view**, then open a category to edit its settings. Navigation has only two levels, and each view keeps its own values and module switches.
+Language, import/export, changelog, and reset controls are on the settings home page alongside ten unified category entries. Inside each category page, switch between **Editing view** and **Reading view** at the top; navigation has only two levels, and each view keeps its own values and module switches.
 
-On Obsidian 1.13 or later, native settings search covers the currently selected view, including all H1–H6 levels. Switching the view on the home page updates both category contents and search results. Earlier supported versions use the same two-level layout without native settings search.
+On Obsidian 1.13 or later, native settings search indexes both views at once (including all H1–H6 levels) and labels each result with its view. Earlier supported versions use the same two-level layout without native settings search.
 
 ## Scope and Compatibility
 

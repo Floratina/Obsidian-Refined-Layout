@@ -1,22 +1,39 @@
 import { Notice, Plugin } from "obsidian";
 import { createBlankLineNavigation } from "./blank-line-navigation";
+import { ImageBackgroundController, type ImageInspectionInfo } from "./image-background";
+import { ImageContextMenu } from "./image-context-menu";
 import { getTranslator } from "./i18n";
 import { normalizeLanguagePreference } from "./i18n/language";
 import { formatImportError } from "./i18n/import-error";
 import { isPortraitMermaid, isPositiveFiniteNumber, readMermaidNaturalDimensions } from "./mermaid";
 import {
   cloneDefaultSettings,
+  collectActiveCssVariables,
+  MODE_KEYS,
+  toKebabCase,
   HEADING_LEVELS,
   mergeSettings,
   MODULE_KEYS,
+  NEUTRAL_LIGHT_GRAY_HEX,
+  normalizeImageBackgroundSlot,
+  type ImageBackgroundOverride,
+  type ImageBackgroundSettings,
+  type ImageBackgroundSlotSettings,
   parseSettingsJson,
+  type EmbedSettings,
   type ModeKey,
   type ModuleKey,
   type RefinedLayoutSettings,
 } from "./settings";
 import { RefinedLayoutSettingTab, type ResettableSection } from "./settings-tab";
-import { getUpdateNotes, shouldShowUpdateNotes, UpdateNotesModal } from "./update-notes";
+import {
+  getUpdateNotes,
+  resolveUpdateNotesNoticeState,
+  UpdateNotesModal,
+  type UpdateNotesNoticeState,
+} from "./update-notes";
 import { TableTypography } from "./table-typography";
+import { VideoEmbedClassifier } from "./video-embed";
 
 const ROOT_CLASS = "refined-layout-enabled";
 const MERMAID_PORTRAIT_CLASS = "rl-mermaid-portrait";
@@ -24,48 +41,9 @@ const MERMAID_NATURAL_WIDTH_PROPERTY = "--rl-mermaid-natural-width";
 const MERMAID_SVG_SELECTOR = ".mermaid > svg";
 const MERMAID_BYPASS_SELECTOR = ".block-language-dataviewjs, .canvas-wrapper, .canvas-node";
 
-function toKebabCase(value: string): string {
-  return value
-    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
-    .replace(/_/g, "-")
-    .toLowerCase();
-}
-
-function cssVariableName(mode: ModeKey, path: string[]): string {
-  return `--rl-${mode}-${path.map(toKebabCase).join("-")}`;
-}
-
-function cssValue(key: string, value: number): string {
-  if (key.endsWith("Em")) {
-    return `${value}em`;
-  }
-  if (key.endsWith("Px")) {
-    return `${value}px`;
-  }
-  if (key.endsWith("Pct")) {
-    return `${value}%`;
-  }
-  return String(value);
-}
-
-function collectVariables(
-  mode: ModeKey,
-  source: Record<string, unknown>,
-  path: string[] = [],
-  output = new Map<string, string>(),
-): Map<string, string> {
-  for (const [key, value] of Object.entries(source)) {
-    if (key === "modules") {
-      continue;
-    }
-    const nextPath = [...path, key];
-    if (typeof value === "number") {
-      output.set(cssVariableName(mode, nextPath), cssValue(key, value));
-    } else if (typeof value === "object" && value !== null) {
-      collectVariables(mode, value as Record<string, unknown>, nextPath, output);
-    }
-  }
-  return output;
+interface AppliedStyles {
+  classes: Set<string>;
+  variables: Map<string, string>;
 }
 
 function readNestedNumber(source: unknown, path: string[]): number {
@@ -100,55 +78,91 @@ function writeNestedNumber(source: unknown, path: string[], value: number): void
 
 export default class RefinedLayoutPlugin extends Plugin {
   settings: RefinedLayoutSettings = cloneDefaultSettings();
-  private appliedProperties = new Set<string>();
-  private appliedModuleClasses = new Set<string>();
+  private readonly attachedDocuments = new Set<Document>();
+  private readonly appliedStyles = new Map<Document, AppliedStyles>();
+  private readonly mermaidObservers = new Map<Document, MutationObserver>();
   private saveTimer: number | null = null;
-  private mermaidObserver: MutationObserver | null = null;
   private invalidMermaidSvgs = new WeakSet<SVGSVGElement>();
   private blankLineNavigation = createBlankLineNavigation();
   private tableTypography = new TableTypography(() => this.settings);
+  private videoEmbeds = new VideoEmbedClassifier(() => this.blankLineNavigation.requestMeasure());
+  private imageBackgrounds = new ImageBackgroundController(this.app, () => this.settings, () => this.blankLineNavigation.requestMeasure());
+  private imageContextMenu = new ImageContextMenu(this.app, this);
   private lastSeenUpdateNotesId: string | undefined;
+  private hadPersistedDataOnLoad = false;
+  private updateNotesSeenListeners = new Set<() => void>();
   private saveQueue: Promise<void> = Promise.resolve();
   private unloaded = false;
   private updateNotesModal: UpdateNotesModal | null = null;
 
   async onload(): Promise<void> {
     const data: unknown = await this.loadData();
+    this.hadPersistedDataOnLoad = data !== null
+      && typeof data === "object"
+      && !Array.isArray(data)
+      && Object.keys(data).length > 0;
     this.settings = mergeSettings(data);
     if (data && typeof data === "object" && "lastSeenUpdateNotesId" in data
       && typeof data.lastSeenUpdateNotesId === "string") {
       this.lastSeenUpdateNotesId = data.lastSeenUpdateNotesId;
     }
     this.registerEditorExtension(this.blankLineNavigation.extension);
-    this.applySettings();
-    this.startMermaidObserver();
-    this.tableTypography.start();
+    if (globalThis.document?.body) this.attachDocument(document);
+    this.app.workspace.iterateAllLeaves?.(leaf => {
+      const doc = leaf.view?.containerEl?.ownerDocument;
+      if (doc?.body) this.attachDocument(doc);
+    });
+    this.registerEvent(this.app.workspace.on("css-change", () => this.imageBackgrounds.refresh()));
+    this.registerEvent(this.app.workspace.on("window-open", (_win, win) => this.attachDocument(win.document)));
+    this.registerEvent(this.app.workspace.on("window-close", (_win, win) => this.detachDocument(win.document)));
+    this.registerEvent(this.app.vault.on("rename", (file, oldPath) => this.moveOverrides(oldPath, file.path)));
+    this.registerEvent(this.app.vault.on("delete", file => this.moveOverrides(file.path)));
     this.addSettingTab(new RefinedLayoutSettingTab(this.app, this));
-    this.app.workspace.onLayoutReady(() => this.showUpdateNotes());
   }
 
   onunload(): void {
     this.unloaded = true;
+    this.updateNotesSeenListeners.clear();
     this.updateNotesModal?.close();
     this.updateNotesModal = null;
-    this.stopMermaidObserver();
+    for (const doc of this.attachedDocuments) this.detachDocument(doc);
     this.tableTypography.stop();
+    this.videoEmbeds.stop();
+    this.imageBackgrounds.stop();
+    this.imageContextMenu.stop();
     if (this.saveTimer !== null) {
       window.clearTimeout(this.saveTimer);
       this.saveTimer = null;
       void this.savePluginData();
     }
-    this.clearAppliedStyles();
+    this.blankLineNavigation.requestMeasure();
   }
 
-  showUpdateNotes(force = false): void {
+  getUpdateNotesNoticeState(): UpdateNotesNoticeState {
+    const notes = getUpdateNotes(this.settings.language, this.manifest.version);
+    return resolveUpdateNotesNoticeState(this.hadPersistedDataOnLoad, this.lastSeenUpdateNotesId, notes?.id ?? null);
+  }
+
+  onUpdateNotesSeenChange(listener: () => void): () => void {
+    this.updateNotesSeenListeners.add(listener);
+    return () => {
+      this.updateNotesSeenListeners.delete(listener);
+    };
+  }
+
+  showUpdateNotes(): void {
     if (this.unloaded || this.updateNotesModal) return;
     const notes = getUpdateNotes(this.settings.language, this.manifest.version);
-    if (!notes || (!force && !shouldShowUpdateNotes(this.lastSeenUpdateNotesId, notes.id))) return;
+    if (!notes) return;
     this.updateNotesModal = new UpdateNotesModal(this.app, notes, () => {
       if (this.unloaded || this.lastSeenUpdateNotesId === notes.id) return;
       this.lastSeenUpdateNotesId = notes.id;
       void this.savePluginData();
+      const listeners = [...this.updateNotesSeenListeners];
+      this.updateNotesSeenListeners.clear();
+      for (const listener of listeners) {
+        listener();
+      }
     }, () => {
       this.updateNotesModal = null;
     });
@@ -171,18 +185,79 @@ export default class RefinedLayoutPlugin extends Plugin {
   }
 
   setNumber(mode: ModeKey, path: string[], value: number): void {
+    if (this.getNumber(mode, path) === value) return;
     writeNestedNumber(this.settings[mode], path, value);
+    this.applyAndScheduleSave(path[0] === "mermaid" ? "all" : "layout");
+  }
+
+  getEmbedEnabled(mode: ModeKey, key: keyof EmbedSettings): boolean {
+    return this.settings[mode].embeds[key];
+  }
+
+  setEmbedEnabled(mode: ModeKey, key: keyof EmbedSettings, enabled: boolean): void {
+    this.settings[mode].embeds[key] = enabled;
     this.applyAndScheduleSave();
   }
 
+  getImageBackground(mode: ModeKey): ImageBackgroundSettings {
+    return this.settings[mode].imageBackground;
+  }
+
+  setImageBackgroundEnabled(mode: ModeKey, enabled: boolean): void {
+    this.settings[mode].imageBackground.enabled = enabled;
+    this.applyAndScheduleSave("images");
+  }
+
+  setImageBackgroundSlot(mode: ModeKey, slot: "dark" | "light" | "corsFallback", patch: Partial<ImageBackgroundSlotSettings>): void {
+    const background = this.settings[mode].imageBackground;
+    background[slot] = normalizeImageBackgroundSlot(patch, background[slot]);
+    this.applyAndScheduleSave("images");
+  }
+
+  private moveOverrides(oldPath: string, newPath?: string): void {
+    if (oldPath === newPath) return;
+    const overrides = this.settings.imageBackgroundOverrides;
+    const oldKey = `vault:${oldPath}`;
+    const prefix = `${oldKey}/`;
+    let changed = false;
+    for (const key of Object.keys(overrides)) {
+      if (key !== oldKey && !key.startsWith(prefix)) continue;
+      if (newPath !== undefined) overrides[`vault:${newPath}${key.slice(oldKey.length)}`] = overrides[key]!;
+      delete overrides[key];
+      changed = true;
+    }
+    if (changed) this.applyAndScheduleSave("images");
+  }
+
+  setImageBackgroundOverride(key: string, override: ImageBackgroundOverride | null): void {
+    if (!key.trim()) return;
+    const overrides = this.settings.imageBackgroundOverrides;
+    if (override === null) {
+      delete overrides[key];
+    } else {
+      const value = normalizeImageBackgroundSlot(override, { preset: "off", customColor: NEUTRAL_LIGHT_GRAY_HEX });
+      Object.defineProperty(overrides, key, { value, enumerable: true, writable: true, configurable: true });
+    }
+    this.applyAndScheduleSave("images");
+  }
+
+  inspectImageBackground(img: HTMLImageElement): ImageInspectionInfo | null {
+    return this.imageBackgrounds.inspectImage(img);
+  }
+
+  isEligibleNoteImage(element: Element | null): element is HTMLImageElement {
+    return this.imageBackgrounds.isEligibleNoteImage(element);
+  }
+
   setModule(mode: ModeKey, module: ModuleKey, enabled: boolean): void {
+    if (this.settings[mode].modules[module] === enabled) return;
     this.settings[mode].modules[module] = enabled;
-    this.applyAndScheduleSave();
+    this.applyAndScheduleSave(module === "mermaid" ? "all" : "layout");
   }
 
   setLanguage(language: string): void {
     this.settings.language = normalizeLanguagePreference(language);
-    this.applyAndScheduleSave();
+    this.applyAndScheduleSave("save-only");
   }
 
   resetSection(mode: ModeKey, section: ResettableSection, module: ModuleKey): void {
@@ -195,10 +270,14 @@ export default class RefinedLayoutPlugin extends Plugin {
         this.settings[mode].headings[level].bottomEm = defaults[mode].headings[level].bottomEm;
       }
       this.settings[mode].headingDecoration.firstHeadingPaddingTopPx = defaults[mode].headingDecoration.firstHeadingPaddingTopPx;
+    } else if (section === "image") {
+      this.settings[mode].image = defaults[mode].image;
+      this.settings[mode].embeds = defaults[mode].embeds;
+      this.settings[mode].imageBackground = structuredClone(defaults[mode].imageBackground);
     } else {
       this.settings[mode][section] = structuredClone(defaults[mode][section]) as never;
     }
-    this.applyAndScheduleSave();
+    this.applyAndScheduleSave(section === "mermaid" ? "all" : "layout");
   }
 
   resetHeadingDecoration(mode: ModeKey): void {
@@ -217,20 +296,22 @@ export default class RefinedLayoutPlugin extends Plugin {
     const language = this.settings.language;
     this.settings = cloneDefaultSettings();
     this.settings.language = language;
-    this.applyAndScheduleSave();
+    this.applyAndScheduleSave("all");
     new Notice(getTranslator(language)("notice.resetAll"));
   }
 
-  exportSettings(): void {
+  exportSettings(ownerDoc?: Document): void {
+    const doc = ownerDoc ?? document;
+    const win = doc.defaultView ?? window;
     const blob = new Blob([JSON.stringify(this.settings, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
-    const anchor = createEl("a");
+    const anchor = typeof doc.createElement === "function" ? doc.createElement("a") : createEl("a");
     anchor.href = url;
     anchor.download = "refined-layout-settings.json";
-    document.body.appendChild(anchor);
+    doc.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+    win.setTimeout(() => URL.revokeObjectURL(url), 0);
     new Notice(getTranslator(this.settings.language)("notice.exported"));
   }
 
@@ -254,13 +335,14 @@ export default class RefinedLayoutPlugin extends Plugin {
     }
 
     this.settings = imported;
-    this.applyAndScheduleSave();
+    this.applyAndScheduleSave("all");
     new Notice(getTranslator(this.settings.language)("notice.imported"));
     return true;
   }
 
-  private applyAndScheduleSave(): void {
-    this.applySettings();
+  private applyAndScheduleSave(scope: "layout" | "all" | "images" | "save-only" = "layout"): void {
+    if (scope === "images") this.imageBackgrounds.refresh();
+    else if (scope !== "save-only") this.applySettings(scope === "all");
     if (this.saveTimer !== null) {
       window.clearTimeout(this.saveTimer);
     }
@@ -270,46 +352,72 @@ export default class RefinedLayoutPlugin extends Plugin {
     }, 150);
   }
 
-  private applySettings(): void {
-    const body = document.body;
-    body.classList.add(ROOT_CLASS);
-
-    for (const className of this.appliedModuleClasses) {
-      body.classList.remove(className);
-    }
-    this.appliedModuleClasses.clear();
-
-    for (const mode of ["edit", "read"] as const) {
-      for (const module of MODULE_KEYS) {
-        if (!this.settings[mode].modules[module]) {
-          continue;
-        }
-        const className = `rl-${mode}-${toKebabCase(module)}`;
-        body.classList.add(className);
-        this.appliedModuleClasses.add(className);
-      }
-    }
-
-    const variables = new Map<string, string>();
-    collectVariables("edit", this.settings.edit as unknown as Record<string, unknown>, [], variables);
-    collectVariables("read", this.settings.read as unknown as Record<string, unknown>, [], variables);
-
-    for (const property of this.appliedProperties) {
-      if (!variables.has(property)) {
-        body.style.removeProperty(property);
-      }
-    }
-    for (const [property, value] of variables) {
-      body.style.setProperty(property, value);
-    }
-    this.appliedProperties = new Set(variables.keys());
-    this.refreshMermaidClassifications();
-    this.tableTypography.refresh();
+  private attachDocument(doc: Document): void {
+    if (this.attachedDocuments.has(doc)) return;
+    this.attachedDocuments.add(doc);
+    this.applyStyles(doc, this.currentStyles());
+    this.startMermaidObserver(doc);
+    this.tableTypography.attachDocument(doc);
+    this.videoEmbeds.attachDocument(doc);
+    this.imageBackgrounds.attachDocument(doc);
+    this.imageContextMenu.attachDocument(doc);
     this.blankLineNavigation.requestMeasure();
   }
 
-  private startMermaidObserver(): void {
-    this.mermaidObserver = new MutationObserver((records) => {
+  private detachDocument(doc: Document): void {
+    if (!this.attachedDocuments.delete(doc)) return;
+    this.mermaidObservers.get(doc)?.disconnect();
+    this.mermaidObservers.delete(doc);
+    this.tableTypography.detachDocument(doc);
+    this.videoEmbeds.detachDocument(doc);
+    this.imageBackgrounds.detachDocument(doc);
+    this.imageContextMenu.detachDocument(doc);
+    this.clearAppliedStyles(doc);
+  }
+
+  private currentStyles(): AppliedStyles {
+    const classes = new Set([ROOT_CLASS]);
+    for (const mode of MODE_KEYS) {
+      const { modules, embeds, image, callout } = this.settings[mode];
+      for (const module of MODULE_KEYS) {
+        if (modules[module]) classes.add(`rl-${mode}-${toKebabCase(module)}`);
+      }
+      if (embeds.mediaEnabled) classes.add(`rl-${mode}-media`);
+      if (embeds.genericEnabled) classes.add(`rl-${mode}-generic-embeds`);
+      if (image.radiusPx > 0) classes.add(`rl-${mode}-image-radius`);
+      if (callout.image.radiusPx > 0) classes.add(`rl-${mode}-callout-image-radius`);
+    }
+    return { classes, variables: collectActiveCssVariables(this.settings) };
+  }
+
+  private applyStyles(doc: Document, next: AppliedStyles): void {
+    const previous = this.appliedStyles.get(doc);
+    const { classList, style } = doc.body;
+    if (previous) {
+      for (const name of previous.classes) if (!next.classes.has(name)) classList.remove(name);
+      for (const key of previous.variables.keys()) if (!next.variables.has(key)) style.removeProperty(key);
+    }
+    for (const name of next.classes) if (!previous?.classes.has(name)) classList.add(name);
+    for (const [key, value] of next.variables) {
+      if (previous?.variables.get(key) !== value) style.setProperty(key, value);
+    }
+    this.appliedStyles.set(doc, next);
+  }
+
+  private applySettings(refreshMermaid: boolean): void {
+    const styles = this.currentStyles();
+    for (const doc of this.attachedDocuments) {
+      this.applyStyles(doc, styles);
+      if (refreshMermaid) this.refreshMermaidClassifications(doc);
+    }
+    this.tableTypography.refresh();
+    this.videoEmbeds.refresh();
+    this.imageBackgrounds.refresh();
+    this.blankLineNavigation.requestMeasure();
+  }
+
+  private startMermaidObserver(doc: Document): void {
+    const observer = new MutationObserver((records) => {
       for (const record of records) {
         // Legacy Mermaid can finish its viewBox after inserting the SVG into the page;
         // Pele keeps natural dimensions on width/height attributes and mutates viewBox while zooming.
@@ -333,22 +441,18 @@ export default class RefinedLayoutPlugin extends Plugin {
         }
       }
     });
-    this.mermaidObserver.observe(document.body, {
+    this.mermaidObservers.set(doc, observer);
+    observer.observe(doc.body, {
       childList: true,
       subtree: true,
       attributes: true,
       attributeFilter: ["viewBox", "width", "height"],
     });
-    this.refreshMermaidClassifications();
+    this.refreshMermaidClassifications(doc);
   }
 
-  private stopMermaidObserver(): void {
-    this.mermaidObserver?.disconnect();
-    this.mermaidObserver = null;
-  }
-
-  private refreshMermaidClassifications(): void {
-    for (const svg of document.querySelectorAll<SVGSVGElement>(MERMAID_SVG_SELECTOR)) {
+  private refreshMermaidClassifications(doc: Document): void {
+    for (const svg of doc.querySelectorAll<SVGSVGElement>(MERMAID_SVG_SELECTOR)) {
       this.classifyMermaid(svg);
     }
   }
@@ -401,23 +505,17 @@ export default class RefinedLayoutPlugin extends Plugin {
     );
   }
 
-  private clearAppliedStyles(): void {
-    const body = document.body;
-    body.classList.remove(ROOT_CLASS);
-    for (const className of this.appliedModuleClasses) {
-      body.classList.remove(className);
-    }
-    for (const property of this.appliedProperties) {
-      body.style.removeProperty(property);
-    }
-    this.appliedModuleClasses.clear();
-    this.appliedProperties.clear();
-    for (const svg of document.querySelectorAll<SVGSVGElement>(MERMAID_SVG_SELECTOR)) {
+  private clearAppliedStyles(doc: Document): void {
+    const styles = this.appliedStyles.get(doc);
+    if (!styles) return;
+    this.appliedStyles.delete(doc);
+    for (const name of styles.classes) doc.body.classList.remove(name);
+    for (const key of styles.variables.keys()) doc.body.style.removeProperty(key);
+    for (const svg of doc.querySelectorAll<SVGSVGElement>(MERMAID_SVG_SELECTOR)) {
       svg.style.removeProperty(MERMAID_NATURAL_WIDTH_PROPERTY);
     }
-    for (const container of document.querySelectorAll(`.mermaid.${MERMAID_PORTRAIT_CLASS}`)) {
+    for (const container of doc.querySelectorAll(`.mermaid.${MERMAID_PORTRAIT_CLASS}`)) {
       container.classList.remove(MERMAID_PORTRAIT_CLASS);
     }
-    this.blankLineNavigation.requestMeasure();
   }
 }

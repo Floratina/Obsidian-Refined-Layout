@@ -26,44 +26,61 @@ function unwrap(element: Element): void {
 
 /** Give rendered blank lines a measurable box without changing Markdown or CM DOM. */
 export class TableTypography {
-  private observer: MutationObserver | null = null;
+  private readonly observers = new Map<Document, MutationObserver>();
 
   constructor(private getSettings: () => RefinedLayoutSettings) {}
 
   start(): void {
-    this.observer = new MutationObserver((records) => {
+    this.attachDocument(document);
+  }
+
+  attachDocument(doc: Document): void {
+    if (this.observers.has(doc)) return;
+    const observer = new MutationObserver((records) => {
       const tables = new Set<HTMLTableElement>();
-      const collect = (node: Node): void => {
-        const element = node.nodeType === Node.ELEMENT_NODE ? node as Element : node.parentElement;
-        if (!element) return;
-        const table = element.closest("table");
-        if (table) tables.add(table);
-        for (const nested of element.querySelectorAll("table")) tables.add(nested);
-      };
       for (const record of records) {
-        collect(record.target);
-        for (const node of record.addedNodes) collect(node);
+        const target = record.type === "characterData" ? record.target.parentElement : record.target as Element;
+        const table = target?.closest("table");
+        if (table) tables.add(table);
+        if (record.type !== "childList") continue;
+        for (const node of record.addedNodes) {
+          if (node.nodeType !== Node.ELEMENT_NODE) continue;
+          const element = node as Element;
+          if (element.matches("table")) tables.add(element as HTMLTableElement);
+          for (const nested of element.querySelectorAll("table")) tables.add(nested);
+        }
       }
       for (const table of tables) {
         if (table.isConnected) this.updateTable(table);
       }
     });
-    this.observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-    this.refresh();
+    observer.observe(doc.body, { childList: true, subtree: true, characterData: true });
+    this.observers.set(doc, observer);
+    this.refresh(doc);
   }
 
-  refresh(): void {
-    if (!this.observer) return;
-    for (const table of document.querySelectorAll("table")) this.updateTable(table);
+  refresh(doc?: Document): void {
+    if (!doc) {
+      for (const attached of this.observers.keys()) this.refresh(attached);
+      return;
+    }
+    if (!this.observers.has(doc)) return;
+    for (const table of doc.querySelectorAll("table")) this.updateTable(table);
   }
 
   stop(): void {
-    this.observer?.disconnect();
-    this.observer = null;
-    for (const table of document.querySelectorAll(`table[${TABLE_ATTRIBUTE}]`)) {
+    for (const doc of this.observers.keys()) this.detachDocument(doc);
+  }
+
+  detachDocument(doc: Document): void {
+    const observer = this.observers.get(doc);
+    if (!observer) return;
+    observer.disconnect();
+    this.observers.delete(doc);
+    for (const table of doc.querySelectorAll(`table[${TABLE_ATTRIBUTE}]`)) {
       table.removeAttribute(TABLE_ATTRIBUTE);
     }
-    for (const blank of document.querySelectorAll(`span.${BLANK_CLASS}`)) unwrap(blank);
+    for (const blank of doc.querySelectorAll(`span.${BLANK_CLASS}`)) unwrap(blank);
   }
 
   private updateTable(table: HTMLTableElement): void {

@@ -4,7 +4,7 @@
 
 ## 本地检查与开发
 
-`npm run check` 会依次运行代码检查、CSS 检查、多语言测试、设置搜索测试、TypeScript 类型检查和生产构建。生成的 `main.js` 留在开发目录，不同步到 Obsidian。
+`npm run check` 会依次运行代码检查（ESLint 与 Stylelint）、CSS 检查、Mermaid 测试、设置迁移与范围测试、多语言测试、设置搜索测试、空行导航测试、视频与嵌入内容测试、更新说明测试、图片背景测试以及无同步 TypeScript 类型检查与生产构建。生成的 `main.js` 留在开发目录，不同步到 Obsidian。
 
 - `npm run build -- --no-sync`：仅进行类型检查和生产构建，不同步插件运行文件。
 - `npm run build`：生产构建后，将 `main.js`、`styles.css`、`manifest.json` 同步到构建配置指定的本地插件目录。
@@ -13,7 +13,16 @@
 
 同步过程不会覆盖 `data.json`。本地插件目录在 `esbuild.config.mjs` 中配置；其他开发者应使用无同步命令，或先将目录改为自己的开发库。
 
-## 准备发布资产
+## 自动创建草稿 Release
+
+GitHub Actions 的 **Create draft release** 工作流（`.github/workflows/release.yml`）会在推送版本标签时自动运行：
+
+1. 确认待发布的提交已同步更新 `manifest.json`、`package.json`、`versions.json`（版本号与 `minAppVersion` 一致）。
+2. 为该提交打上不带 `v` 前缀的版本标签并推送到 GitHub（例如 `git tag 1.2.0` 与 `git push origin 1.2.0`）。
+3. 工作流自动检出该标签源码、核对版本一致性、运行 `npm run check`、为 `main.js`、`styles.css`、`manifest.json` 生成构建来源证明（GitHub artifact attestations），并创建同名的草稿 Release（正文留空，不自动生成发行说明）且自动上传上述三个附件。
+4. 在 GitHub Releases 页面补充发行说明、确认附件无误后手动点击发布即可。若同名草稿或正式 Release 已存在，工作流会中止而不会覆盖已有资产。
+
+## 准备发布资产（手动方式）
 
 GitHub Actions 的 **Prepare release assets** 工作流通过手动触发运行。工作流文件需要先存在于默认分支中，并包含在待构建版本的标签中。
 

@@ -85,6 +85,8 @@ export interface CalloutSettings {
   paddingRightPx: number;
   marginTopPx: number;
   marginBottomPx: number;
+  nestedMarginTopPx: number;
+  nestedMarginBottomPx: number;
   titleLineHeight: number;
   titlePaddingTopEm: number;
   titlePaddingBottomEm: number;
@@ -101,6 +103,12 @@ export interface CalloutSettings {
   listBlockStartEm: number;
   listBlockEndEm: number;
   lastListEndEm: number;
+  hrMarginTopEm: number;
+  hrMarginBottomEm: number;
+  embedMarginTopPx: number;
+  embedMarginBottomPx: number;
+  lastEmbedEndPx: number;
+  lastTableEndPx: number;
   headings: Record<HeadingLevel, ContextHeadingSettings>;
   image: ImageSettings;
   table: TableSettings;
@@ -120,12 +128,16 @@ export interface BlockquoteSettings {
 export interface ImageSettings {
   maxWidthPct: number;
   radiusPx: number;
-  borderPx: number;
 }
 
 export interface BodyImageSettings extends ImageSettings {
   marginTopPx: number;
   marginBottomPx: number;
+}
+
+export interface EmbedSettings {
+  mediaEnabled: boolean;
+  genericEnabled: boolean;
 }
 
 export interface MermaidSettings {
@@ -149,6 +161,7 @@ export interface BodyHeadingGapSettings {
   codeEm: number;
   tableEm: number;
   imageEm: number;
+  videoEm: number;
   calloutEm: number;
 }
 
@@ -160,6 +173,7 @@ export interface ContextHeadingGapSettings {
   codePx: number;
   tablePx: number;
   imagePx: number;
+  videoPx: number;
   calloutPx: number;
 }
 
@@ -167,6 +181,81 @@ export interface HeadingGapSettings {
   body: BodyHeadingGapSettings;
   callout: ContextHeadingGapSettings;
   blockquote: ContextHeadingGapSettings;
+}
+
+export const IMAGE_BACKGROUND_PRESETS = ["off", "neutral-light-gray", "custom"] as const;
+export type ImageBackgroundPreset = (typeof IMAGE_BACKGROUND_PRESETS)[number];
+export const NEUTRAL_LIGHT_GRAY_HEX = "#dcdfe4";
+
+export interface ImageBackgroundSlotSettings {
+  preset: ImageBackgroundPreset;
+  customColor: string;
+}
+
+export interface ImageBackgroundOverride {
+  preset: ImageBackgroundPreset;
+  customColor: string;
+}
+
+export interface ImageBackgroundSettings {
+  enabled: boolean;
+  dark: ImageBackgroundSlotSettings;
+  light: ImageBackgroundSlotSettings;
+  corsFallback: ImageBackgroundSlotSettings;
+}
+
+function defaultImageBackground(): ImageBackgroundSettings {
+  return {
+    enabled: true,
+    dark: { preset: "neutral-light-gray", customColor: NEUTRAL_LIGHT_GRAY_HEX },
+    light: { preset: "off", customColor: NEUTRAL_LIGHT_GRAY_HEX },
+    corsFallback: { preset: "neutral-light-gray", customColor: NEUTRAL_LIGHT_GRAY_HEX },
+  };
+}
+
+function isPreset(value: unknown): value is ImageBackgroundPreset {
+  return IMAGE_BACKGROUND_PRESETS.some(preset => preset === value);
+}
+
+export function normalizeImageBackgroundPreset(value: unknown, fallback: ImageBackgroundPreset): ImageBackgroundPreset {
+  return isPreset(value) ? value : fallback;
+}
+
+export function normalizeHexColor(value: unknown, fallback: string): string {
+  if (typeof value !== "string" || !/^#(?:[a-f\d]{3}|[a-f\d]{6})$/i.test(value)) return fallback;
+  const color = value.toLowerCase();
+  return color.length === 4 ? color.replace(/[a-f\d]/g, "$&$&") : color;
+}
+
+export function normalizeImageBackgroundSlot(candidate: unknown, defaults: ImageBackgroundSlotSettings): ImageBackgroundSlotSettings {
+  const slot = candidate as Partial<ImageBackgroundSlotSettings> | null;
+  return {
+    preset: normalizeImageBackgroundPreset(slot?.preset, defaults.preset),
+    customColor: normalizeHexColor(slot?.customColor, defaults.customColor),
+  };
+}
+
+export function normalizeImageBackgroundSettings(candidate: unknown, defaults: ImageBackgroundSettings): ImageBackgroundSettings {
+  const source = (candidate ?? {}) as Partial<ImageBackgroundSettings>;
+  return {
+    enabled: typeof source.enabled === "boolean" ? source.enabled : defaults.enabled,
+    dark: normalizeImageBackgroundSlot(source.dark, defaults.dark),
+    light: normalizeImageBackgroundSlot(source.light, defaults.light),
+    corsFallback: normalizeImageBackgroundSlot(source.corsFallback, defaults.corsFallback),
+  };
+}
+
+export function normalizeImageBackgroundOverrides(candidate: unknown): Record<string, ImageBackgroundOverride> {
+  const overrides: Record<string, ImageBackgroundOverride> = {};
+  if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return overrides;
+  for (const [key, value] of Object.entries(candidate as Record<string, unknown>)) {
+    if (!key.trim() || !value || typeof value !== "object" || !("preset" in value) || !isPreset(value.preset)) continue;
+    Object.defineProperty(overrides, key, {
+      value: { preset: value.preset, customColor: normalizeHexColor("customColor" in value ? value.customColor : null, NEUTRAL_LIGHT_GRAY_HEX) },
+      enumerable: true, writable: true, configurable: true,
+    });
+  }
+  return overrides;
 }
 
 export interface ModeSettings {
@@ -177,6 +266,8 @@ export interface ModeSettings {
   callout: CalloutSettings;
   blockquote: BlockquoteSettings;
   image: BodyImageSettings;
+  imageBackground: ImageBackgroundSettings;
+  embeds: EmbedSettings;
   mermaid: MermaidSettings;
   table: TableSettings;
   codeBlock: CodeBlockSettings;
@@ -185,6 +276,7 @@ export interface ModeSettings {
 
 export interface RefinedLayoutSettings {
   schemaVersion: 3;
+  imageBackgroundOverrides: Record<string, ImageBackgroundOverride>;
   language: LanguagePreference;
   edit: ModeSettings;
   read: ModeSettings;
@@ -214,8 +306,8 @@ const READ_TABLE: TableSettings = {
   spacingBottomPx: 6,
 };
 
-const EDIT_IMAGE: ImageSettings = { maxWidthPct: 85, radiusPx: 8, borderPx: 2 };
-const READ_IMAGE: ImageSettings = { maxWidthPct: 85, radiusPx: 8, borderPx: 2 };
+const EDIT_IMAGE: ImageSettings = { maxWidthPct: 85, radiusPx: 8 };
+const READ_IMAGE: ImageSettings = { maxWidthPct: 85, radiusPx: 8 };
 
 const EDIT_HEADINGS: Record<HeadingLevel, HeadingSettings> = {
   h1: { lineHeight: 1.4, topEm: 0.4, bottomEm: 0.004, decorHeightPx: 20, decorOffsetPx: 0 },
@@ -286,6 +378,7 @@ const ALL_MODULES: ModuleSettings = {
 export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
   language: "auto",
   schemaVersion: 3,
+  imageBackgroundOverrides: {},
   edit: {
     modules: { ...ALL_MODULES },
     body: {
@@ -314,6 +407,8 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
       paddingRightPx: 18,
       marginTopPx: 4,
       marginBottomPx: 2,
+      nestedMarginTopPx: 4,
+      nestedMarginBottomPx: 2,
       titleLineHeight: 1.4,
       titlePaddingTopEm: 0.15,
       titlePaddingBottomEm: 0.35,
@@ -330,6 +425,12 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
       listBlockStartEm: 0,
       listBlockEndEm: 0.2,
       lastListEndEm: 0,
+      hrMarginTopEm: 0.55,
+      hrMarginBottomEm: 0.6,
+      embedMarginTopPx: 12,
+      embedMarginBottomPx: 12,
+      lastEmbedEndPx: 6,
+      lastTableEndPx: 6,
       headings: EDIT_CALLOUT_HEADINGS,
       image: { ...EDIT_IMAGE },
       table: { ...EDIT_TABLE, cellPaddingPx: 8 },
@@ -345,6 +446,8 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
       table: { ...EDIT_TABLE },
     },
     image: { ...EDIT_IMAGE, marginTopPx: 5, marginBottomPx: 10 },
+    embeds: { mediaEnabled: true, genericEnabled: false },
+    imageBackground: defaultImageBackground(),
     mermaid: {
       portraitMaxWidthPct: 55,
       portraitAspectRatio: 0.8,
@@ -366,6 +469,7 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
         codeEm: 0.3,
         tableEm: 0.3,
         imageEm: 0.3,
+        videoEm: 0.3,
         calloutEm: 0.3,
       },
       callout: {
@@ -376,6 +480,7 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
         codePx: 0,
         tablePx: -1,
         imagePx: 0,
+        videoPx: 0,
         calloutPx: 0,
       },
       blockquote: {
@@ -386,6 +491,7 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
         codePx: 0,
         tablePx: 0,
         imagePx: 0,
+        videoPx: 0,
         calloutPx: 0,
       },
     },
@@ -418,6 +524,8 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
       paddingRightPx: 18,
       marginTopPx: 10,
       marginBottomPx: 9,
+      nestedMarginTopPx: 10,
+      nestedMarginBottomPx: 9,
       titleLineHeight: 1.4,
       titlePaddingTopEm: 0.25,
       titlePaddingBottomEm: 0.55,
@@ -434,6 +542,12 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
       listBlockStartEm: 0,
       listBlockEndEm: 0,
       lastListEndEm: 0,
+      hrMarginTopEm: 0.55,
+      hrMarginBottomEm: 0.6,
+      embedMarginTopPx: 12,
+      embedMarginBottomPx: 12,
+      lastEmbedEndPx: 6,
+      lastTableEndPx: 6,
       headings: READ_CALLOUT_HEADINGS,
       image: { ...READ_IMAGE },
       table: { ...READ_TABLE },
@@ -449,6 +563,8 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
       table: { ...READ_TABLE },
     },
     image: { ...READ_IMAGE, marginTopPx: 0, marginBottomPx: 10 },
+    embeds: { mediaEnabled: true, genericEnabled: false },
+    imageBackground: defaultImageBackground(),
     mermaid: {
       portraitMaxWidthPct: 55,
       portraitAspectRatio: 0.8,
@@ -470,6 +586,7 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
         codeEm: 0,
         tableEm: 0,
         imageEm: 0,
+        videoEm: 0,
         calloutEm: 0,
       },
       callout: {
@@ -480,6 +597,7 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
         codePx: 0,
         tablePx: 8,
         imagePx: 0,
+        videoPx: 0,
         calloutPx: 0,
       },
       blockquote: {
@@ -490,15 +608,97 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
         codePx: 0,
         tablePx: 0,
         imagePx: 0,
+        videoPx: 0,
         calloutPx: 0,
       },
     },
   },
 };
 
-function mergeKnown<T>(defaults: T, candidate: unknown): T {
+export interface NumberOptions {
+  unit?: "" | "em" | "px" | "%" | "ratio";
+  min?: number;
+  max?: number;
+  step?: number;
+}
+
+function lengthUnit(key: string): "em" | "px" | "%" | "" {
+  return key.endsWith("Em") ? "em" : key.endsWith("Px") ? "px" : key.endsWith("Pct") ? "%" : "";
+}
+
+export function getNumberOptions(mode: ModeKey, path: readonly string[]): Required<NumberOptions> {
+  const key = path[path.length - 1] ?? "";
+  const name = path.join(".");
+  if (name === "mermaid.portraitAspectRatio") return { unit: "", min: 0.05, max: 5, step: 0.05 };
+  if (name === "mermaid.landscapeMinWidthPx") return { unit: "px", min: 0, max: 4096, step: 10 };
+  if (name === "table.fontSizePx" || name.endsWith(".table.fontSizePx")) {
+    return { unit: "px", min: 1, max: 128, step: 0.5 };
+  }
+  const unit = lengthUnit(key);
+  if (unit === "%") return { unit, min: 10, max: 100, step: 1 };
+  if (!unit && /lineHeight/i.test(key)) return { unit: "ratio", min: 0.5, max: 3, step: 0.01 };
+
+  // CM6 uses padding or line-height here; rendered Callouts use margins.
+  const sourcePadding = mode === "edit" && (
+    /^(body|blockquote)\.list/.test(name)
+    || /^(blockquote\.)?headings\.h[1-6]\.(top|bottom)Em$/.test(name)
+    || /^headingGap\.(body|callout|blockquote)\.emptyLineEm$/.test(name)
+    || /^headingGap\.body\.(paragraph|list|quote|code|image)Em$/.test(name)
+    || /^headingGap\.blockquote\.(paragraph|list|quote|code)Px$/.test(name)
+  );
+  const marginSpacing = (key === "paragraphSpacingEm" && (mode === "read" || path[0] === "callout"))
+    || (/^spacing(Top|Bottom)Px$/.test(key) && (mode === "read" || path[0] !== "table"));
+  const negative = !sourcePadding
+    && (marginSpacing || /margin|offset|headingGap|list/i.test(name) || /^(topEm|bottomEm|bottomPx|leftPx)$/.test(key)
+      || name === "callout.lastEmbedEndPx" || name === "callout.lastTableEndPx");
+  if (unit === "em") return { unit, min: negative ? -5 : 0, max: 10, step: 0.01 };
+  if (unit === "px") {
+    const size = /radius|border|width|height|padding/i.test(name);
+    return { unit, min: negative ? -64 : 0, max: size ? 128 : 256, step: 0.5 };
+  }
+  return { unit, min: negative ? -10 : 0, max: 100, step: 0.01 };
+}
+
+export function toKebabCase(value: string): string {
+  return value.replace(/([a-z0-9])([A-Z])/g, "$1-$2").replace(/_/g, "-").toLowerCase();
+}
+
+export function isInactiveNumericPath(mode: ModeKey, path: string): boolean {
+  if (path === "mermaid.portraitAspectRatio" || /^blockquote\.headings\.h[1-6]\.bottomPx$/.test(path)) return true;
+  if (mode === "edit") {
+    return path === "body.paragraphSpacingEm" || /^callout\.headings\.h[1-6]\.bottomPx$/.test(path)
+      || path === "codeBlock.marginTopEm" || path === "codeBlock.marginBottomEm";
+  }
+  return path === "body.emptyLineHeightEm" || path === "headingDecoration.firstHeadingPaddingTopPx"
+    || path === "headingDecoration.firstHeadingDecorOffsetPx" || path === "codeBlock.innerSpacingEm"
+    || /^callout\.headings\.h[1-6]\.bottomEm$/.test(path)
+    || /^headingGap\.(body|callout|blockquote)\.emptyLineEm$/.test(path);
+}
+
+export function collectActiveCssVariables(settings: RefinedLayoutSettings): Map<string, string> {
+  const variables = new Map<string, string>();
+  function collect(mode: ModeKey, source: object, prefix: string): void {
+    for (const [key, value] of Object.entries(source)) {
+      if (key === "modules" || key === "imageBackground" || key === "imageBackgroundOverrides") continue;
+      const path = prefix + key;
+      if (typeof value === "number") {
+        if (!isInactiveNumericPath(mode, path)) {
+          variables.set(`--rl-${mode}-${toKebabCase(path).replace(/\./g, "-")}`, `${value}${lengthUnit(key)}`);
+        }
+      } else if (value && typeof value === "object") {
+        collect(mode, value, `${path}.`);
+      }
+    }
+  }
+  for (const mode of MODE_KEYS) collect(mode, settings[mode], "");
+  return variables;
+}
+
+function mergeKnown<T>(defaults: T, candidate: unknown, mode?: ModeKey, path: string[] = []): T {
   if (typeof defaults === "number") {
-    return (typeof candidate === "number" && Number.isFinite(candidate) ? candidate : defaults) as T;
+    if (!mode || typeof candidate !== "number" || !Number.isFinite(candidate)) return defaults;
+    const { min, max } = getNumberOptions(mode, path);
+    return (candidate >= min && candidate <= max ? candidate : defaults) as T;
   }
 
   if (typeof defaults === "boolean") {
@@ -515,7 +715,9 @@ function mergeKnown<T>(defaults: T, candidate: unknown): T {
   const merged: Record<string, unknown> = {};
 
   for (const [key, value] of Object.entries(defaults as Record<string, unknown>)) {
-    merged[key] = mergeKnown(value, source[key]);
+    merged[key] = !mode && (key === "edit" || key === "read")
+      ? mergeKnown(value, source[key], key)
+      : mergeKnown(value, source[key], mode, [...path, key]);
   }
 
   return merged as T;
@@ -632,16 +834,44 @@ function migrateSettings(candidate: unknown): unknown {
   if (source.schemaVersion === 2) {
     source = migrateV2ToV3(source);
   }
+
+  for (const mode of MODE_KEYS) {
+    const record = source[mode];
+    if (!record || typeof record !== "object" || !("callout" in record)) continue;
+    if (!record.callout || typeof record.callout !== "object") continue;
+    const callout = record.callout as Record<string, unknown>;
+    if (!Number.isFinite(callout.nestedMarginTopPx) && Number.isFinite(callout.marginTopPx)) {
+      callout.nestedMarginTopPx = callout.marginTopPx;
+    }
+    if (!Number.isFinite(callout.nestedMarginBottomPx) && Number.isFinite(callout.marginBottomPx)) {
+      callout.nestedMarginBottomPx = callout.marginBottomPx;
+    }
+    if (Number.isFinite(callout.embedGapPx)) {
+      if (!Number.isFinite(callout.embedMarginTopPx)) callout.embedMarginTopPx = callout.embedGapPx;
+      if (!Number.isFinite(callout.embedMarginBottomPx)) callout.embedMarginBottomPx = callout.embedGapPx;
+    }
+
+    // Before separate end spacing, the regular table margin also applied to the last table.
+    if (Number.isFinite(callout.lastTableEndPx)) continue;
+    const table = callout.table;
+    if (table && typeof table === "object" && "spacingBottomPx" in table && Number.isFinite(table.spacingBottomPx)) {
+      callout.lastTableEndPx = table.spacingBottomPx;
+    }
+  }
   return source;
 }
 
 export function mergeSettings(candidate: unknown): RefinedLayoutSettings {
-  const settings = mergeKnown(cloneDefaultSettings(), migrateSettings(candidate));
-  settings.language = normalizeLanguagePreference(
-    typeof candidate === "object" && candidate !== null
-      ? (candidate as Record<string, unknown>).language
-      : undefined,
-  );
+  const migrated = migrateSettings(candidate);
+  const settings = mergeKnown(DEFAULT_SETTINGS, migrated);
+  const source = (typeof migrated === "object" && migrated !== null ? migrated : {}) as Partial<RefinedLayoutSettings>;
+  settings.language = normalizeLanguagePreference(source.language);
+  for (const mode of MODE_KEYS) {
+    settings[mode].imageBackground = normalizeImageBackgroundSettings(
+      source[mode]?.imageBackground, DEFAULT_SETTINGS[mode].imageBackground,
+    );
+  }
+  settings.imageBackgroundOverrides = normalizeImageBackgroundOverrides(source.imageBackgroundOverrides);
   return settings;
 }
 

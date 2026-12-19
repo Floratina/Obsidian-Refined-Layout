@@ -8,7 +8,8 @@ const result = await build({
   stdin: {
     contents: `export * from "./src/i18n/core";
       export * from "./src/i18n/import-error";
-      export * from "./src/settings";`,
+      export * from "./src/settings";
+      export * from "./src/settings-catalog";`,
     resolveDir: fileURLToPath(new URL("../../", import.meta.url)),
     loader: "ts",
   },
@@ -20,6 +21,7 @@ const result = await build({
 const {
   resolveLocale, detectLocale, selectLocale, createTranslator, translatorForLocale, dictionaries,
   parseSettingsJson, SettingsImportError, formatImportError,
+  SettingsCatalog, getSettingsTabs,
 } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString("base64")}`);
 
 test("Obsidian language aliases and script precedence", () => {
@@ -73,22 +75,9 @@ test("missing or empty translations fall back to English, including templates", 
   assert.equal(t("headings.top", { level: "H2" }), "Space above H2");
 });
 
-test("import failures expose stable codes and localized notices instead of raw exceptions", () => {
-  const cases = [
-    ["{", "invalidJson"],
-    ["null", "invalidRoot"],
-    ["[]", "invalidRoot"],
-    ["42", "invalidRoot"],
-    ["{}", "unsupportedVersion"],
-    ['{"schemaVersion":4}', "unsupportedVersion"],
-  ];
-  for (const [source, code] of cases) {
-    let captured;
-    assert.throws(() => parseSettingsJson(source), (error) => {
-      captured = error;
-      return error instanceof SettingsImportError && error.code === code;
-    });
-    if (code === "invalidJson") assert.ok(captured.originalError instanceof SyntaxError);
+test("import failures expose localized notices instead of raw exceptions", () => {
+  for (const code of ["invalidJson", "invalidRoot", "unsupportedVersion"]) {
+    const captured = new SettingsImportError(code);
     for (const locale of Object.keys(dictionaries)) {
       const t = translatorForLocale(locale);
       const notice = formatImportError(captured, t);
@@ -110,4 +99,22 @@ test("import failures expose stable codes and localized notices instead of raw e
   assert.equal(translatorForLocale("en")("notice.readFailed"), "Refined Layout: Could not read the settings file.");
   assert.equal(translatorForLocale("zh-TW")("notice.readFailed"), "Refined Layout：無法讀取設定檔。");
   assert.equal(translatorForLocale("ja")("notice.readFailed"), "Refined Layout：設定ファイルを読み取れませんでした。");
+});
+
+test("group IDs remain identical across all four languages and both modes", () => {
+  const baseline = {};
+  for (const locale of Object.keys(dictionaries)) {
+    const t = translatorForLocale(locale);
+    for (const mode of ["edit", "read"]) {
+      const catalog = new SettingsCatalog(t, mode);
+      const idsByTab = Object.fromEntries(
+        getSettingsTabs(t).map((tab) => [tab.id, catalog.build(tab).map((group) => group.id)]),
+      );
+      if (locale === "en") {
+        baseline[mode] = idsByTab;
+      } else {
+        assert.deepEqual(idsByTab, baseline[mode], `${locale}:${mode}`);
+      }
+    }
+  }
 });

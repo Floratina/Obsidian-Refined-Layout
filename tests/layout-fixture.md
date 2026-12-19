@@ -68,6 +68,20 @@ cssclasses:
 ## 标题后紧邻图片
 ![[refined-layout-test-image.png]]
 
+## 标题后紧邻视频
+![](https://www.youtube.com/watch?v=dQw4w9WgXcQ)
+
+> [!note] Callout 内嵌入式视频
+> Callout 内部视频使用「Callout → Callout 内部视频」的独立参数。
+>
+> ![](https://www.youtube.com/watch?v=dQw4w9WgXcQ)
+
+### 网页 iframe 嵌入与本地视频示例
+
+<iframe src="//player.bilibili.com/player.html?bvid=BV1xx411c7mD&page=1" scrolling="no" border="0" frameborder="no" framespacing="0" allowfullscreen="true"></iframe>
+
+![[refined-layout-test-video.mp4]]
+
 ## 列表条目间距与整体间距
 
 下面三组用于区分「列表条目上/下间距」和「列表整体上/下间距」：只调条目参数时，条目之间张开而列表与前后段落的距离不变；只调整体参数时，列表整体上下拉开而条目之间不变。两组嵌套子列表都不应当吃到整体间距。

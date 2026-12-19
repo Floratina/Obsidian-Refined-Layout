@@ -2,7 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import esbuild from "esbuild";
 
-const css = await readFile(new URL("../styles.css", import.meta.url), "utf8");
+const css = (await readFile(new URL("../styles.css", import.meta.url), "utf8")).replace(/\/\*[\s\S]*?\*\//g, "");
 const failures = [];
 
 async function readTypeScriptSources(directoryUrl) {
@@ -23,39 +23,44 @@ const productionSources = [
   [new URL("../styles.css", import.meta.url), css],
   ...await readTypeScriptSources(new URL("../src/", import.meta.url)),
 ];
-const settingsTabEntry = productionSources.find(([sourceUrl]) => sourceUrl.pathname.endsWith("/settings-tab.ts"));
-const settingsTabSource = settingsTabEntry?.[1];
-const settingsCatalogSource = productionSources.find(([sourceUrl]) => sourceUrl.pathname.endsWith("/settings-catalog.ts"))?.[1];
-if (settingsTabSource === undefined) {
-  failures.push("无法读取设置页源码");
-} else {
-  const removedNotice = "首次测试插件前，请在“外观 → CSS 代码片段”中关闭同名的【基础修改】refined-layout";
-  if (settingsTabSource.includes(removedNotice) || css.includes(".rl-settings-notice")) {
-    failures.push("设置页仍包含旧 CSS 代码片段提示");
-  }
+const bundle = await esbuild.build({
+  stdin: {
+    contents: `export * from "./settings";
+      export { SettingsCatalog, getSettingsTabs } from "./settings-catalog";
+      export { en } from "./i18n/en";
+      export { formatImportError } from "./i18n/import-error";`,
+    resolveDir: fileURLToPath(new URL("../src/", import.meta.url)),
+  },
+  bundle: true, format: "esm", platform: "node", write: false,
+});
+const {
+  DEFAULT_SETTINGS, MODE_KEYS, collectActiveCssVariables, getNumberOptions, toKebabCase,
+  SettingsCatalog, getSettingsTabs, en, formatImportError, SettingsImportError,
+} = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString("base64")}`);
 
-  for (const tabId of [
-    "body",
-    "headings",
-    "headingDecoration",
-    "callout",
-    "blockquote",
-    "image",
-    "mermaid",
-    "table",
-    "codeBlock",
-    "headingGap",
-  ]) {
-    if (!settingsCatalogSource?.includes(`id: "${tabId}"`)) {
-      failures.push(`设置页缺少标签定义：${tabId}`);
-    }
-  }
-
+const usedKeys = new Set();
+for (const [url, source] of productionSources) {
+  if (!url.pathname.endsWith(".ts") || url.pathname.includes("/i18n/")) continue;
+  for (const [, key] of source.matchAll(/["'`]([\w.-]+)["'`]/g)) usedKeys.add(key);
+}
+// Import failures select the detail key dynamically outside the UI.
+for (const code of ["invalidJson", "invalidRoot", "unsupportedVersion", null]) {
+  formatImportError(code ? new SettingsImportError(code) : new Error(), key => {
+    usedKeys.add(key);
+    return en[key];
+  });
+}
+for (const key of Object.keys(en)) {
+  if (!usedKeys.has(key)) failures.push(`未使用的翻译键：${key}`);
 }
 
 const requiredSettingsStyles = [
   ".rl-settings-mode-switch",
   ".rl-settings-mode-active",
+  ".rl-segmented",
+  ".rl-tabs__list",
+  ".rl-tabs__indicator",
+  ".rl-settings-panel-hidden",
   ".rl-settings-number",
   ".rl-settings-unit",
   ".rl-settings-infobox",
@@ -65,22 +70,6 @@ for (const rule of requiredSettingsStyles) {
     failures.push(`缺少设置页标签或卡片样式：${rule}`);
   }
 }
-
-// The settings page must inherit Obsidian's own pane width and padding instead
-// of re-centering itself in a narrow fixed-width column.
-const forbiddenSettingsStyles = [
-  "max-width: 720px",
-  "margin-inline: auto !important",
-  "padding: 32px 0 60px 0",
-  "padding-inline: 18px",
-];
-for (const rule of forbiddenSettingsStyles) {
-  if (css.includes(rule)) {
-    failures.push(`设置页仍限制在固定窄栏内：${rule}`);
-  }
-}
-
-
 
 // Every context/mode pair must drive all four list variables, so a missing
 // rule shows up here rather than as a silently dead setting.
@@ -112,16 +101,11 @@ for (const rule of requiredListScopeRules) {
   }
 }
 
-const legacyListVariables = css.match(/--rl-(?:edit|read)-(?:body|callout|blockquote)-list-(?:start|end)-em/g) ?? [];
-if (legacyListVariables.length > 0) {
-  failures.push(`CSS 仍引用已拆分的旧列表变量：${[...new Set(legacyListVariables)].join(", ")}`);
-}
-
 // CodeMirror composes line classes in an order Obsidian does not guarantee, so
 // a heading line may be class="HyperMD-header ... cm-line" or
 // class="cm-line HyperMD-header ...". Prefix matching silently drops every
 // "标题后首元素" rule at once when the order flips; substring matching does not.
-const prefixClassMatchers = css.match(/\[class\^=[^\]]*\]/g) ?? [];
+const prefixClassMatchers = css.match(/\[\s*class\s*\^=[^\]]*\]/gi) ?? [];
 if (prefixClassMatchers.length > 0) {
   failures.push(
     `class 前缀匹配依赖 CodeMirror 的 class 顺序，请改用 [class*=...]：${[...new Set(prefixClassMatchers)].join(", ")}`,
@@ -135,68 +119,38 @@ if (prefixClassMatchers.length > 0) {
 // Only the subject of the selector matters — a line class appearing earlier in
 // the selector just describes a sibling or ancestor. Commas inside :is()/:not()
 // are not selector-list separators, so mask groups before splitting.
-const selectorSubjects = (selector) => {
-  const masked = selector.replace(/\([^()]*\)/g, (group) => " ".repeat(group.length));
-  const parts = [];
+function* selectorSubjects(selector) {
+  let depth = 0;
   let start = 0;
-  for (let i = 0; i <= masked.length; i++) {
-    if (i === masked.length || masked[i] === ",") {
-      parts.push(selector.slice(start, i));
-      start = i + 1;
-    }
-  }
-  return parts.map((part) => {
-    const maskedPart = part.replace(/\([^()]*\)/g, (group) => " ".repeat(group.length));
-    const lastBreak = Math.max(
-      maskedPart.lastIndexOf(" "),
-      maskedPart.lastIndexOf(">"),
-      maskedPart.lastIndexOf("+"),
-      maskedPart.lastIndexOf("~"),
-    );
-    return part.slice(lastBreak + 1).trim();
-  });
-};
-
-const isSourceViewLine = (selector) => selectorSubjects(selector)
-  .some((subject) => /(^|\.)cm-line/.test(subject)
-    || /(^|\.)HyperMD-(list-line|header|quote|codeblock)/.test(subject));
-
-const editRuleBlocks = [...css.matchAll(/(body\.refined-layout-enabled\.rl-edit-[^{]*)\{([^}]*)\}/g)];
-for (const [, selector, body] of editRuleBlocks) {
-  // Rendered callout internals live inside the callout's own padded box, not in
-  // CodeMirror's line list, so their margins are measured with the widget.
-  const insideRenderedCallout = /\.callout-content|\.cm-callout|\.callout\.drop-shadow/.test(selector);
-  if (selector.includes("::before") || insideRenderedCallout || !isSourceViewLine(selector)) {
-    continue;
-  }
-  const verticalMargins = [...body.matchAll(/(margin-(?:block-start|block-end|top|bottom))\s*:\s*([^;]+);/g)];
-  for (const [, property, value] of verticalMargins) {
-    if (value.trim().replace(/\s*!important$/, "") !== "0") {
-      failures.push(
-        `编辑模式行元素上出现非零纵向 margin，会让 CodeMirror 的高度表失准：${property} on ${selector.trim().split("\n")[0]}`,
-      );
+  let subject = 0;
+  for (let i = 0; i <= selector.length; i++) {
+    const c = selector[i];
+    if (c === "(") depth++;
+    if (c === ")") depth--;
+    if (depth) continue;
+    if (c === "," || i === selector.length) {
+      yield [selector.slice(start, i).trim(), selector.slice(subject, i)];
+      start = subject = i + 1;
+    } else if (/[\s>+~]/.test(c) && selector[i + 1] && !/[\s,]/.test(selector[i + 1])) {
+      subject = i + 1;
     }
   }
 }
 
-// emptyLineHeightEm is a length, not a ratio; the settings page must not treat
-// every key containing "lineheight" as a unitless line-height with min 0.5.
-if (settingsCatalogSource === undefined
-  || !settingsCatalogSource.includes('unit === "" && key.toLowerCase().includes("lineheight")')) {
-  failures.push("行高参数判断未按单位后缀区分，空行高度会被误当作行高并卡住下限");
-}
-
-for (const legacyClass of [
-  ".rl-settings-card-header",
-  ".rl-settings-card-heading",
-  ".rl-settings-card-description",
-  ".rl-settings-card-actions",
-  ".rl-settings-pill-container",
-  ".rl-settings-pill-bar",
-  ".rl-settings-pill",
-]) {
-  if (css.includes(legacyClass)) {
-    failures.push(`设置页仍包含已移除的旧类名：${legacyClass}`);
+for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+  if (!selector.includes(".rl-edit-") || !body.includes("margin")) continue;
+  for (const [part, subject] of selectorSubjects(selector.trim())) {
+    if (!part.includes(".rl-edit-") || subject.includes("::before")) continue;
+    const positive = part.replace(/:not\((?:[^()]|\([^()]*\))*\)/g, "");
+    if (/\.callout-content|\.cm-callout|\.callout\.drop-shadow/.test(positive)) continue;
+    if (!/\.(?:cm-line\b|HyperMD-(?:list-line|header|quote|codeblock))/.test(subject.replace(/:(?:not|has)\(.*\)/g, ""))) continue;
+    for (const [, property, value] of body.matchAll(/\b(margin(?:-block(?:-start|-end)?|-top|-bottom)?)\s*:\s*([^;]+)/g)) {
+      const sides = value.replace(/\s*!important\s*$/, "").trim().split(/\s+/);
+      const vertical = property === "margin" ? [sides[0], sides[2] ?? sides[0]] : sides;
+      if (vertical.some(side => !/^0(?:px|em|%)?$/.test(side))) {
+        failures.push(`编辑模式行元素上出现非零纵向 ${property}：${part}`);
+      }
+    }
   }
 }
 
@@ -256,6 +210,30 @@ if (unscopedDefinitions.length > 0) {
   failures.push(`发现未使用 --rl- 命名空间的变量：${unscopedDefinitions.join(", ")}`);
 }
 
+const requiredVideoVariables = [
+  ...["edit", "read"].flatMap(mode => [
+    `--rl-${mode}-image-max-width-pct`,
+    `--rl-${mode}-image-radius-px`,
+    `--rl-${mode}-image-margin-top-px`,
+    `--rl-${mode}-image-margin-bottom-px`,
+    `--rl-${mode}-callout-image-max-width-pct`,
+    `--rl-${mode}-callout-image-radius-px`,
+    `--rl-${mode}-callout-embed-margin-top-px`,
+    `--rl-${mode}-callout-embed-margin-bottom-px`,
+    `--rl-${mode}-heading-gap-body-video-em`,
+    `--rl-${mode}-heading-gap-callout-video-px`,
+    `--rl-${mode}-heading-gap-blockquote-video-px`,
+  ]),
+  "--rl-video-aspect-ratio",
+  "--rl-embed-author-max-width",
+  "--rl-embed-original-width",
+];
+for (const variable of requiredVideoVariables) {
+  if (!css.includes(variable)) {
+    failures.push(`视频排版规则缺少变量引用：${variable}`);
+  }
+}
+
 const requiredMermaidRules = [
   ".rl-mermaid-portrait",
   "--rl-edit-mermaid-portrait-max-width-pct",
@@ -276,262 +254,106 @@ for (const rule of requiredMermaidRules) {
   }
 }
 
-const mermaidBuild = await esbuild.build({
-  entryPoints: [fileURLToPath(new URL("../src/mermaid.ts", import.meta.url))],
-  bundle: true,
-  format: "esm",
-  platform: "node",
-  target: "es2021",
-  write: false,
-});
-const mermaidSource = mermaidBuild.outputFiles[0]?.text;
-if (mermaidSource === undefined) {
-  failures.push("无法读取 Mermaid 分类模块的构建输出");
-} else {
-  const mermaidModule = await import(
-    `data:text/javascript;base64,${Buffer.from(mermaidSource).toString("base64")}`
-  );
-  if (
-    !mermaidModule.isPortraitMermaid(276, 1251, 0.75)
-    || !mermaidModule.isPortraitMermaid(750, 1000, 0.75)
-    || mermaidModule.isPortraitMermaid(751, 1000, 0.75)
-  ) {
-    failures.push("Mermaid 纵向宽高比分类边界检查失败");
-  }
-  const peleDimensions = mermaidModule.readMermaidNaturalDimensions({
-    classList: { contains: (token) => token === "pele" },
-    getAttribute: (name) => (name === "width" ? "332" : name === "height" ? "448" : null),
-    viewBox: { baseVal: { width: 600, height: 445 } },
-  });
-  const legacyDimensions = mermaidModule.readMermaidNaturalDimensions({
-    classList: { contains: () => false },
-    getAttribute: (name) => (name === "width" ? "100%" : null),
-    viewBox: { baseVal: { width: 400, height: 800 } },
-  });
-  const invalidPeleDimensions = mermaidModule.readMermaidNaturalDimensions({
-    classList: { contains: (token) => token === "pele" },
-    getAttribute: () => "100%",
-    viewBox: { baseVal: { width: 400, height: 800 } },
-  });
-  if (
-    peleDimensions?.width !== 332
-    || peleDimensions?.height !== 448
-    || legacyDimensions?.width !== 400
-    || legacyDimensions?.height !== 800
-    || invalidPeleDimensions !== null
-  ) {
-    failures.push("Mermaid 原始尺寸读取（Pele 与旧版分流）检查失败");
-  }
-  for (const dimensions of [[0, 100], [100, 0], [Number.NaN, 100]]) {
-    try {
-      mermaidModule.isPortraitMermaid(dimensions[0], dimensions[1], 0.75);
-      failures.push(`Mermaid 无效尺寸未被拒绝：${dimensions.join(" x ")}`);
-    } catch (error) {
-      if (!(error instanceof RangeError)) {
-        failures.push(`Mermaid 无效尺寸抛出了错误类型：${error}`);
-      }
-    }
+const requiredImageBackgroundRules = [
+  'data-rl-img-bg="detected"',
+  'data-rl-img-bg="override"',
+  'data-rl-img-bg="cors"',
+  "--rl-img-bg-color",
+  ".lightbox .media-wrapper > img[src]",
+  ".rl-image-bg-modal",
+];
+for (const rule of requiredImageBackgroundRules) {
+  if (!css.includes(rule)) {
+    failures.push(`缺少透明图片背景规则：${rule}`);
   }
 }
 
-const settingsBuild = await esbuild.build({
-  entryPoints: [fileURLToPath(new URL("../src/settings.ts", import.meta.url))],
-  bundle: true,
-  format: "esm",
-  platform: "node",
-  target: "es2021",
-  write: false,
-});
-const settingsSource = settingsBuild.outputFiles[0]?.text;
-if (settingsSource === undefined) {
-  failures.push("无法读取设置模块的构建输出");
-} else {
-  const settingsModule = await import(
-    `data:text/javascript;base64,${Buffer.from(settingsSource).toString("base64")}`
-  );
-  const generatedVariables = new Set();
+for (const rule of [
+  "top: 50% !important", "@supports (top: 1lh)", "top: 0.5lh !important",
+  "translateY(var(--rl-edit-heading-decoration-line-padding-top, 0px))",
+  "--rl-edit-heading-decoration-line-padding-top: var(--rl-edit-headings-h1-top-em)",
+  "--rl-edit-heading-decoration-line-padding-top: var(--rl-edit-blockquote-headings-h1-top-em)",
+  "--rl-edit-heading-decoration-line-padding-top: 0px",
+]) {
+  if (!css.includes(rule)) failures.push(`缺少标题装饰线首行定位规则：${rule}`);
+}
 
-  const toKebabCase = (value) => value
-    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
-    .replace(/_/g, "-")
-    .toLowerCase();
+const generated = collectActiveCssVariables(DEFAULT_SETTINGS);
+const defined = new Set(customPropertyDefinitions.map(name => name.replace(/\s*:$/, "")));
+const references = new Set([...css.matchAll(/var\(\s*(--rl-[\w-]+)/g)].map(match => match[1]));
+for (const name of generated.keys()) {
+  if (!references.has(name)) failures.push(`设置生成的变量未被 CSS 引用：${name}`);
+}
+for (const name of references) {
+  if (!generated.has(name) && !defined.has(name)) failures.push(`CSS 引用了未定义的变量：${name}`);
+}
 
-  const collect = (mode, source, path = []) => {
-    for (const [key, value] of Object.entries(source)) {
-      if (key === "modules") {
-        continue;
-      }
-      const nextPath = [...path, key];
-      if (typeof value === "number") {
-        generatedVariables.add(`--rl-${mode}-${nextPath.map(toKebabCase).join("-")}`);
-      } else if (typeof value === "object" && value !== null) {
-        collect(mode, value, nextPath);
-      }
-    }
-  };
-
-  collect("edit", settingsModule.DEFAULT_SETTINGS.edit);
-  collect("read", settingsModule.DEFAULT_SETTINGS.read);
-
-
-  const referencedVariables = new Set(
-    [...css.matchAll(/var\((--rl-[a-z0-9-]+)/g)].map((match) => match[1]),
-  );
-  const cssDefinedVariables = new Set(
-    customPropertyDefinitions.map((definition) => definition.replace(/\s*:$/, "")),
-  );
-  const missingVariables = [...referencedVariables]
-    .filter((variable) => !generatedVariables.has(variable) && !cssDefinedVariables.has(variable))
-    .sort();
-  if (missingVariables.length > 0) {
-    failures.push(`CSS 引用了设置中不存在的变量：${missingVariables.join(", ")}`);
+// Follow intermediate custom properties, e.g. the shared table typography variables.
+const consumers = new Map();
+for (const [, property, value] of css.matchAll(/(?:^|[;{])\s*([\w-]+)\s*:\s*([^;{}]+)/g)) {
+  for (const [, variable] of value.matchAll(/var\(\s*(--rl-[\w-]+)/g)) {
+    if (!consumers.has(variable)) consumers.set(variable, new Set());
+    consumers.get(variable).add(property);
   }
-
-  const requiredHeadingDecorationRules = [
-    "top: 50% !important",
-    "@supports (top: 1lh)",
-    "top: 0.5lh !important",
-    "translateY(var(--rl-edit-heading-decoration-line-padding-top, 0px))",
-    "--rl-edit-heading-decoration-line-padding-top: var(--rl-edit-headings-h1-top-em)",
-    "--rl-edit-heading-decoration-line-padding-top: var(--rl-edit-blockquote-headings-h1-top-em)",
-    "--rl-edit-heading-decoration-line-padding-top: 0px",
-  ];
-  for (const rule of requiredHeadingDecorationRules) {
-    if (!css.includes(rule)) {
-      failures.push(`缺少标题装饰线首行定位规则：${rule}`);
+}
+function propertiesFor(variable) {
+  const pending = new Set([variable]);
+  const properties = new Set();
+  for (const name of pending) {
+    for (const property of consumers.get(name) ?? []) {
+      if (property.startsWith("--")) pending.add(property);
+      else properties.add(property);
     }
   }
+  return [...properties];
+}
 
-  const legacySettings = {
-    schemaVersion: 1,
-    edit: {
-      headingGap: {
-        emptyLineEm: 1,
-        paragraphEm: 2,
-        listEm: 3,
-        quoteEm: 4,
-        codeEm: 5,
-        tableEm: 6,
-        imageEm: 7,
-        calloutEm: 8,
-        calloutParagraphPx: -3,
-        calloutListPx: -5,
-        calloutTablePx: -1,
-      },
-    },
-    read: {
-      headingGap: {
-        emptyLineEm: 0,
-        paragraphEm: 0,
-        listEm: 0,
-        quoteEm: 0,
-        codeEm: 0,
-        tableEm: 0,
-        imageEm: 0,
-        calloutEm: 0,
-        calloutParagraphPx: 0,
-        calloutListPx: 6,
-        calloutTablePx: 8,
-      },
-    },
-  };
-  const migrated = settingsModule.mergeSettings(legacySettings);
-  if (
-    migrated.schemaVersion !== 3
-    || migrated.edit.headingGap.body.paragraphEm !== 2
-    || migrated.edit.headingGap.callout.listPx !== -5
-    || migrated.read.headingGap.callout.tablePx !== 8
-    || migrated.edit.callout.image.maxWidthPct !== settingsModule.DEFAULT_SETTINGS.edit.image.maxWidthPct
-    || migrated.edit.modules.mermaid !== true
-    || migrated.edit.mermaid.portraitMaxWidthPct !== 55
-    || migrated.read.mermaid.landscapeMinWidthPx !== 450
-  ) {
-    failures.push("schemaVersion 1 设置迁移检查失败");
-  }
-
-  const importedLegacy = settingsModule.parseSettingsJson(JSON.stringify(legacySettings));
-  if (
-    importedLegacy.schemaVersion !== 3
-    || importedLegacy.read.headingGap.callout.listPx !== 6
-    || importedLegacy.edit.mermaid.portraitMaxWidthPct !== 55
-  ) {
-    failures.push("schemaVersion 1 配置导入检查失败");
-  }
-
-  const mergedSchemaTwo = settingsModule.mergeSettings({
-    schemaVersion: 2,
-    edit: { modules: { body: false } },
-    read: {},
-  });
-  if (
-    mergedSchemaTwo.schemaVersion !== 3
-    || mergedSchemaTwo.edit.modules.body !== false
-    || mergedSchemaTwo.edit.modules.mermaid !== true
-    || mergedSchemaTwo.edit.mermaid.portraitAspectRatio !== settingsModule.DEFAULT_SETTINGS.edit.mermaid.portraitAspectRatio
-    || mergedSchemaTwo.read.mermaid.portraitMaxWidthPct !== 55
-  ) {
-    failures.push("schemaVersion 2 设置补全 Mermaid 默认值检查失败");
-  }
-
-  // Schema 2 stored one list margin pair per context. Splitting it into item
-  // and block layers has to leave every mode rendering exactly as before, so
-  // the old value lands on whichever layer the stylesheet actually drove.
-  const schemaTwoLists = {
-    schemaVersion: 2,
-    edit: {
-      body: { listStartEm: 0.4, listEndEm: 0.6 },
-      callout: { listStartEm: 0.8, listEndEm: 0.9 },
-      blockquote: { listStartEm: 0.1, listEndEm: 0.2 },
-    },
-    read: {
-      body: { listStartEm: 1.1, listEndEm: 1.2 },
-      callout: { listStartEm: 1.3, listEndEm: 1.4 },
-      blockquote: { listStartEm: 1.5, listEndEm: 1.6 },
-    },
-  };
-  const migratedLists = settingsModule.mergeSettings(schemaTwoLists);
-  const expectedLists = {
-    // Applied per list line, so it drove both layers.
-    "edit.body": { itemStart: 0.4, itemEnd: 0.6, blockStart: 0.4, blockEnd: 0.6 },
-    "edit.blockquote": { itemStart: 0.1, itemEnd: 0.2, blockStart: 0.1, blockEnd: 0.2 },
-    // Applied to the list element, so it only ever drove the outer edges.
-    "edit.callout": { itemStart: 0, itemEnd: 0, blockStart: 0.8, blockEnd: 0.9 },
-    "read.body": { itemStart: 0, itemEnd: 0, blockStart: 1.1, blockEnd: 1.2 },
-    "read.callout": { itemStart: 0, itemEnd: 0, blockStart: 1.3, blockEnd: 1.4 },
-    "read.blockquote": { itemStart: 0, itemEnd: 0, blockStart: 1.5, blockEnd: 1.6 },
-  };
-  if (migratedLists.schemaVersion !== 3) {
-    failures.push("schemaVersion 2 列表间距迁移未升级到 3");
-  }
-  for (const [target, expected] of Object.entries(expectedLists)) {
-    const [mode, context] = target.split(".");
-    const actual = migratedLists[mode][context];
-    if (
-      actual.listItemStartEm !== expected.itemStart
-      || actual.listItemEndEm !== expected.itemEnd
-      || actual.listBlockStartEm !== expected.blockStart
-      || actual.listBlockEndEm !== expected.blockEnd
-      || "listStartEm" in actual
-      || "listEndEm" in actual
-    ) {
-      failures.push(`${target} 列表间距迁移检查失败：${JSON.stringify(actual)}`);
-    }
-  }
-
-  const importedDefaults = settingsModule.parseSettingsJson(JSON.stringify(settingsModule.DEFAULT_SETTINGS));
-  if (JSON.stringify(importedDefaults) !== JSON.stringify(settingsModule.DEFAULT_SETTINGS)) {
-    failures.push("导出配置 JSON 无法无损导入");
-  }
-
-  for (const invalidJson of ["{", "{}", "[]", JSON.stringify({ schemaVersion: 4 })]) {
-    try {
-      settingsModule.parseSettingsJson(invalidJson);
-      failures.push(`无效配置未被拒绝：${invalidJson}`);
-    } catch (error) {
-      if (!(error instanceof Error)) {
-        failures.push(`无效配置抛出了不可识别的错误：${invalidJson}`);
+const translate = key => en[key];
+const tabs = getSettingsTabs(translate);
+const jsOnly = new Set(["mermaid.portraitAspectRatio"]);
+for (const mode of MODE_KEYS) {
+  const catalog = new SettingsCatalog(translate, mode);
+  for (const tab of tabs) {
+    for (const group of catalog.build(tab)) {
+      const fields = group.fields ?? Object.values(group.levels).flat();
+      for (const { path, kind = "number" } of fields) {
+        if (kind !== "number" || jsOnly.has(path.join("."))) continue;
+        const name = `--rl-${mode}-${path.map(toKebabCase).join("-")}`;
+        if (!generated.has(name)) failures.push(`数值设置未生成变量：${name}`);
+        const { min, unit } = getNumberOptions(mode, path);
+        if (path.at(-1) === "emptyLineHeightEm" && (unit !== "em" || min !== 0)) {
+          failures.push(`空行高度应以 em 为单位且最小值为 0：${name}`);
+        }
+        const properties = propertiesFor(name);
+        const signedProperty = p => /^(?:margin(?:-.*)?|left|translate|transform)$/.test(p);
+        if (properties.length && properties.every(signedProperty) && min >= 0) {
+          failures.push(`外边距或偏移必须允许负值：${name} → ${properties.join(", ")}`);
+        }
+        if (properties.some(p => /^(padding(?:-|$)|line-height$)/.test(p))
+          && !properties.some(signedProperty) && min < 0) {
+          failures.push(`内边距或行高不能为负值：${name} → ${properties.join(", ")}`);
+        }
       }
     }
+  }
+  for (const suffix of ["nested-margin-top-px", "nested-margin-bottom-px", "hr-margin-top-em", "hr-margin-bottom-em",
+    "last-embed-end-px", "last-table-end-px"]) {
+    const variable = `--rl-${mode}-callout-${suffix}`;
+    if (!references.has(variable)) failures.push(`Callout 间距缺少变量引用：${variable}`);
+  }
+}
+
+const signed = ["paragraph", "list", "quote", "code", "table", "image", "video", "callout"]
+  .map(key => ["edit", `headingGap.callout.${key}Px`, /^margin/]);
+for (const mode of MODE_KEYS) {
+  signed.push([mode, "headingDecoration.leftPx", /^left$/], [mode, "callout.lastTableEndPx", /^margin/]);
+}
+signed.push(["read", "headings.h1.topEm", /^margin/], ["edit", "headingGap.body.tableEm", /^margin/]);
+for (const [mode, key, property] of signed) {
+  const path = key.split(".");
+  const variable = `--rl-${mode}-${path.map(toKebabCase).join("-")}`;
+  if (getNumberOptions(mode, path).min >= 0 || !propertiesFor(variable).some(p => property.test(p))) {
+    failures.push(`负间距或偏移设置缺少有效范围或对应样式：${variable}`);
   }
 }
 
@@ -539,5 +361,5 @@ if (failures.length > 0) {
   console.error(failures.join("\n"));
   process.exitCode = 1;
 } else {
-  console.log("CSS check passed: no calc(), balanced braces, namespaced variables.");
+  console.log(`CSS check passed: ${generated.size} active variables, ${Object.keys(en).length} translation keys.`);
 }

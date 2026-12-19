@@ -32,8 +32,19 @@ const localizedNotes: Record<Locale, {
   },
 };
 
+export type UpdateNotesNoticeState = "none" | "install" | "updated";
+
 export function shouldShowUpdateNotes(lastSeen: unknown, currentId: string): boolean {
   return lastSeen !== currentId;
+}
+
+export function resolveUpdateNotesNoticeState(
+  hadExistingData: boolean,
+  lastSeen: unknown,
+  currentId: string | null,
+): UpdateNotesNoticeState {
+  if (!currentId || !shouldShowUpdateNotes(lastSeen, currentId)) return "none";
+  return hadExistingData ? "updated" : "install";
 }
 
 export function extractVersionNotes(markdown: string, version: string): string {
