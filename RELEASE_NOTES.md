@@ -16,7 +16,7 @@
 - Added **Transparent image background** under **Embedded content** to detect transparent images (including embedded SVG files) and apply a subtle backdrop when foreground text or lines blend into the current theme background.
 - Supports separate configuration for **Dark mode background**, **Light mode background**, and **CORS-blocked external image fallback** (automatically skipping opaque formats such as JPG and BMP).
 - Supports per-image overrides via **Set image background** in the image context menu (with live preview and quick swatches) or `#no-bg` / `#light-bg` link tags, and syncs backdrops to the native fullscreen lightbox.
-- **Reset settings** now also clears all custom per-image backgrounds while keeping your interface language choice.
+- Automatically migrates or cleans up per-image overrides when vault files are renamed or deleted. **Reset settings** now also clears all custom per-image backgrounds while keeping your interface language choice.
 
 #### Callout inner layout and spacing improvements
 
@@ -26,13 +26,26 @@
 
 #### Settings navigation redesign and inline changelog notice
 
-- Reorganized the settings interface: the home page brings together language, settings management, changelog, and ten unified category entries. **Editing view** and **Reading view** switching now lives at the top of each category page and is shared across categories, paired with compact badges and horizontally scrollable group and H1–H6 tab bars. Native settings search on Obsidian 1.13+ indexes both views and labels each result with its view.
+- Reorganized the settings interface: the home page brings together language, settings management, changelog, and ten unified category entries. **Editing view** and **Reading view** switching now lives at the top of each category page and is shared across categories, paired with compact badges next to headings and horizontally scrollable group and H1–H6 tab bars. Native settings search on Obsidian 1.13+ indexes both views and labels each result with its view.
 - Replaced the automatic update notes popup on install or update with an inline highlight on the **Changelog** row on the settings home page, which clears once you open the changelog.
+- Refined settings callout notice styling, tab indicator transitions, panel switching, and keyboard focus sync.
 
-#### Other improvements and fixes
+#### Fixes and improvements
 
-- Improved pop-out window support for table blank lines, embedded media, and transparent image backgrounds.
-- Refined settings callout notice styling, panel transitions, and keyboard focus sync; existing settings files remain compatible.
+- Improved pop-out window attachment and cleanup for layout variables, table blank lines, embedded media, Mermaid diagrams, transparent image backgrounds, and image context menus.
+- Fixed headings inside blockquotes in Live Preview Mode mistakenly triggering body heading-to-blockquote spacing, fixed Callout blank-line heading gap rules affecting unrelated blank lines and missing post-heading spacing for rendered elements in Live Preview Mode, and fixed missing post-heading spacing for code blocks, tables, images, and Callouts nested inside `blockquote` elements in Reading view.
+- Prevented the image background context menu item from appearing when the Embedded content / Images module is disabled in the active view, fixed status labels in the per-image background modal for pending loads and disabled detection or CORS fallback, improved fragment hint matching (`#no-bg` / `#light-bg`) in the lightbox, and avoided redundant pixel analysis when detection is not needed.
+- Unified numeric bounds validation on load and import, and scoped style refreshes so editing a setting avoids recomputing unrelated modules.
+
+#### Breaking changes and upgrade notes
+
+- **Removed image border width option:** The former image border width setting (`borderPx`) for body and Callout images—along with internal `--rl-*-image-border-px` and `--rl-*-callout-image-border-px` CSS variables—has been removed. Existing configuration files containing `borderPx` still load and import cleanly with that field ignored.
+- **New defaults active on upgrade:**
+  - **Video, audio & local media** is enabled by default for both views. If your Embedded content (formerly Images) module is on, image width, corner radius, and spacing also apply to supported media embeds. Turn off **Video, audio & local media** under **Embedded content** to keep styling limited to ordinary images.
+  - **Automatic transparent image backdrop** is enabled by default (Neutral light gray `#dcdfe4` for dark mode and CORS fallback; off for light mode). Disable it under **Embedded content → Transparent image background** if you prefer no automatic backdrop.
+- **New Callout spacing behavior:** Callout horizontal rules and Callout embedded content vertical margins now apply plugin defaults when the Callout module is enabled. Nested Callout margins and **Last table bottom spacing** automatically inherit your previously saved Callout outer margins and Callout table bottom spacing on upgrade.
+- **Stricter numeric bounds validation:** Invalid or out-of-range values in saved or manually edited configuration files now fall back individually to defaults (for example, editor-only padding and blank-line fields in Live Preview Mode no longer accept negative values).
+- **Compatibility:** Existing `schemaVersion` 1, 2, and 3 configurations migrate automatically. Configuration files exported from `1.2.0` include new fields that are ignored or unsupported by earlier versions (`1.0.4` and below). Requires Obsidian 1.12.7 or later; native settings search requires Obsidian 1.13 or later.
 
 ## 1.0.4
 
