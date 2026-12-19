@@ -2949,10 +2949,15 @@ body.refined-layout-enabled.rl-read-code-blocks .markdown-rendered code[class*="
   box-sizing: border-box;
   border-radius: var(--rl-seg-item-radius);
   background-color: var(--rl-seg-thumb-bg);
+  opacity: 0;
   pointer-events: none;
   transition:
     background-color var(--rl-seg-effect-duration) cubic-bezier(0.2, 0, 0, 1),
     opacity var(--rl-seg-effect-duration) cubic-bezier(0.2, 0, 0, 1);
+}
+
+.refined-layout-settings .rl-segmented[data-indicator-ready="true"] .rl-segmented__thumb {
+  opacity: 1;
 }
 
 .refined-layout-settings .rl-segmented__thumb[data-animate="true"] {
@@ -3161,8 +3166,13 @@ body.refined-layout-enabled.rl-read-code-blocks .markdown-rendered code[class*="
 .refined-layout-settings .rl-tabs__indicator {
   position: absolute;
   box-sizing: border-box;
+  opacity: 0;
   pointer-events: none;
   transition: opacity var(--rl-tabs-effect-duration) cubic-bezier(0.2, 0, 0, 1);
+}
+
+.refined-layout-settings .rl-tabs__list[data-indicator-ready="true"] .rl-tabs__indicator {
+  opacity: 1;
 }
 
 .refined-layout-settings .rl-tabs__indicator[data-variant="line"] {

@@ -307,13 +307,11 @@ export function createSegmentedControl<T extends string>(
     const rect = activeBtn ? measureRelativeRect(root, activeBtn) : null;
     if (!rect) {
       setNodeAttribute(root, "data-indicator-ready", "false");
-      thumb.style.opacity = "0";
       return false;
     }
     setNodeAttribute(root, "data-indicator-ready", "true");
     const shouldAnimate = animate && !prefersReducedMotion(win);
     setNodeAttribute(thumb, "data-animate", shouldAnimate ? "true" : "false");
-    thumb.style.opacity = "1";
     thumb.style.width = `${rect.width}px`;
     thumb.style.transform = `translate3d(${rect.x}px, 0, 0)`;
     return true;
@@ -546,13 +544,11 @@ export function createTabsControl<T extends string>(
     const rect = activeEntry ? measureRelativeRect(list, activeEntry.button) : null;
     if (!rect) {
       setNodeAttribute(list, "data-indicator-ready", "false");
-      indicator.style.opacity = "0";
       return false;
     }
     setNodeAttribute(list, "data-indicator-ready", "true");
     const shouldAnimate = animate && !prefersReducedMotion(win);
     setNodeAttribute(indicator, "data-animate", shouldAnimate ? "true" : "false");
-    indicator.style.opacity = "1";
     indicator.style.width = `${rect.width}px`;
     if (variant === "soft") {
       indicator.style.height = `${rect.height}px`;
