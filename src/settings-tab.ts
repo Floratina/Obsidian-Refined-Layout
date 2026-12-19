@@ -15,12 +15,16 @@ import {
 import type RefinedLayoutPlugin from "./main";
 import {
   HEADING_LEVELS,
+  NEUTRAL_LIGHT_GRAY_HEX,
+  normalizeHexColor,
+  type ImageBackgroundPreset,
   type ModeKey,
 } from "./settings";
 
 import {
   SettingsCatalog, getSettingsTabs, getModeLabels, HEADING_LABELS,
   type SettingsTabDefinition, type NumberField, type SettingsField, type ToggleField,
+  type ImageBackgroundSlotField,
 } from "./settings-catalog";
 export type { ResettableSection } from "./settings-catalog";
 
@@ -136,7 +140,9 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
               aliases: [modes[mode], tab.label, group.title, field.path.join(" ")],
               render: (setting) => {
                 if (field.kind === "toggle") {
-                  this.renderEmbedToggle(setting, mode, field, () => this.refresh());
+                  this.renderToggle(setting, mode, field, () => this.refresh());
+                } else if (field.kind === "imageBackgroundSlot") {
+                  this.renderImageBackgroundSlot(setting, mode, field);
                 } else {
                   this.renderNumber(setting, mode, field, this.isNumberDisabled(mode, tab, field));
                 }
@@ -349,17 +355,70 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
     return false;
   }
 
-  private renderEmbedToggle(setting: Setting, mode: ModeKey, field: ToggleField, onToggle: () => void): void {
-    const [, key] = field.path;
+  private renderToggle(setting: Setting, mode: ModeKey, field: ToggleField, onToggle: () => void): void {
+    const [section, key] = field.path;
+    const isImageBg = section === "imageBackground";
+    const disabled = isImageBg && !this.plugin.settings[mode].modules.images;
     setting
       .setName(field.name)
       .setDesc(field.description)
       .addToggle((toggle: ToggleComponent) => {
-        toggle.setValue(this.plugin.getEmbedEnabled(mode, key)).onChange((value) => {
-          this.plugin.setEmbedEnabled(mode, key, value);
+        const value = isImageBg
+          ? this.plugin.getImageBackground(mode).enabled
+          : this.plugin.getEmbedEnabled(mode, key);
+        toggle.setValue(value).setDisabled(disabled).onChange((next) => {
+          if (disabled) return;
+          if (isImageBg) {
+            this.plugin.setImageBackgroundEnabled(mode, next);
+          } else {
+            this.plugin.setEmbedEnabled(mode, key, next);
+          }
           onToggle();
         });
       });
+    setting.setDisabled(disabled);
+  }
+
+  private renderImageBackgroundSlot(setting: Setting, mode: ModeKey, field: ImageBackgroundSlotField): void {
+    const slotKey = field.path[1];
+    const imageBg = this.plugin.getImageBackground(mode);
+    const slot = imageBg[slotKey];
+    const disabled = !this.plugin.settings[mode].modules.images || !imageBg.enabled;
+    const normalizedColor = normalizeHexColor(slot.customColor, NEUTRAL_LIGHT_GRAY_HEX);
+
+    setting.setName(field.name).setDesc(field.description);
+    setting.addDropdown((dropdown) => {
+      dropdown
+        .addOptions({
+          off: this.t("imageBg.presetOff"),
+          "neutral-light-gray": this.t("imageBg.presetNeutralGray"),
+          custom: this.t("imageBg.presetCustom"),
+        })
+        .setValue(slot.preset)
+        .setDisabled(disabled)
+        .onChange((value) => {
+          if (disabled) return;
+          this.plugin.setImageBackgroundSlot(mode, slotKey, { preset: value as ImageBackgroundPreset });
+          this.refresh();
+        });
+    });
+
+    if (slot.preset === "custom") {
+      const hexReadout = setting.controlEl.createSpan({ cls: "rl-image-bg-hex", text: normalizedColor });
+      setting.addColorPicker((picker) => {
+        picker
+          .setValue(normalizedColor)
+          .setDisabled(disabled)
+          .onChange((value) => {
+            if (disabled) return;
+            const normalized = normalizeHexColor(value, NEUTRAL_LIGHT_GRAY_HEX);
+            hexReadout.textContent = normalized;
+            this.plugin.setImageBackgroundSlot(mode, slotKey, { customColor: normalized });
+          });
+      });
+    }
+
+    setting.setDisabled(disabled);
   }
 
   private renderNumber(setting: Setting, mode: ModeKey, field: NumberField, disabledOverride?: boolean): void {

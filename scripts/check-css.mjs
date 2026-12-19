@@ -309,6 +309,20 @@ for (const rule of requiredMermaidRules) {
   }
 }
 
+const requiredImageBackgroundRules = [
+  'data-rl-img-bg="detected"',
+  'data-rl-img-bg="override"',
+  'data-rl-img-bg="cors"',
+  "--rl-img-bg-color",
+  ".lightbox .media-wrapper > img[src]",
+  ".rl-image-bg-modal",
+];
+for (const rule of requiredImageBackgroundRules) {
+  if (!css.includes(rule)) {
+    failures.push(`缺少透明图片背景规则：${rule}`);
+  }
+}
+
 const mermaidBuild = await esbuild.build({
   entryPoints: [fileURLToPath(new URL("../src/mermaid.ts", import.meta.url))],
   bundle: true,

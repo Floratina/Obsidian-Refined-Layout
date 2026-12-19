@@ -134,13 +134,23 @@ export interface NumberField {
 
 export interface ToggleField {
   kind: "toggle";
-  path: ["embeds", keyof EmbedSettings];
+  path: ["embeds", keyof EmbedSettings] | ["imageBackground", "enabled"];
   name: string;
   description: string;
   disabled?: boolean;
 }
 
-export type SettingsField = NumberField | ToggleField;
+export type ImageBackgroundSlotKey = "dark" | "light" | "corsFallback";
+
+export interface ImageBackgroundSlotField {
+  kind: "imageBackgroundSlot";
+  path: ["imageBackground", ImageBackgroundSlotKey];
+  name: string;
+  description: string;
+  disabled?: boolean;
+}
+
+export type SettingsField = NumberField | ToggleField | ImageBackgroundSlotField;
 
 export type SettingsFieldGroup = {
   title: string;
@@ -229,11 +239,20 @@ export class SettingsCatalog {
 
   private addToggle(
     fields: SettingsField[],
-    key: keyof EmbedSettings,
+    path: ToggleField["path"],
     name: string,
     description: string,
   ): void {
-    fields.push({ kind: "toggle", path: ["embeds", key], name, description });
+    fields.push({ kind: "toggle", path, name, description });
+  }
+
+  private addImageBackgroundSlot(
+    fields: SettingsField[],
+    key: ImageBackgroundSlotKey,
+    name: string,
+    description: string,
+  ): void {
+    fields.push({ kind: "imageBackgroundSlot", path: ["imageBackground", key], name, description });
   }
 
   private renderBodySection(container: SettingsFieldGroup[]): void {
@@ -391,8 +410,13 @@ export class SettingsCatalog {
     const content = container;
     this.renderImageFields(content, ["image"], this.t("image.group"), this.t("image.groupDesc"));
     const embedsCard = this.addGroup(content, this.t("embeds.group"), this.t("embeds.groupDesc"));
-    this.addToggle(embedsCard, "mediaEnabled", this.t("embeds.media"), this.t("embeds.mediaDesc"));
-    this.addToggle(embedsCard, "genericEnabled", this.t("embeds.generic"), this.t("embeds.genericDesc"));
+    this.addToggle(embedsCard, ["embeds", "mediaEnabled"], this.t("embeds.media"), this.t("embeds.mediaDesc"));
+    this.addToggle(embedsCard, ["embeds", "genericEnabled"], this.t("embeds.generic"), this.t("embeds.genericDesc"));
+    const imageBgCard = this.addGroup(content, this.t("imageBg.group"), this.t("imageBg.groupDesc"));
+    this.addToggle(imageBgCard, ["imageBackground", "enabled"], this.t("imageBg.enabled"), this.t("imageBg.enabledDesc"));
+    this.addImageBackgroundSlot(imageBgCard, "dark", this.t("imageBg.dark"), this.t("imageBg.darkDesc"));
+    this.addImageBackgroundSlot(imageBgCard, "light", this.t("imageBg.light"), this.t("imageBg.lightDesc"));
+    this.addImageBackgroundSlot(imageBgCard, "corsFallback", this.t("imageBg.corsFallback"), this.t("imageBg.corsFallbackDesc"));
   }
 
   private renderCalloutEmbedFields(container: SettingsFieldGroup[]): void {

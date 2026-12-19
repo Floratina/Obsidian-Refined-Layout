@@ -20,6 +20,7 @@ const result = await build({
         export class Plugin {
           constructor(app) { this.app = app; this.manifest = { version: "1.0.0" }; }
           registerEditorExtension() {}
+          registerEvent() {}
           addSettingTab(tab) { this.settingTab = tab; }
         }
         export class PluginSettingTab {}
@@ -40,6 +41,10 @@ const result = await build({
         }
         export class MarkdownRenderer {
           static async render(_app, markdown, el) { el.renderedMarkdown = markdown; }
+        }
+        export class Menu {
+          static forEvent() { return new Menu(); }
+          addItem() { return this; }
         }
         export class Modal {
           static opened = 0;
@@ -66,7 +71,10 @@ const UPDATE_NOTES_ID = "1.0.0";
 async function fixture(data) {
   let ready;
   const writes = [];
-  const plugin = new LayoutPlugin({ workspace: { onLayoutReady(callback) { ready = callback; } } });
+  const plugin = new LayoutPlugin({
+    workspace: { onLayoutReady(callback) { ready = callback; }, on() { return {}; } },
+    vault: { on() { return {}; } },
+  });
   plugin.loadData = async () => data;
   plugin.saveData = async (value) => { writes.push(structuredClone(value)); };
   for (const method of ["applySettings", "clearAppliedStyles", "startMermaidObserver", "stopMermaidObserver"]) {
@@ -75,6 +83,10 @@ async function fixture(data) {
   for (const method of ["start", "stop", "refresh"]) {
     plugin.tableTypography[method] = () => {};
     plugin.videoEmbeds[method] = () => {};
+    plugin.imageBackgrounds[method] = () => {};
+  }
+  for (const method of ["start", "stop"]) {
+    plugin.imageContextMenu[method] = () => {};
   }
   await plugin.onload();
   return { plugin, writes, ready: () => ready() };

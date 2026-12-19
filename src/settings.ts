@@ -183,6 +183,81 @@ export interface HeadingGapSettings {
   blockquote: ContextHeadingGapSettings;
 }
 
+export const IMAGE_BACKGROUND_PRESETS = ["off", "neutral-light-gray", "custom"] as const;
+export type ImageBackgroundPreset = (typeof IMAGE_BACKGROUND_PRESETS)[number];
+export const NEUTRAL_LIGHT_GRAY_HEX = "#dcdfe4";
+
+export interface ImageBackgroundSlotSettings {
+  preset: ImageBackgroundPreset;
+  customColor: string;
+}
+
+export interface ImageBackgroundOverride {
+  preset: ImageBackgroundPreset;
+  customColor: string;
+}
+
+export interface ImageBackgroundSettings {
+  enabled: boolean;
+  dark: ImageBackgroundSlotSettings;
+  light: ImageBackgroundSlotSettings;
+  corsFallback: ImageBackgroundSlotSettings;
+}
+
+function defaultImageBackground(): ImageBackgroundSettings {
+  return {
+    enabled: true,
+    dark: { preset: "neutral-light-gray", customColor: NEUTRAL_LIGHT_GRAY_HEX },
+    light: { preset: "off", customColor: NEUTRAL_LIGHT_GRAY_HEX },
+    corsFallback: { preset: "neutral-light-gray", customColor: NEUTRAL_LIGHT_GRAY_HEX },
+  };
+}
+
+function isPreset(value: unknown): value is ImageBackgroundPreset {
+  return IMAGE_BACKGROUND_PRESETS.some(preset => preset === value);
+}
+
+export function normalizeImageBackgroundPreset(value: unknown, fallback: ImageBackgroundPreset): ImageBackgroundPreset {
+  return isPreset(value) ? value : fallback;
+}
+
+export function normalizeHexColor(value: unknown, fallback: string): string {
+  if (typeof value !== "string" || !/^#(?:[a-f\d]{3}|[a-f\d]{6})$/i.test(value)) return fallback;
+  const color = value.toLowerCase();
+  return color.length === 4 ? color.replace(/[a-f\d]/g, "$&$&") : color;
+}
+
+export function normalizeImageBackgroundSlot(candidate: unknown, defaults: ImageBackgroundSlotSettings): ImageBackgroundSlotSettings {
+  const slot = candidate as Partial<ImageBackgroundSlotSettings> | null;
+  return {
+    preset: normalizeImageBackgroundPreset(slot?.preset, defaults.preset),
+    customColor: normalizeHexColor(slot?.customColor, defaults.customColor),
+  };
+}
+
+export function normalizeImageBackgroundSettings(candidate: unknown, defaults: ImageBackgroundSettings): ImageBackgroundSettings {
+  const source = (candidate ?? {}) as Partial<ImageBackgroundSettings>;
+  return {
+    enabled: typeof source.enabled === "boolean" ? source.enabled : defaults.enabled,
+    dark: normalizeImageBackgroundSlot(source.dark, defaults.dark),
+    light: normalizeImageBackgroundSlot(source.light, defaults.light),
+    corsFallback: normalizeImageBackgroundSlot(source.corsFallback, defaults.corsFallback),
+  };
+}
+
+export function normalizeImageBackgroundOverrides(candidate: unknown): Record<string, ImageBackgroundOverride> {
+  const overrides: Record<string, ImageBackgroundOverride> = {};
+  if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return overrides;
+  for (const [key, value] of Object.entries(candidate as Record<string, unknown>)) {
+    if (!key.trim() || !value || typeof value !== "object" || !("preset" in value) || !isPreset(value.preset)) continue;
+    Object.defineProperty(overrides, key, {
+      value: { preset: value.preset, customColor: normalizeHexColor("customColor" in value ? value.customColor : null, NEUTRAL_LIGHT_GRAY_HEX) },
+      enumerable: true, writable: true, configurable: true,
+    });
+  }
+  return overrides;
+}
+
 export interface ModeSettings {
   modules: ModuleSettings;
   body: BodySettings;
@@ -191,6 +266,7 @@ export interface ModeSettings {
   callout: CalloutSettings;
   blockquote: BlockquoteSettings;
   image: BodyImageSettings;
+  imageBackground: ImageBackgroundSettings;
   embeds: EmbedSettings;
   mermaid: MermaidSettings;
   table: TableSettings;
@@ -200,6 +276,7 @@ export interface ModeSettings {
 
 export interface RefinedLayoutSettings {
   schemaVersion: 3;
+  imageBackgroundOverrides: Record<string, ImageBackgroundOverride>;
   language: LanguagePreference;
   edit: ModeSettings;
   read: ModeSettings;
@@ -301,6 +378,7 @@ const ALL_MODULES: ModuleSettings = {
 export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
   language: "auto",
   schemaVersion: 3,
+  imageBackgroundOverrides: {},
   edit: {
     modules: { ...ALL_MODULES },
     body: {
@@ -369,6 +447,7 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
     },
     image: { ...EDIT_IMAGE, marginTopPx: 5, marginBottomPx: 10 },
     embeds: { mediaEnabled: true, genericEnabled: false },
+    imageBackground: defaultImageBackground(),
     mermaid: {
       portraitMaxWidthPct: 55,
       portraitAspectRatio: 0.8,
@@ -485,6 +564,7 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
     },
     image: { ...READ_IMAGE, marginTopPx: 0, marginBottomPx: 10 },
     embeds: { mediaEnabled: true, genericEnabled: false },
+    imageBackground: defaultImageBackground(),
     mermaid: {
       portraitMaxWidthPct: 55,
       portraitAspectRatio: 0.8,
@@ -699,12 +779,16 @@ function migrateSettings(candidate: unknown): unknown {
 }
 
 export function mergeSettings(candidate: unknown): RefinedLayoutSettings {
-  const settings = mergeKnown(cloneDefaultSettings(), migrateSettings(candidate));
-  settings.language = normalizeLanguagePreference(
-    typeof candidate === "object" && candidate !== null
-      ? (candidate as Record<string, unknown>).language
-      : undefined,
-  );
+  const migrated = migrateSettings(candidate);
+  const settings = mergeKnown(cloneDefaultSettings(), migrated);
+  const source = (typeof migrated === "object" && migrated !== null ? migrated : {}) as Partial<RefinedLayoutSettings>;
+  settings.language = normalizeLanguagePreference(source.language);
+  for (const mode of MODE_KEYS) {
+    settings[mode].imageBackground = normalizeImageBackgroundSettings(
+      source[mode]?.imageBackground, DEFAULT_SETTINGS[mode].imageBackground,
+    );
+  }
+  settings.imageBackgroundOverrides = normalizeImageBackgroundOverrides(source.imageBackgroundOverrides);
   return settings;
 }
 

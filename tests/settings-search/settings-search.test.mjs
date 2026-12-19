@@ -32,6 +32,10 @@ const result = await build({
         }
         export class Component {}
         export class MarkdownRenderer {}
+        export class Menu {
+          static forEvent() { return new Menu(); }
+          addItem() { return this; }
+        }
         export class Notice {
           static messages = [];
           constructor(message) { Notice.messages.push(message); }
@@ -77,7 +81,7 @@ const result = await build({
         }
         export class Setting {
           constructor(container) { container?.settings.push(this); this.buttons = []; this.settingEl = makeElement(); }
-          controlEl = { createSpan: (value) => { this.unit = value.text; } };
+          controlEl = { createSpan: (value) => { this.unit = value.text; this.span = { textContent: value.text }; return this.span; } };
           setName(value) { this.name = value; return this; }
           setDesc(value) { this.desc = value; return this; }
           setClass() { return this; }
@@ -87,8 +91,27 @@ const result = await build({
             this.text = text; callback(text); return this;
           }
           addToggle(callback) {
-            const toggle = { setValue(value) { this.value = value; return this; }, onChange(fn) { this.change = fn; return this; } };
+            const toggle = { setValue(value) { this.value = value; return this; }, setDisabled(value) { this.disabled = value; return this; }, onChange(fn) { this.change = fn; return this; } };
             this.toggle = toggle; callback(toggle); return this;
+          }
+          addDropdown(callback) {
+            const dropdown = {
+              selectEl: { addClass() {}, setAttribute() {} },
+              options: {},
+              addOptions(opts) { Object.assign(this.options, opts); return this; },
+              setValue(value) { this.value = value; return this; },
+              setDisabled(value) { this.disabled = value; return this; },
+              onChange(fn) { this.change = fn; return this; },
+            };
+            this.dropdown = dropdown; callback(dropdown); return this;
+          }
+          addColorPicker(callback) {
+            const picker = {
+              setValue(value) { this.value = value; return this; },
+              setDisabled(value) { this.disabled = value; return this; },
+              onChange(fn) { this.change = fn; return this; },
+            };
+            this.colorPicker = picker; callback(picker); return this;
           }
           addExtraButton(callback) {
             const button = {
@@ -244,12 +267,18 @@ test("catalog covers every applicable numeric setting, including all heading lev
       : /^(body\.emptyLineHeightEm|headingDecoration\.firstHeading(?:PaddingTop|DecorOffset)Px|callout\.headings\.h[1-6]\.bottomEm|blockquote\.headings\.h[1-6]\.bottomPx|codeBlock\.innerSpacingEm|headingGap\.(?:callout|blockquote)\.emptyLineEm)$/;
     const expected = numericPaths(defaults[mode]).filter((path) => !unused.test(path)).sort();
     const fields = fieldsFor(mode);
-    const numberFields = fields.filter((field) => field.kind !== "toggle");
+    const numberFields = fields.filter((field) => !field.kind || field.kind === "number");
     assert.deepEqual(numberFields.map((field) => field.path.join(".")).sort(), expected, mode);
     const toggleFields = fields.filter((field) => field.kind === "toggle");
     assert.deepEqual(
       toggleFields.map((field) => field.path.join(".")).sort(),
-      ["embeds.genericEnabled", "embeds.mediaEnabled"],
+      ["embeds.genericEnabled", "embeds.mediaEnabled", "imageBackground.enabled"],
+      mode,
+    );
+    const imageBgSlotFields = fields.filter((field) => field.kind === "imageBackgroundSlot");
+    assert.deepEqual(
+      imageBgSlotFields.map((field) => field.path.join(".")).sort(),
+      ["imageBackground.corsFallback", "imageBackground.dark", "imageBackground.light"],
       mode,
     );
     for (const context of ["headings", "callout.headings", "blockquote.headings"]) {
@@ -497,11 +526,12 @@ for (const mode of ["edit", "read"]) {
     const pages = tab.getSettingDefinitions().at(-1).items;
     const page = pages.find(item => item.name === `${label} · ${t("tabs.image")}`);
     const groups = page.items.filter(item => item.type === "group");
-    assert.deepEqual(groups.map(group => group.heading), [t("image.group"), t("embeds.group")]);
-    const [body, switches] = groups;
+    assert.deepEqual(groups.map(group => group.heading), [t("image.group"), t("embeds.group"), t("imageBg.group")]);
+    const [body, switches, imageBgGroup] = groups;
     const aliases = group => group.items.map(item => item.aliases.at(-1));
     assert.deepEqual(aliases(body), ["image maxWidthPct", "image radiusPx", "image marginTopPx", "image marginBottomPx"]);
     assert.deepEqual(aliases(switches), ["embeds mediaEnabled", "embeds genericEnabled"]);
+    assert.deepEqual(aliases(imageBgGroup), ["imageBackground enabled", "imageBackground dark", "imageBackground light", "imageBackground corsFallback"]);
 
     const calloutPage = pages.find(item => item.name === `${label} · Callout`);
     const cards = calloutPage.items.filter(group => group.heading === t("callout.image"));
@@ -555,6 +585,7 @@ for (const mode of ["edit", "read"]) {
     }
     current.modules.images = false;
     checkDisabled(body, true);
+    checkDisabled(imageBgGroup, true);
     checkDisabled(card, false);
     for (const item of switches.items) {
       const setting = renderField(item);
@@ -563,6 +594,22 @@ for (const mode of ["edit", "read"]) {
     }
     assert.deepEqual(current.embeds, { mediaEnabled: true, genericEnabled: true });
     current.modules.images = true;
+    checkDisabled(imageBgGroup, false);
+
+    // Image background preset dropdown, conditional color picker, and disable propagation.
+    const darkItem = imageBgGroup.items[1];
+    assert.equal(renderField(darkItem).colorPicker, undefined, "Preset neutral-light-gray hides color picker");
+    renderField(darkItem).dropdown.change("custom");
+    assert.equal(current.imageBackground.dark.preset, "custom");
+    const customDarkField = renderField(darkItem);
+    assert.equal(customDarkField.colorPicker.value, "#dcdfe4");
+    customDarkField.colorPicker.change("#A1B2C3");
+    assert.equal(current.imageBackground.dark.customColor, "#a1b2c3");
+    assert.equal(customDarkField.span.textContent, "#a1b2c3");
+    renderField(imageBgGroup.items[0]).toggle.change(false);
+    assert.equal(current.imageBackground.enabled, false);
+    assert.equal(renderField(imageBgGroup.items[0]).disabled, false);
+    assert.equal(renderField(darkItem).disabled, true);
     current.modules.callouts = false;
     checkDisabled(card, true);
     checkDisabled(body, false);
@@ -580,6 +627,7 @@ for (const mode of ["edit", "read"]) {
     renderField(page.items[0]).extraButton.click();
     assert.deepEqual(current.image, defaults[mode].image);
     assert.deepEqual(current.embeds, defaults[mode].embeds);
+    assert.deepEqual(current.imageBackground, defaults[mode].imageBackground);
     assert.deepEqual(current.callout, calloutBefore);
     assert.equal(current.body.lineHeight, 2.1);
     renderField(calloutPage.items[0]).extraButton.click();

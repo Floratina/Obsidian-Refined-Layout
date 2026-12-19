@@ -1,5 +1,7 @@
 import { Notice, Plugin } from "obsidian";
 import { createBlankLineNavigation } from "./blank-line-navigation";
+import { ImageBackgroundController, type ImageInspectionInfo } from "./image-background";
+import { ImageContextMenu } from "./image-context-menu";
 import { getTranslator } from "./i18n";
 import { normalizeLanguagePreference } from "./i18n/language";
 import { formatImportError } from "./i18n/import-error";
@@ -9,6 +11,11 @@ import {
   HEADING_LEVELS,
   mergeSettings,
   MODULE_KEYS,
+  NEUTRAL_LIGHT_GRAY_HEX,
+  normalizeImageBackgroundSlot,
+  type ImageBackgroundOverride,
+  type ImageBackgroundSettings,
+  type ImageBackgroundSlotSettings,
   parseSettingsJson,
   type EmbedSettings,
   type ModeKey,
@@ -57,7 +64,7 @@ function collectVariables(
   output = new Map<string, string>(),
 ): Map<string, string> {
   for (const [key, value] of Object.entries(source)) {
-    if (key === "modules") {
+    if (key === "modules" || key === "imageBackground" || key === "imageBackgroundOverrides") {
       continue;
     }
     const nextPath = [...path, key];
@@ -110,6 +117,8 @@ export default class RefinedLayoutPlugin extends Plugin {
   private blankLineNavigation = createBlankLineNavigation();
   private tableTypography = new TableTypography(() => this.settings);
   private videoEmbeds = new VideoEmbedClassifier(() => this.blankLineNavigation.requestMeasure());
+  private imageBackgrounds = new ImageBackgroundController(this.app, () => this.settings, () => this.blankLineNavigation.requestMeasure());
+  private imageContextMenu = new ImageContextMenu(this.app, this);
   private lastSeenUpdateNotesId: string | undefined;
   private saveQueue: Promise<void> = Promise.resolve();
   private unloaded = false;
@@ -127,6 +136,30 @@ export default class RefinedLayoutPlugin extends Plugin {
     this.startMermaidObserver();
     this.tableTypography.start();
     this.videoEmbeds.start();
+    this.imageBackgrounds.start();
+    this.imageContextMenu.start();
+    this.registerEvent(this.app.workspace.on("css-change", () => this.imageBackgrounds.refresh()));
+    this.registerEvent(this.app.workspace.on("window-open", (_win, window) => {
+      this.imageBackgrounds.attachDocument(window.document);
+      this.imageContextMenu.attachDocument(window.document);
+    }));
+    this.registerEvent(this.app.workspace.on("window-close", (_win, window) => {
+      this.imageBackgrounds.detachDocument(window.document);
+      this.imageContextMenu.detachDocument(window.document);
+    }));
+    this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
+      const overrides = this.settings.imageBackgroundOverrides;
+      const oldKey = `vault:${oldPath}`;
+      const override = overrides[oldKey];
+      if (!override || oldPath === file.path) return;
+      overrides[`vault:${file.path}`] = override;
+      delete overrides[oldKey];
+      this.applyAndScheduleSave();
+    }));
+    this.registerEvent(this.app.vault.on("delete", file => {
+      const key = `vault:${file.path}`;
+      if (this.settings.imageBackgroundOverrides[key]) this.setImageBackgroundOverride(key, null);
+    }));
     this.addSettingTab(new RefinedLayoutSettingTab(this.app, this));
     this.app.workspace.onLayoutReady(() => this.showUpdateNotes());
   }
@@ -138,6 +171,8 @@ export default class RefinedLayoutPlugin extends Plugin {
     this.stopMermaidObserver();
     this.tableTypography.stop();
     this.videoEmbeds.stop();
+    this.imageBackgrounds.stop();
+    this.imageContextMenu.stop();
     if (this.saveTimer !== null) {
       window.clearTimeout(this.saveTimer);
       this.saveTimer = null;
@@ -189,6 +224,46 @@ export default class RefinedLayoutPlugin extends Plugin {
     this.applyAndScheduleSave();
   }
 
+  getImageBackground(mode: ModeKey): ImageBackgroundSettings {
+    return this.settings[mode].imageBackground;
+  }
+
+  setImageBackgroundEnabled(mode: ModeKey, enabled: boolean): void {
+    this.settings[mode].imageBackground.enabled = enabled;
+    this.applyAndScheduleSave();
+  }
+
+  setImageBackgroundSlot(mode: ModeKey, slot: "dark" | "light" | "corsFallback", patch: Partial<ImageBackgroundSlotSettings>): void {
+    const background = this.settings[mode].imageBackground;
+    background[slot] = normalizeImageBackgroundSlot(patch, background[slot]);
+    this.applyAndScheduleSave();
+  }
+
+  getImageBackgroundOverride(key: string): ImageBackgroundOverride | null {
+    const overrides = this.settings.imageBackgroundOverrides;
+    return Object.prototype.hasOwnProperty.call(overrides, key) ? overrides[key] ?? null : null;
+  }
+
+  setImageBackgroundOverride(key: string, override: ImageBackgroundOverride | null): void {
+    if (!key.trim()) return;
+    const overrides = this.settings.imageBackgroundOverrides;
+    if (override === null) {
+      delete overrides[key];
+    } else {
+      const value = normalizeImageBackgroundSlot(override, { preset: "off", customColor: NEUTRAL_LIGHT_GRAY_HEX });
+      Object.defineProperty(overrides, key, { value, enumerable: true, writable: true, configurable: true });
+    }
+    this.applyAndScheduleSave();
+  }
+
+  inspectImageBackground(img: HTMLImageElement): ImageInspectionInfo | null {
+    return this.imageBackgrounds.inspectImage(img);
+  }
+
+  isEligibleNoteImage(element: Element | null): element is HTMLImageElement {
+    return this.imageBackgrounds.isEligibleNoteImage(element);
+  }
+
   setModule(mode: ModeKey, module: ModuleKey, enabled: boolean): void {
     this.settings[mode].modules[module] = enabled;
     this.applyAndScheduleSave();
@@ -212,6 +287,7 @@ export default class RefinedLayoutPlugin extends Plugin {
     } else if (section === "image") {
       this.settings[mode].image = defaults[mode].image;
       this.settings[mode].embeds = defaults[mode].embeds;
+      this.settings[mode].imageBackground = structuredClone(defaults[mode].imageBackground);
     } else {
       this.settings[mode][section] = structuredClone(defaults[mode][section]) as never;
     }
@@ -324,6 +400,7 @@ export default class RefinedLayoutPlugin extends Plugin {
     this.refreshMermaidClassifications();
     this.tableTypography.refresh();
     this.videoEmbeds.refresh();
+    this.imageBackgrounds.refresh();
     this.blankLineNavigation.requestMeasure();
   }
 
