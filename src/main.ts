@@ -23,7 +23,12 @@ import {
   type RefinedLayoutSettings,
 } from "./settings";
 import { RefinedLayoutSettingTab, type ResettableSection } from "./settings-tab";
-import { getUpdateNotes, shouldShowUpdateNotes, UpdateNotesModal } from "./update-notes";
+import {
+  getUpdateNotes,
+  resolveUpdateNotesNoticeState,
+  UpdateNotesModal,
+  type UpdateNotesNoticeState,
+} from "./update-notes";
 import { TableTypography } from "./table-typography";
 import { VideoEmbedClassifier } from "./video-embed";
 
@@ -120,12 +125,18 @@ export default class RefinedLayoutPlugin extends Plugin {
   private imageBackgrounds = new ImageBackgroundController(this.app, () => this.settings, () => this.blankLineNavigation.requestMeasure());
   private imageContextMenu = new ImageContextMenu(this.app, this);
   private lastSeenUpdateNotesId: string | undefined;
+  private hadPersistedDataOnLoad = false;
+  private updateNotesSeenListeners = new Set<() => void>();
   private saveQueue: Promise<void> = Promise.resolve();
   private unloaded = false;
   private updateNotesModal: UpdateNotesModal | null = null;
 
   async onload(): Promise<void> {
     const data: unknown = await this.loadData();
+    this.hadPersistedDataOnLoad = data !== null
+      && typeof data === "object"
+      && !Array.isArray(data)
+      && Object.keys(data).length > 0;
     this.settings = mergeSettings(data);
     if (data && typeof data === "object" && "lastSeenUpdateNotesId" in data
       && typeof data.lastSeenUpdateNotesId === "string") {
@@ -161,11 +172,11 @@ export default class RefinedLayoutPlugin extends Plugin {
       if (this.settings.imageBackgroundOverrides[key]) this.setImageBackgroundOverride(key, null);
     }));
     this.addSettingTab(new RefinedLayoutSettingTab(this.app, this));
-    this.app.workspace.onLayoutReady(() => this.showUpdateNotes());
   }
 
   onunload(): void {
     this.unloaded = true;
+    this.updateNotesSeenListeners.clear();
     this.updateNotesModal?.close();
     this.updateNotesModal = null;
     this.stopMermaidObserver();
@@ -181,14 +192,31 @@ export default class RefinedLayoutPlugin extends Plugin {
     this.clearAppliedStyles();
   }
 
-  showUpdateNotes(force = false): void {
+  getUpdateNotesNoticeState(): UpdateNotesNoticeState {
+    const notes = getUpdateNotes(this.settings.language, this.manifest.version);
+    return resolveUpdateNotesNoticeState(this.hadPersistedDataOnLoad, this.lastSeenUpdateNotesId, notes?.id ?? null);
+  }
+
+  onUpdateNotesSeenChange(listener: () => void): () => void {
+    this.updateNotesSeenListeners.add(listener);
+    return () => {
+      this.updateNotesSeenListeners.delete(listener);
+    };
+  }
+
+  showUpdateNotes(): void {
     if (this.unloaded || this.updateNotesModal) return;
     const notes = getUpdateNotes(this.settings.language, this.manifest.version);
-    if (!notes || (!force && !shouldShowUpdateNotes(this.lastSeenUpdateNotesId, notes.id))) return;
+    if (!notes) return;
     this.updateNotesModal = new UpdateNotesModal(this.app, notes, () => {
       if (this.unloaded || this.lastSeenUpdateNotesId === notes.id) return;
       this.lastSeenUpdateNotesId = notes.id;
       void this.savePluginData();
+      const listeners = [...this.updateNotesSeenListeners];
+      this.updateNotesSeenListeners.clear();
+      for (const listener of listeners) {
+        listener();
+      }
     }, () => {
       this.updateNotesModal = null;
     });

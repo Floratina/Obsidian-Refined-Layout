@@ -1159,6 +1159,10 @@ var en = {
   "updateNotes.name": "Changelog",
   "updateNotes.description": "See improvements and fixes in the current version.",
   "updateNotes.open": "View changelog",
+  "updateNotes.updatedTitle": "You've updated Refined Layout!",
+  "updateNotes.updatedDescription": "Please review the improvements and fixes in the current version.",
+  "updateNotes.welcomeTitle": "Welcome to Refined Layout!",
+  "updateNotes.welcomeDescription": "See improvements and fixes in the current version.",
   "actions.export": "Export settings",
   "actions.exportDesc": "Export the current settings for both views as a JSON file.",
   "actions.import": "Import settings",
@@ -1482,6 +1486,10 @@ var translations = {
   "updateNotes.name": "\u66F4\u65B0\u65E5\u5FD7",
   "updateNotes.description": "\u67E5\u770B\u5F53\u524D\u7248\u672C\u7684\u6539\u8FDB\u4E0E\u4FEE\u590D\u3002",
   "updateNotes.open": "\u67E5\u770B\u65E5\u5FD7",
+  "updateNotes.updatedTitle": "\u60A8\u5DF2\u66F4\u65B0 Refined Layout\uFF01",
+  "updateNotes.updatedDescription": "\u8BF7\u67E5\u770B\u5F53\u524D\u7248\u672C\u7684\u6539\u8FDB\u4E0E\u4FEE\u590D\u3002",
+  "updateNotes.welcomeTitle": "\u6B22\u8FCE\u4F7F\u7528 Refined Layout\uFF01",
+  "updateNotes.welcomeDescription": "\u67E5\u770B\u5F53\u524D\u7248\u672C\u7684\u6539\u8FDB\u4E0E\u4FEE\u590D\u3002",
   "actions.export": "\u5BFC\u51FA\u914D\u7F6E",
   "actions.exportDesc": "\u628A\u5F53\u524D\u7F16\u8F91\u548C\u9605\u8BFB\u4E24\u5957\u8BBE\u7F6E\u5BFC\u51FA\u4E3A JSON \u6587\u4EF6\u3002",
   "actions.import": "\u5BFC\u5165\u914D\u7F6E",
@@ -1805,6 +1813,10 @@ var translations2 = {
   "updateNotes.name": "\u66F4\u65B0\u65E5\u8A8C",
   "updateNotes.description": "\u6AA2\u8996\u76EE\u524D\u7248\u672C\u7684\u6539\u5584\u8207\u4FEE\u6B63\u3002",
   "updateNotes.open": "\u6AA2\u8996\u65E5\u8A8C",
+  "updateNotes.updatedTitle": "\u60A8\u5DF2\u66F4\u65B0 Refined Layout\uFF01",
+  "updateNotes.updatedDescription": "\u8ACB\u6AA2\u8996\u76EE\u524D\u7248\u672C\u7684\u6539\u5584\u8207\u4FEE\u6B63\u3002",
+  "updateNotes.welcomeTitle": "\u6B61\u8FCE\u4F7F\u7528 Refined Layout\uFF01",
+  "updateNotes.welcomeDescription": "\u6AA2\u8996\u76EE\u524D\u7248\u672C\u7684\u6539\u5584\u8207\u4FEE\u6B63\u3002",
   "actions.export": "\u532F\u51FA\u8A2D\u5B9A",
   "actions.exportDesc": "\u5C07\u76EE\u524D\u7DE8\u8F2F\u8207\u95B1\u8B80\u5169\u5957\u8A2D\u5B9A\u532F\u51FA\u70BA JSON \u6A94\u6848\u3002",
   "actions.import": "\u532F\u5165\u8A2D\u5B9A",
@@ -2128,6 +2140,10 @@ var translations3 = {
   "updateNotes.name": "\u66F4\u65B0\u5C65\u6B74",
   "updateNotes.description": "\u73FE\u5728\u306E\u30D0\u30FC\u30B8\u30E7\u30F3\u306E\u6539\u5584\u70B9\u3068\u4FEE\u6B63\u5185\u5BB9\u3092\u78BA\u8A8D\u3057\u307E\u3059\u3002",
   "updateNotes.open": "\u66F4\u65B0\u5C65\u6B74\u3092\u898B\u308B",
+  "updateNotes.updatedTitle": "Refined Layout \u3092\u66F4\u65B0\u3057\u307E\u3057\u305F\uFF01",
+  "updateNotes.updatedDescription": "\u73FE\u5728\u306E\u30D0\u30FC\u30B8\u30E7\u30F3\u306E\u6539\u5584\u70B9\u3068\u4FEE\u6B63\u5185\u5BB9\u3092\u3054\u78BA\u8A8D\u304F\u3060\u3055\u3044\u3002",
+  "updateNotes.welcomeTitle": "Refined Layout \u3078\u3088\u3046\u3053\u305D\uFF01",
+  "updateNotes.welcomeDescription": "\u73FE\u5728\u306E\u30D0\u30FC\u30B8\u30E7\u30F3\u306E\u6539\u5584\u70B9\u3068\u4FEE\u6B63\u5185\u5BB9\u3092\u78BA\u8A8D\u3057\u307E\u3059\u3002",
   "actions.export": "\u8A2D\u5B9A\u3092\u30A8\u30AF\u30B9\u30DD\u30FC\u30C8",
   "actions.exportDesc": "\u7DE8\u96C6\u30FB\u95B2\u89A7\u306E\u4E21\u30D3\u30E5\u30FC\u306E\u73FE\u5728\u306E\u8A2D\u5B9A\u3092 JSON \u30D5\u30A1\u30A4\u30EB\u306B\u30A8\u30AF\u30B9\u30DD\u30FC\u30C8\u3057\u307E\u3059\u3002",
   "actions.import": "\u8A2D\u5B9A\u3092\u30A4\u30F3\u30DD\u30FC\u30C8",
@@ -3833,6 +3849,41 @@ function findAncestorByClass(start, className) {
   }
   return null;
 }
+var VERIFIED_ICON_PATH = "M8.6 22.5L6.7 19.3L3.1 18.5L3.45 14.8L1 12L3.45 9.2L3.1 5.5L6.7 4.7L8.6 1.5L12 2.95L15.4 1.5L17.3 4.7L20.9 5.5L20.55 9.2L23 12L20.55 14.8L20.9 18.5L17.3 19.3L15.4 22.5L12 21.05L8.6 22.5ZM10.95 15.55L16.6 9.9L15.2 8.45L10.95 12.7L8.8 10.6L7.4 12L10.95 15.55Z";
+function renderVerifiedTitle(setting, text) {
+  const nameEl = setting.nameEl;
+  const doc = nameEl?.ownerDocument;
+  if (!nameEl || !doc || typeof doc.createElement !== "function" || typeof doc.createElementNS !== "function") {
+    setting.setName(text);
+    return;
+  }
+  if (typeof nameEl.empty === "function") {
+    nameEl.empty();
+  } else {
+    nameEl.textContent = "";
+  }
+  const wrapper = doc.createElement("span");
+  wrapper.className = "rl-update-notes-title";
+  const iconWrap = doc.createElement("span");
+  iconWrap.className = "rl-update-notes-verified-icon";
+  iconWrap.setAttribute("aria-hidden", "true");
+  const svg = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "18");
+  svg.setAttribute("height", "18");
+  svg.setAttribute("fill", "currentColor");
+  svg.setAttribute("aria-hidden", "true");
+  const path = doc.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", VERIFIED_ICON_PATH);
+  svg.appendChild(path);
+  iconWrap.appendChild(svg);
+  const label = doc.createElement("span");
+  label.className = "rl-update-notes-title-text";
+  label.textContent = text;
+  wrapper.appendChild(iconWrap);
+  wrapper.appendChild(label);
+  nameEl.appendChild(wrapper);
+}
 function setElementHidden(el, hidden) {
   if (!el) return;
   el.hidden = hidden;
@@ -4579,7 +4630,31 @@ var RefinedLayoutSettingTab = class extends import_obsidian5.PluginSettingTab {
             name: t("updateNotes.name"),
             desc: t("updateNotes.description"),
             render: (setting) => {
-              setting.addButton((button) => button.setButtonText(t("updateNotes.open")).onClick(() => this.plugin.showUpdateNotes(true)));
+              setting.addButton((button) => button.setButtonText(t("updateNotes.open")).onClick(() => this.plugin.showUpdateNotes()));
+              const syncRow = () => {
+                const state = this.plugin.getUpdateNotesNoticeState();
+                if (state === "updated") {
+                  renderVerifiedTitle(setting, t("updateNotes.updatedTitle"));
+                  setting.setDesc(t("updateNotes.updatedDescription"));
+                  setting.settingEl?.classList?.toggle("rl-update-notes-row-highlight", true);
+                } else if (state === "install") {
+                  renderVerifiedTitle(setting, t("updateNotes.welcomeTitle"));
+                  setting.setDesc(t("updateNotes.welcomeDescription"));
+                  setting.settingEl?.classList?.toggle("rl-update-notes-row-highlight", true);
+                } else {
+                  setting.setName(t("updateNotes.name"));
+                  setting.setDesc(t("updateNotes.description"));
+                  setting.settingEl?.classList?.toggle("rl-update-notes-row-highlight", false);
+                }
+                return state;
+              };
+              const initialState = syncRow();
+              if (initialState === "none") {
+                return void 0;
+              }
+              return this.plugin.onUpdateNotesSeenChange(() => {
+                syncRow();
+              });
             }
           }
         ]
@@ -4927,6 +5002,10 @@ var localizedNotes = {
 };
 function shouldShowUpdateNotes(lastSeen, currentId) {
   return lastSeen !== currentId;
+}
+function resolveUpdateNotesNoticeState(hadExistingData, lastSeen, currentId) {
+  if (!currentId || !shouldShowUpdateNotes(lastSeen, currentId)) return "none";
+  return hadExistingData ? "updated" : "install";
 }
 function extractVersionNotes(markdown, version) {
   const lines = markdown.split(/\r?\n/);
@@ -5662,12 +5741,15 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
     this.videoEmbeds = new VideoEmbedClassifier(() => this.blankLineNavigation.requestMeasure());
     this.imageBackgrounds = new ImageBackgroundController(this.app, () => this.settings, () => this.blankLineNavigation.requestMeasure());
     this.imageContextMenu = new ImageContextMenu(this.app, this);
+    this.hadPersistedDataOnLoad = false;
+    this.updateNotesSeenListeners = /* @__PURE__ */ new Set();
     this.saveQueue = Promise.resolve();
     this.unloaded = false;
     this.updateNotesModal = null;
   }
   async onload() {
     const data = await this.loadData();
+    this.hadPersistedDataOnLoad = data !== null && typeof data === "object" && !Array.isArray(data) && Object.keys(data).length > 0;
     this.settings = mergeSettings(data);
     if (data && typeof data === "object" && "lastSeenUpdateNotesId" in data && typeof data.lastSeenUpdateNotesId === "string") {
       this.lastSeenUpdateNotesId = data.lastSeenUpdateNotesId;
@@ -5702,10 +5784,10 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
       if (this.settings.imageBackgroundOverrides[key]) this.setImageBackgroundOverride(key, null);
     }));
     this.addSettingTab(new RefinedLayoutSettingTab(this.app, this));
-    this.app.workspace.onLayoutReady(() => this.showUpdateNotes());
   }
   onunload() {
     this.unloaded = true;
+    this.updateNotesSeenListeners.clear();
     this.updateNotesModal?.close();
     this.updateNotesModal = null;
     this.stopMermaidObserver();
@@ -5720,14 +5802,29 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
     }
     this.clearAppliedStyles();
   }
-  showUpdateNotes(force = false) {
+  getUpdateNotesNoticeState() {
+    const notes = getUpdateNotes(this.settings.language, this.manifest.version);
+    return resolveUpdateNotesNoticeState(this.hadPersistedDataOnLoad, this.lastSeenUpdateNotesId, notes?.id ?? null);
+  }
+  onUpdateNotesSeenChange(listener) {
+    this.updateNotesSeenListeners.add(listener);
+    return () => {
+      this.updateNotesSeenListeners.delete(listener);
+    };
+  }
+  showUpdateNotes() {
     if (this.unloaded || this.updateNotesModal) return;
     const notes = getUpdateNotes(this.settings.language, this.manifest.version);
-    if (!notes || !force && !shouldShowUpdateNotes(this.lastSeenUpdateNotesId, notes.id)) return;
+    if (!notes) return;
     this.updateNotesModal = new UpdateNotesModal(this.app, notes, () => {
       if (this.unloaded || this.lastSeenUpdateNotesId === notes.id) return;
       this.lastSeenUpdateNotesId = notes.id;
       void this.savePluginData();
+      const listeners = [...this.updateNotesSeenListeners];
+      this.updateNotesSeenListeners.clear();
+      for (const listener of listeners) {
+        listener();
+      }
     }, () => {
       this.updateNotesModal = null;
     });

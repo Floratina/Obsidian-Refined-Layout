@@ -99,6 +99,58 @@ function findAncestorByClass(
   return null;
 }
 
+const VERIFIED_ICON_PATH = "M8.6 22.5L6.7 19.3L3.1 18.5L3.45 14.8L1 12L3.45 9.2L3.1 5.5L6.7 4.7L8.6 1.5L12 2.95L15.4 1.5L17.3 4.7L20.9 5.5L20.55 9.2L23 12L20.55 14.8L20.9 18.5L17.3 19.3L15.4 22.5L12 21.05L8.6 22.5ZM10.95 15.55L16.6 9.9L15.2 8.45L10.95 12.7L8.8 10.6L7.4 12L10.95 15.55Z";
+
+function renderVerifiedTitle(
+  setting: Setting,
+  text: string,
+): void {
+  const nameEl = setting.nameEl;
+  const doc = nameEl?.ownerDocument;
+  if (
+    !nameEl
+    || !doc
+    || typeof doc.createElement !== "function"
+    || typeof doc.createElementNS !== "function"
+  ) {
+    setting.setName(text);
+    return;
+  }
+
+  if (typeof nameEl.empty === "function") {
+    nameEl.empty();
+  } else {
+    nameEl.textContent = "";
+  }
+
+  const wrapper = doc.createElement("span");
+  wrapper.className = "rl-update-notes-title";
+
+  const iconWrap = doc.createElement("span");
+  iconWrap.className = "rl-update-notes-verified-icon";
+  iconWrap.setAttribute("aria-hidden", "true");
+
+  const svg = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "18");
+  svg.setAttribute("height", "18");
+  svg.setAttribute("fill", "currentColor");
+  svg.setAttribute("aria-hidden", "true");
+
+  const path = doc.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", VERIFIED_ICON_PATH);
+  svg.appendChild(path);
+  iconWrap.appendChild(svg);
+
+  const label = doc.createElement("span");
+  label.className = "rl-update-notes-title-text";
+  label.textContent = text;
+
+  wrapper.appendChild(iconWrap);
+  wrapper.appendChild(label);
+  nameEl.appendChild(wrapper);
+}
+
 function setElementHidden(el: HTMLElement | null | undefined, hidden: boolean): void {
   if (!el) return;
   el.hidden = hidden;
@@ -966,7 +1018,31 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
             render: (setting) => {
               setting.addButton((button) => button
                 .setButtonText(t("updateNotes.open"))
-                .onClick(() => this.plugin.showUpdateNotes(true)));
+                .onClick(() => this.plugin.showUpdateNotes()));
+              const syncRow = () => {
+                const state = this.plugin.getUpdateNotesNoticeState();
+                if (state === "updated") {
+                  renderVerifiedTitle(setting, t("updateNotes.updatedTitle"));
+                  setting.setDesc(t("updateNotes.updatedDescription"));
+                  setting.settingEl?.classList?.toggle("rl-update-notes-row-highlight", true);
+                } else if (state === "install") {
+                  renderVerifiedTitle(setting, t("updateNotes.welcomeTitle"));
+                  setting.setDesc(t("updateNotes.welcomeDescription"));
+                  setting.settingEl?.classList?.toggle("rl-update-notes-row-highlight", true);
+                } else {
+                  setting.setName(t("updateNotes.name"));
+                  setting.setDesc(t("updateNotes.description"));
+                  setting.settingEl?.classList?.toggle("rl-update-notes-row-highlight", false);
+                }
+                return state;
+              };
+              const initialState = syncRow();
+              if (initialState === "none") {
+                return undefined;
+              }
+              return this.plugin.onUpdateNotesSeenChange(() => {
+                syncRow();
+              });
             },
           },
         ],
