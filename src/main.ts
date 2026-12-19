@@ -211,8 +211,6 @@ export default class RefinedLayoutPlugin extends Plugin {
       this.settings[mode].headingDecoration.firstHeadingPaddingTopPx = defaults[mode].headingDecoration.firstHeadingPaddingTopPx;
     } else if (section === "image") {
       this.settings[mode].image = defaults[mode].image;
-      this.settings[mode].video = defaults[mode].video;
-      this.settings[mode].audio = defaults[mode].audio;
       this.settings[mode].embeds = defaults[mode].embeds;
     } else {
       this.settings[mode][section] = structuredClone(defaults[mode][section]) as never;
@@ -299,12 +297,14 @@ export default class RefinedLayoutPlugin extends Plugin {
     this.appliedModuleClasses.clear();
 
     for (const mode of ["edit", "read"] as const) {
-      const { modules, embeds } = this.settings[mode];
+      const { modules, embeds, image, callout } = this.settings[mode];
       for (const module of MODULE_KEYS) {
         if (modules[module]) this.appliedModuleClasses.add(`rl-${mode}-${toKebabCase(module)}`);
       }
       if (embeds.mediaEnabled) this.appliedModuleClasses.add(`rl-${mode}-media`);
       if (embeds.genericEnabled) this.appliedModuleClasses.add(`rl-${mode}-generic-embeds`);
+      if (image.radiusPx > 0) this.appliedModuleClasses.add(`rl-${mode}-image-radius`);
+      if (callout.image.radiusPx > 0) this.appliedModuleClasses.add(`rl-${mode}-callout-image-radius`);
     }
     for (const className of this.appliedModuleClasses) body.classList.add(className);
 

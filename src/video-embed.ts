@@ -292,12 +292,43 @@ const INLINE_HTML = `${EDIT_LINE} > .cm-html-embed`;
 const EXCLUDED_CLASSES = new Set(EXCLUDED.split(", ").filter(selector => selector.startsWith(".")).map(selector => selector.slice(1)));
 const HIDDEN = '[hidden], [aria-hidden="true"]';
 
+const MEDIA_WRAPPER = ".cm-html-embed > div, .el-div > div";
+const BLOCK_HTML = ".cm-content > div.cm-html-embed.cm-embed-block";
+const ACTION_CLASS = /(?:^|\s)(?:embed-actions|embed-action|edit-block-button|clickable-icon)(?:\s|$)/;
+
+function ignorableNode(node: Node): boolean {
+  return node.nodeType === Node.COMMENT_NODE || (node.nodeType === Node.TEXT_NODE && !node.textContent?.trim());
+}
+
+function isIconOnlyControl(button: Element): boolean {
+  if (button.matches("iframe, audio, video, img, p")) return false;
+  for (const node of button.childNodes) {
+    if (ignorableNode(node)) continue;
+    if (node.nodeType !== Node.ELEMENT_NODE || (node as Element).tagName.toLowerCase() !== "svg") return false;
+  }
+  return true;
+}
+
+// Only the editor's block host may have action siblings alongside the content.
+function isBlockEmbedChrome(parent: Element, el: Element): boolean {
+  if (!parent.matches(BLOCK_HTML) || !parent.closest(EDIT_VIEW)) return false;
+  if (!el.matches("div.embed-actions")) return el.matches(".edit-block-button") && isIconOnlyControl(el);
+  for (const node of el.childNodes) {
+    if (ignorableNode(node)) continue;
+    if (node.nodeType !== Node.ELEMENT_NODE) return false;
+    const button = node as Element;
+    if (!button.matches(".embed-action, .edit-block-button, .clickable-icon") || !isIconOnlyControl(button)) return false;
+  }
+  return true;
+}
+
 function onlyContent(parent: Element, child: Element, allowBuffers = true): boolean {
   for (const node of parent.childNodes) {
-    if (node === child || node.nodeType === Node.COMMENT_NODE) continue;
-    if (node.nodeType === Node.TEXT_NODE && !node.textContent?.trim()) continue;
-    if (allowBuffers && node.nodeType === Node.ELEMENT_NODE
-      && (node as Element).matches('img.cm-widgetBuffer[aria-hidden="true"]')) continue;
+    if (node === child || ignorableNode(node)) continue;
+    if (node.nodeType !== Node.ELEMENT_NODE) return false;
+    const sibling = node as Element;
+    if (allowBuffers && sibling.matches('img.cm-widgetBuffer[aria-hidden="true"]')) continue;
+    if (isBlockEmbedChrome(parent, sibling)) continue;
     return false;
   }
   return true;
@@ -352,8 +383,9 @@ function supportedSlot(element: HTMLElement, kind: Exclude<EmbedKind, "video">, 
   if (!parent) return false;
   const edit = element.closest(NOTE_VIEWS)?.matches(EDIT_VIEW) === true;
   const outer = parent.parentElement;
-  if (parent.matches(".cm-html-embed > div, .el-div > div")) {
-    if (!iframe || kind === "generic" || !mediaWrapper(parent, element, edit)) return false;
+  if (parent.matches(MEDIA_WRAPPER)) {
+    if (kind === "generic" || (!iframe && !element.matches("audio[controls]"))) return false;
+    if (!mediaWrapper(parent, element, edit)) return false;
   } else if (edit && parent.matches(".cm-line > .cm-html-embed")) {
     return independentInlineHtml(parent, element) && visiblePlayer(element);
   } else if (edit && parent.matches("p") && outer?.matches(".cm-line > .cm-html-embed")) {
@@ -451,10 +483,14 @@ export class VideoEmbedClassifier {
         if (!target) continue;
         if (record.attributeName === "class") {
           if (!target.closest(NOTE_VIEWS)) continue;
-          if (target.matches(TARGETS) || target.matches(".cm-html-embed > div, .el-div > div")) {
+          const host = target.parentElement?.closest(".cm-html-embed");
+          if (host && (target.matches(".cm-html-embed > div") || ACTION_CLASS.test(target.classList.value)
+            || ACTION_CLASS.test(record.oldValue ?? ""))) blocks.add(host);
+          if (target.matches(TARGETS) || target.matches(".el-div > div")) {
             blocks.add(target.closest(".audio-embed") ?? target);
-          } else if ((target.matches(`${EXCLUDED}, .cm-line, .callout, .callout-content, .cm-line > .cm-html-embed, .cm-html-embed > p`)
-            || record.oldValue?.split(/\s+/).some(name => EXCLUDED_CLASSES.has(name) || name === "cm-html-embed" || name === "cm-line"))
+          } else if ((target.matches(`${EXCLUDED}, .cm-line, .callout, .callout-content, .cm-line > .cm-html-embed, .cm-html-embed > p, ${BLOCK_HTML}`)
+            || record.oldValue?.split(/\s+/).some(name => EXCLUDED_CLASSES.has(name) || name === "cm-html-embed" || name === "cm-line"
+              || (name === "cm-embed-block" && target.matches(".cm-content > .cm-html-embed"))))
             && target.querySelector(TARGETS)) {
             blocks.add(target);
           }
@@ -477,12 +513,11 @@ export class VideoEmbedClassifier {
             if (node.nodeType === Node.ELEMENT_NODE) blocks.add(node as Element);
           }
         }
-        if (record.type === "characterData" && !target.querySelector(TARGETS)) continue;
         if (target.matches(MULTI_BLOCK)) {
           for (const child of target.querySelectorAll<HTMLElement>(":scope > :is(iframe, audio, .audio-embed)")) targets.add(child);
         } else {
           const block = target.closest(BLOCKS);
-          if (block) blocks.add(block);
+          if (block && (record.type !== "characterData" || block.querySelector(TARGETS))) blocks.add(block);
         }
       }
       for (const block of blocks) collect(block);
@@ -510,16 +545,16 @@ export class VideoEmbedClassifier {
       if (element.tagName === "IFRAME") {
         const kind = eligible ? iframeKind(element) : null;
         changed = markFrame(element, kind);
-        const parent = element.parentElement;
-        if (parent?.matches(".cm-html-embed > div, .el-div > div")) wrappers.add(parent);
       } else if (element.matches(`audio, .audio-embed, [${AUDIO}]`)) {
         changed = attribute(element, AUDIO, eligible && nativePlayer(element) ? "" : null);
       }
+      const parent = element.parentElement;
+      if (parent?.matches(MEDIA_WRAPPER) && element.matches("iframe, audio")) wrappers.add(parent);
       if (changed && view && view.matches(EDIT_VIEW)) measure = true;
     }
     for (const wrapper of wrappers) {
-      const mediaIframe = wrapper.querySelector<HTMLElement>(`:scope > iframe[${VIDEO_EMBED_ATTRIBUTE}], :scope > iframe[${KIND}]:not([${KIND}="generic"])`);
-      const active = mediaIframe && mediaWrapper(wrapper, mediaIframe, !!wrapper.closest(EDIT_VIEW));
+      const mediaNode = wrapper.querySelector<HTMLElement>(`:scope > iframe[${VIDEO_EMBED_ATTRIBUTE}], :scope > iframe[${KIND}]:not([${KIND}="generic"]), :scope > audio[${AUDIO}]`);
+      const active = mediaNode && mediaWrapper(wrapper, mediaNode, !!wrapper.closest(EDIT_VIEW));
       if (attribute(wrapper, WRAPPER, active ? "media" : null) && wrapper.closest(EDIT_VIEW)) measure = true;
     }
     if (measure && this.requestMeasure && this.measureFrame === null) {

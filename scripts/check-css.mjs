@@ -258,38 +258,24 @@ if (unscopedDefinitions.length > 0) {
   failures.push(`发现未使用 --rl- 命名空间的变量：${unscopedDefinitions.join(", ")}`);
 }
 
+for (const obsolete of new Set(css.match(/--rl-(?:edit|read)-(?:callout-)?(?:video|audio|generic)-[\w-]+|\brl-(?:edit|read)-(?:callout-)?(?:audio|generic)-radius\b/g))) {
+  failures.push(`仍在使用已移除的嵌入内容变量或样式类：${obsolete}`);
+}
 const requiredVideoVariables = [
-  "--rl-edit-video-max-width-pct",
-  "--rl-edit-video-radius-px",
-  "--rl-edit-video-border-px",
-  "--rl-edit-video-margin-top-px",
-  "--rl-edit-video-margin-bottom-px",
-  "--rl-read-video-max-width-pct",
-  "--rl-read-video-radius-px",
-  "--rl-read-video-border-px",
-  "--rl-read-video-margin-top-px",
-  "--rl-read-video-margin-bottom-px",
-  "--rl-edit-callout-video-max-width-pct",
-  "--rl-edit-callout-video-radius-px",
-  "--rl-edit-callout-video-border-px",
-  "--rl-read-callout-video-max-width-pct",
-  "--rl-read-callout-video-radius-px",
-  "--rl-read-callout-video-border-px",
-  "--rl-edit-heading-gap-body-video-em",
-  "--rl-edit-heading-gap-callout-video-px",
-  "--rl-edit-heading-gap-blockquote-video-px",
-  "--rl-read-heading-gap-body-video-em",
-  "--rl-read-heading-gap-callout-video-px",
-  "--rl-read-heading-gap-blockquote-video-px",
+  ...["edit", "read"].flatMap(mode => [
+    `--rl-${mode}-image-max-width-pct`,
+    `--rl-${mode}-image-radius-px`,
+    `--rl-${mode}-image-margin-top-px`,
+    `--rl-${mode}-image-margin-bottom-px`,
+    `--rl-${mode}-callout-image-max-width-pct`,
+    `--rl-${mode}-callout-image-radius-px`,
+    `--rl-${mode}-callout-embed-margin-top-px`,
+    `--rl-${mode}-callout-embed-margin-bottom-px`,
+    `--rl-${mode}-heading-gap-body-video-em`,
+    `--rl-${mode}-heading-gap-callout-video-px`,
+    `--rl-${mode}-heading-gap-blockquote-video-px`,
+  ]),
   "--rl-video-aspect-ratio",
-  "--rl-edit-audio-max-width-pct",
-  "--rl-edit-audio-margin-top-px",
-  "--rl-edit-audio-margin-bottom-px",
-  "--rl-read-audio-max-width-pct",
-  "--rl-read-audio-margin-top-px",
-  "--rl-read-audio-margin-bottom-px",
-  "--rl-edit-callout-audio-max-width-pct",
-  "--rl-read-callout-audio-max-width-pct",
   "--rl-embed-author-max-width",
   "--rl-embed-original-width",
 ];
@@ -297,6 +283,10 @@ for (const variable of requiredVideoVariables) {
   if (!css.includes(variable)) {
     failures.push(`视频排版规则缺少变量引用：${variable}`);
   }
+}
+
+if (/--rl-(?:edit|read)-callout-embed-gap-px\b/.test(css)) {
+  failures.push("Callout 嵌入内容仍使用旧的统一间距变量");
 }
 
 const requiredMermaidRules = [
@@ -420,6 +410,18 @@ if (settingsSource === undefined) {
   const referencedVariables = new Set(
     [...css.matchAll(/var\((--rl-[a-z0-9-]+)/g)].map((match) => match[1]),
   );
+  for (const mode of ["edit", "read"]) {
+    for (const edge of ["top", "bottom"]) {
+      const nested = `--rl-${mode}-callout-nested-margin-${edge}-px`;
+      if (!referencedVariables.has(nested)) failures.push(`嵌套 Callout 外边距缺少变量引用：${nested}`);
+      const variable = `--rl-${mode}-callout-hr-margin-${edge}-em`;
+      if (!referencedVariables.has(variable)) failures.push(`Callout 分隔线间距缺少变量引用：${variable}`);
+    }
+    for (const kind of ["embed", "table"]) {
+      const variable = `--rl-${mode}-callout-last-${kind}-end-px`;
+      if (!referencedVariables.has(variable)) failures.push(`Callout 末尾间距缺少变量引用：${variable}`);
+    }
+  }
   const cssDefinedVariables = new Set(
     customPropertyDefinitions.map((definition) => definition.replace(/\s*:$/, "")),
   );
@@ -485,15 +487,10 @@ if (settingsSource === undefined) {
     || migrated.edit.headingGap.callout.listPx !== -5
     || migrated.read.headingGap.callout.tablePx !== 8
     || migrated.edit.callout.image.maxWidthPct !== settingsModule.DEFAULT_SETTINGS.edit.image.maxWidthPct
-    || migrated.edit.video.maxWidthPct !== settingsModule.DEFAULT_SETTINGS.edit.video.maxWidthPct
-    || migrated.edit.callout.video.maxWidthPct !== settingsModule.DEFAULT_SETTINGS.edit.callout.video.maxWidthPct
-    || migrated.edit.audio.maxWidthPct !== settingsModule.DEFAULT_SETTINGS.edit.audio.maxWidthPct
-    || migrated.read.audio.marginTopPx !== settingsModule.DEFAULT_SETTINGS.read.audio.marginTopPx
-    || migrated.edit.callout.audio.maxWidthPct !== settingsModule.DEFAULT_SETTINGS.edit.callout.audio.maxWidthPct
     || migrated.edit.embeds.mediaEnabled !== true
     || migrated.edit.embeds.genericEnabled !== false
     || migrated.edit.headingGap.body.videoEm !== settingsModule.DEFAULT_SETTINGS.edit.headingGap.body.videoEm
-    || migrated.read.video.marginBottomPx !== settingsModule.DEFAULT_SETTINGS.read.video.marginBottomPx
+    || migrated.read.image.marginBottomPx !== settingsModule.DEFAULT_SETTINGS.read.image.marginBottomPx
     || migrated.edit.modules.mermaid !== true
     || migrated.edit.mermaid.portraitMaxWidthPct !== 55
     || migrated.read.mermaid.landscapeMinWidthPx !== 450
@@ -520,14 +517,122 @@ if (settingsSource === undefined) {
     || mergedSchemaTwo.edit.modules.body !== false
     || mergedSchemaTwo.edit.modules.mermaid !== true
     || mergedSchemaTwo.edit.mermaid.portraitAspectRatio !== settingsModule.DEFAULT_SETTINGS.edit.mermaid.portraitAspectRatio
-    || mergedSchemaTwo.edit.video.radiusPx !== settingsModule.DEFAULT_SETTINGS.edit.video.radiusPx
-    || mergedSchemaTwo.read.callout.video.borderPx !== settingsModule.DEFAULT_SETTINGS.read.callout.video.borderPx
-    || mergedSchemaTwo.edit.audio.marginTopPx !== settingsModule.DEFAULT_SETTINGS.edit.audio.marginTopPx
+    || mergedSchemaTwo.edit.image.radiusPx !== settingsModule.DEFAULT_SETTINGS.edit.image.radiusPx
     || mergedSchemaTwo.read.embeds.mediaEnabled !== true
     || mergedSchemaTwo.read.embeds.genericEnabled !== false
     || mergedSchemaTwo.read.mermaid.portraitMaxWidthPct !== 55
   ) {
     failures.push("schemaVersion 2 设置补全 Mermaid 默认值检查失败");
+  }
+
+  const obsolete = { video: { maxWidthPct: 99 }, audio: { radiusPx: 3 }, generic: { borderPx: 2 } };
+  for (const schemaVersion of [1, 2, 3]) {
+    for (const [scenario, edit, read, expected] of [
+      ["默认值", {}, { table: {} }, [[6, 6], [6, 6]]],
+      ["继承表格下间距", { table: { spacingBottomPx: 12 } }, { table: { spacingBottomPx: -5 } }, [[6, 12], [6, -5]]],
+      ["保留末尾间距", { table: { spacingBottomPx: 12 }, lastEmbedEndPx: 14, lastTableEndPx: 0 },
+        { table: { spacingBottomPx: 12 }, lastEmbedEndPx: -2, lastTableEndPx: -4 }, [[14, 0], [-2, -4]]],
+      ["无效数值", { table: { spacingBottomPx: 0 }, lastTableEndPx: Infinity, lastEmbedEndPx: NaN },
+        { table: { spacingBottomPx: NaN }, lastTableEndPx: "7" }, [[6, 0], [6, 6]]],
+    ]) {
+      const saved = { schemaVersion, edit: { callout: edit }, read: { callout: read } };
+      for (const [action, result] of [
+        ["加载", settingsModule.mergeSettings(saved)],
+        ["导入", settingsModule.parseSettingsJson(JSON.stringify(saved))],
+      ]) {
+        for (const [index, mode] of ["edit", "read"].entries()) {
+          const { lastEmbedEndPx, lastTableEndPx } = result[mode].callout;
+          const [embedEnd, tableEnd] = expected[index];
+          if (lastEmbedEndPx !== embedEnd || lastTableEndPx !== tableEnd) {
+            failures.push(`schemaVersion ${schemaVersion} ${action} ${mode}.callout ${scenario}：末尾间距应为 ${embedEnd}/${tableEnd}，实际为 ${lastEmbedEndPx}/${lastTableEndPx}`);
+          }
+        }
+      }
+    }
+    const editOuter = { marginTopPx: 13, marginBottomPx: -4 };
+    const readOuter = { marginTopPx: 0, marginBottomPx: 21.5 };
+    for (const [scenario, edit, read, expected] of [
+      ["默认值", {}, {}, [[4, 2], [10, 9]]],
+      ["继承外层", editOuter, readOuter, [[13, -4], [0, 21.5]]],
+      ["无效值回退", { ...editOuter, nestedMarginTopPx: NaN, nestedMarginBottomPx: Infinity },
+        { ...readOuter, nestedMarginTopPx: "7", nestedMarginBottomPx: -Infinity }, [[13, -4], [0, 21.5]]],
+      ["单侧覆盖", { ...editOuter, nestedMarginTopPx: 0 }, { ...readOuter, nestedMarginBottomPx: -3 }, [[0, -4], [0, -3]]],
+      ["双侧覆盖", { ...editOuter, nestedMarginTopPx: -5, nestedMarginBottomPx: 0 },
+        { ...readOuter, nestedMarginTopPx: 7.5, nestedMarginBottomPx: -2 }, [[-5, 0], [7.5, -2]]],
+    ]) {
+      const saved = { schemaVersion, edit: { callout: edit }, read: { callout: read } };
+      for (const [action, result] of [
+        ["加载", settingsModule.mergeSettings(saved)],
+        ["导入", settingsModule.parseSettingsJson(JSON.stringify(saved))],
+      ]) {
+        for (const [index, mode] of ["edit", "read"].entries()) {
+          const { nestedMarginTopPx, nestedMarginBottomPx } = result[mode].callout;
+          const [top, bottom] = expected[index];
+          if (nestedMarginTopPx !== top || nestedMarginBottomPx !== bottom) {
+            failures.push(`schemaVersion ${schemaVersion} ${action} ${mode}.callout 嵌套外边距${scenario}：应为 ${top}/${bottom}，实际为 ${nestedMarginTopPx}/${nestedMarginBottomPx}`);
+          }
+        }
+      }
+    }
+    const hrDefaults = [0.55, 0.6];
+    for (const [edit, read, expected] of [
+      [{}, {}, [hrDefaults, hrDefaults]],
+      [{ hrMarginTopEm: 0, hrMarginBottomEm: -0.25 }, { hrMarginTopEm: -0.25, hrMarginBottomEm: 0 }, [[0, -0.25], [-0.25, 0]]],
+      [{ hrMarginTopEm: NaN, hrMarginBottomEm: Infinity }, { hrMarginTopEm: "1", hrMarginBottomEm: "0" }, [hrDefaults, hrDefaults]],
+      [{ hrMarginTopEm: "2", hrMarginBottomEm: 1.25 }, { hrMarginTopEm: 1.5, hrMarginBottomEm: NaN }, [[0.55, 1.25], [1.5, 0.6]]],
+    ]) {
+      const saved = { schemaVersion, edit: { callout: edit }, read: { callout: read } };
+      for (const [action, result] of [
+        ["加载", settingsModule.mergeSettings(saved)],
+        ["导入", settingsModule.parseSettingsJson(JSON.stringify(saved))],
+      ]) {
+        for (const [index, mode] of ["edit", "read"].entries()) {
+          const { hrMarginTopEm, hrMarginBottomEm } = result[mode].callout;
+          const [top, bottom] = expected[index];
+          if (hrMarginTopEm !== top || hrMarginBottomEm !== bottom) {
+            failures.push(`schemaVersion ${schemaVersion} ${action} ${mode}.callout 分隔线间距应为 ${top}/${bottom}，实际为 ${hrMarginTopEm}/${hrMarginBottomEm}`);
+          }
+        }
+      }
+    }
+    for (const [gap, top, bottom] of [
+      [{}],
+      [{ embedGapPx: 12 }, 12, 12],
+      [{ embedGapPx: 0 }, 0, 0],
+      [{ embedGapPx: 12, embedMarginTopPx: 0 }, 0, 12],
+      [{ embedGapPx: 12, embedMarginBottomPx: -3 }, 12, -3],
+      [{ embedGapPx: 12, embedMarginTopPx: -2, embedMarginBottomPx: 0 }, -2, 0],
+      [{ embedGapPx: 12, embedMarginTopPx: NaN, embedMarginBottomPx: "5" }, 12, 12],
+      [{ embedGapPx: Infinity }],
+      [{ embedMarginTopPx: 25.5, embedMarginBottomPx: -3 }, 25.5, -3],
+    ]) {
+      const legacy = {
+        ...obsolete,
+        image: { maxWidthPct: 77, radiusPx: 4, marginTopPx: 2, marginBottomPx: 13, borderPx: 1 },
+        embeds: { mediaEnabled: false, genericEnabled: true },
+        callout: { ...obsolete, ...gap, image: { maxWidthPct: 62, radiusPx: 6, borderPx: 3 } },
+      };
+      const saved = { schemaVersion, edit: legacy, read: legacy };
+      const imported = settingsModule.parseSettingsJson(JSON.stringify(saved));
+      const loaded = settingsModule.mergeSettings(saved);
+      for (const mode of ["edit", "read"]) {
+        const fallback = 12;
+        for (const [action, result] of [["加载", loaded], ["导入", imported]]) {
+          const margins = result[mode].callout;
+          if (margins.embedMarginTopPx !== (top ?? fallback) || margins.embedMarginBottomPx !== (bottom ?? fallback)
+            || "embedGapPx" in margins) {
+            failures.push(`schemaVersion ${schemaVersion} ${action} ${mode}.callout 嵌入内容间距迁移失败：${JSON.stringify(gap)}`);
+          }
+        }
+        const { image, embeds, callout } = imported[mode];
+        if (image.maxWidthPct !== 77 || image.radiusPx !== 4 || image.marginTopPx !== 2 || image.marginBottomPx !== 13
+          || callout.image.maxWidthPct !== 62 || callout.image.radiusPx !== 6
+          || embeds.mediaEnabled !== false || embeds.genericEnabled !== true
+          || [imported[mode], callout].some(section => "borderPx" in section.image || Object.keys(obsolete).some(key => key in section))) {
+          failures.push(`schemaVersion ${schemaVersion} ${mode} 嵌入内容设置迁移检查失败`);
+        }
+      }
+    }
   }
 
   // Schema 2 stored one list margin pair per context. Splitting it into item

@@ -307,6 +307,11 @@ body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.
   box-shadow: none !important;
 }
 
+body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout, .cm-callout) .callout-content .callout:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+  margin-top: var(--rl-edit-callout-nested-margin-top-px) !important;
+  margin-bottom: var(--rl-edit-callout-nested-margin-bottom-px) !important;
+}
+
 body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-title:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   line-height: var(--rl-edit-callout-title-line-height) !important;
   padding: var(--rl-edit-callout-title-padding-top-em) var(--rl-edit-callout-title-padding-right-px) var(--rl-edit-callout-title-padding-bottom-em) var(--rl-edit-callout-title-padding-left-px) !important;
@@ -353,6 +358,11 @@ body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.
   margin-block-end: var(--rl-edit-callout-last-list-end-em) !important;
 }
 
+body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout, .cm-callout) .callout-content hr:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+  margin-block-start: var(--rl-edit-callout-hr-margin-top-em) !important;
+  margin-block-end: var(--rl-edit-callout-hr-margin-bottom-em) !important;
+}
+
 /* --------------------------------------------------------------------------
    Callouts: reading view
    -------------------------------------------------------------------------- */
@@ -363,6 +373,11 @@ body.refined-layout-enabled.rl-read-callouts .markdown-rendered .callout:not(:wh
   margin-bottom: var(--rl-read-callout-margin-bottom-px) !important;
   border-radius: var(--rl-read-callout-radius-px) !important;
   box-shadow: none !important;
+}
+
+body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered .callout .callout-content .callout:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+  margin-top: var(--rl-read-callout-nested-margin-top-px) !important;
+  margin-bottom: var(--rl-read-callout-nested-margin-bottom-px) !important;
 }
 
 body.refined-layout-enabled.rl-read-callouts .markdown-rendered .callout-title:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
@@ -410,9 +425,9 @@ body.refined-layout-enabled.rl-read-callouts .markdown-rendered .callout :is(ul,
   margin-block-end: var(--rl-read-callout-last-list-end-em) !important;
 }
 
-body.refined-layout-enabled.rl-read-callouts .markdown-rendered .callout hr:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
-  margin-top: 0.55em !important;
-  margin-bottom: 0.5em !important;
+body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered .callout .callout-content hr:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+  margin-block-start: var(--rl-read-callout-hr-margin-top-em) !important;
+  margin-block-end: var(--rl-read-callout-hr-margin-bottom-em) !important;
 }
 
 /* Callout inner headings: editing */
@@ -656,7 +671,6 @@ body.refined-layout-enabled.rl-edit-images .markdown-source-view.mod-cm6 :is(
 ) img[src]:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   max-width: 100% !important;
   height: auto !important;
-  border: var(--rl-edit-image-border-px) solid var(--background-modifier-border);
   border-radius: var(--rl-edit-image-radius-px) !important;
   object-fit: cover;
 }
@@ -670,7 +684,6 @@ body.refined-layout-enabled.rl-edit-images .markdown-source-view.mod-cm6 :is(
   height: auto !important;
   margin-right: auto !important;
   margin-left: auto !important;
-  border: var(--rl-edit-image-border-px) solid var(--background-modifier-border);
   border-radius: var(--rl-edit-image-radius-px) !important;
   object-fit: cover;
 }
@@ -682,7 +695,6 @@ body.refined-layout-enabled.rl-read-images .markdown-preview-view.markdown-rende
   height: auto !important;
   margin-right: auto !important;
   margin-left: auto !important;
-  border: var(--rl-read-image-border-px) solid var(--background-modifier-border);
   border-radius: var(--rl-read-image-radius-px) !important;
   object-fit: cover;
 }
@@ -763,23 +775,54 @@ body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.
   height: auto !important;
   margin-right: auto !important;
   margin-left: auto !important;
-  border: var(--rl-edit-callout-image-border-px) solid var(--background-modifier-border) !important;
   border-radius: var(--rl-edit-callout-image-radius-px) !important;
   object-fit: cover;
 }
 
-body.refined-layout-enabled.rl-read-callouts .markdown-rendered .callout .callout-content p:has(> img[src]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content p:has(> img[src]):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   text-align: center !important;
 }
 
-body.refined-layout-enabled.rl-read-callouts .markdown-rendered .callout .callout-content p > img[src]:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content p > img[src]:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+  display: block !important;
+  width: auto !important;
+  max-width: var(--rl-edit-callout-image-max-width-pct) !important;
+  height: auto !important;
+  margin-right: auto !important;
+  margin-left: auto !important;
+  border-radius: var(--rl-edit-callout-image-radius-px) !important;
+  object-fit: cover;
+}
+
+body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered .callout .callout-content p:has(> :is(img[src], .image-embed)):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+  text-align: center !important;
+}
+
+body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered .callout .callout-content :is(.image-embed, p > .image-embed):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+  display: block !important;
+  width: fit-content !important;
+  max-width: var(--rl-read-callout-image-max-width-pct) !important;
+  margin-right: auto !important;
+  margin-left: auto !important;
+}
+
+body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered .callout .callout-content p > img[src]:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   display: block !important;
   width: auto !important;
   max-width: var(--rl-read-callout-image-max-width-pct) !important;
   height: auto !important;
   margin-right: auto !important;
   margin-left: auto !important;
-  border: var(--rl-read-callout-image-border-px) solid var(--background-modifier-border) !important;
+  border-radius: var(--rl-read-callout-image-radius-px) !important;
+  object-fit: cover;
+}
+
+body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered .callout .callout-content .image-embed img[src]:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+  display: block !important;
+  max-width: 100% !important;
+  height: auto !important;
+  margin-right: auto !important;
+  margin-left: auto !important;
   border-radius: var(--rl-read-callout-image-radius-px) !important;
   object-fit: cover;
 }
@@ -791,7 +834,7 @@ body.refined-layout-enabled.rl-read-callouts .markdown-rendered .callout .callou
 body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.mod-cm6 .cm-content > .video-embed:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)) {
   display: block !important;
   width: fit-content !important;
-  max-width: var(--rl-edit-video-max-width-pct) !important;
+  max-width: var(--rl-edit-image-max-width-pct) !important;
   margin-right: auto !important;
   margin-left: auto !important;
 }
@@ -801,8 +844,7 @@ body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.m
   max-width: 100% !important;
   height: auto !important;
   overflow: hidden;
-  border: var(--rl-edit-video-border-px) solid var(--background-modifier-border) !important;
-  border-radius: var(--rl-edit-video-radius-px) !important;
+  border-radius: var(--rl-edit-image-radius-px) !important;
   box-sizing: border-box;
 }
 
@@ -817,11 +859,10 @@ body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.m
 
 body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.mod-cm6 .cm-content > .cm-line .video-embed video:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)) {
   display: block !important;
-  max-width: var(--rl-edit-video-max-width-pct) !important;
+  max-width: var(--rl-edit-image-max-width-pct) !important;
   height: auto !important;
   overflow: hidden;
-  border: var(--rl-edit-video-border-px) solid var(--background-modifier-border) !important;
-  border-radius: var(--rl-edit-video-radius-px) !important;
+  border-radius: var(--rl-edit-image-radius-px) !important;
   box-sizing: border-box;
 }
 
@@ -834,13 +875,12 @@ body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.m
   .cm-content > .cm-line > .cm-html-embed > p > video
 ):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)) {
   display: block !important;
-  max-width: var(--rl-edit-video-max-width-pct) !important;
+  max-width: var(--rl-edit-image-max-width-pct) !important;
   height: auto !important;
   margin-right: auto !important;
   margin-left: auto !important;
   overflow: hidden;
-  border: var(--rl-edit-video-border-px) solid var(--background-modifier-border) !important;
-  border-radius: var(--rl-edit-video-radius-px) !important;
+  border-radius: var(--rl-edit-image-radius-px) !important;
   box-sizing: border-box;
 }
 
@@ -857,9 +897,9 @@ body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.m
   --rl-video-aspect-ratio: 16 / 9;
 
   display: block !important;
-  width: var(--rl-edit-video-max-width-pct) !important;
+  width: var(--rl-edit-image-max-width-pct) !important;
   min-width: 0 !important;
-  max-width: var(--rl-edit-video-max-width-pct) !important;
+  max-width: var(--rl-edit-image-max-width-pct) !important;
   height: auto !important;
   min-height: 0 !important;
   max-height: none !important;
@@ -867,8 +907,7 @@ body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.m
   margin-right: auto !important;
   margin-left: auto !important;
   overflow: hidden;
-  border: var(--rl-edit-video-border-px) solid var(--background-modifier-border) !important;
-  border-radius: var(--rl-edit-video-radius-px) !important;
+  border-radius: var(--rl-edit-image-radius-px) !important;
   box-sizing: border-box;
 }
 
@@ -905,8 +944,8 @@ body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.m
 body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.mod-cm6 .cm-content > .cm-line:where(:has(.video-embed, video, iframe[data-rl-video-embed])):not(:where(.HyperMD-quote, .HyperMD-list-line, .HyperMD-header)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)) {
   margin-block-start: 0 !important;
   margin-block-end: 0 !important;
-  padding-block-start: var(--rl-edit-video-margin-top-px) !important;
-  padding-block-end: var(--rl-edit-video-margin-bottom-px) !important;
+  padding-block-start: var(--rl-edit-image-margin-top-px) !important;
+  padding-block-end: var(--rl-edit-image-margin-bottom-px) !important;
 }
 
 body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.mod-cm6 .cm-content > .cm-line :is(.video-embed, video, iframe[data-rl-video-embed]):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)),
@@ -920,15 +959,15 @@ body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.m
 }
 
 body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.mod-cm6 .cm-content > :is(video, iframe[data-rl-video-embed]):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)) {
-  margin-block-start: var(--rl-edit-video-margin-top-px) !important;
-  margin-block-end: var(--rl-edit-video-margin-bottom-px) !important;
+  margin-block-start: var(--rl-edit-image-margin-top-px) !important;
+  margin-block-end: var(--rl-edit-image-margin-bottom-px) !important;
 }
 
 /* Reading view: body videos */
 body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-p > p > .video-embed:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)) {
   display: block !important;
   width: fit-content !important;
-  max-width: var(--rl-read-video-max-width-pct) !important;
+  max-width: var(--rl-read-image-max-width-pct) !important;
   margin-right: auto !important;
   margin-left: auto !important;
 }
@@ -938,8 +977,7 @@ body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.
   max-width: 100% !important;
   height: auto !important;
   overflow: hidden;
-  border: var(--rl-read-video-border-px) solid var(--background-modifier-border) !important;
-  border-radius: var(--rl-read-video-radius-px) !important;
+  border-radius: var(--rl-read-image-radius-px) !important;
   box-sizing: border-box;
 }
 
@@ -947,13 +985,12 @@ body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.
 body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.markdown-rendered .markdown-preview-section > :not(.callout):not(.el-blockquote) > video:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)) {
   display: block !important;
   width: auto !important;
-  max-width: var(--rl-read-video-max-width-pct) !important;
+  max-width: var(--rl-read-image-max-width-pct) !important;
   height: auto !important;
   margin-right: auto !important;
   margin-left: auto !important;
   overflow: hidden;
-  border: var(--rl-read-video-border-px) solid var(--background-modifier-border) !important;
-  border-radius: var(--rl-read-video-radius-px) !important;
+  border-radius: var(--rl-read-image-radius-px) !important;
   box-sizing: border-box;
 }
 
@@ -963,9 +1000,9 @@ body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.
   --rl-video-aspect-ratio: 16 / 9;
 
   display: block !important;
-  width: var(--rl-read-video-max-width-pct) !important;
+  width: var(--rl-read-image-max-width-pct) !important;
   min-width: 0 !important;
-  max-width: var(--rl-read-video-max-width-pct) !important;
+  max-width: var(--rl-read-image-max-width-pct) !important;
   height: auto !important;
   min-height: 0 !important;
   max-height: none !important;
@@ -973,15 +1010,14 @@ body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.
   margin-right: auto !important;
   margin-left: auto !important;
   overflow: hidden;
-  border: var(--rl-read-video-border-px) solid var(--background-modifier-border) !important;
-  border-radius: var(--rl-read-video-radius-px) !important;
+  border-radius: var(--rl-read-image-radius-px) !important;
   box-sizing: border-box;
 }
 
 body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-p > p:where(:has(> .video-embed, > video, > iframe[data-rl-video-embed])):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
 body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.markdown-rendered .markdown-preview-section > :not(.callout):not(.el-blockquote):where(:has(> video, > iframe[data-rl-video-embed], > div[data-rl-embed-wrapper="media"] > iframe[data-rl-video-embed])):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)) {
-  margin-block-start: var(--rl-read-video-margin-top-px) !important;
-  margin-block-end: var(--rl-read-video-margin-bottom-px) !important;
+  margin-block-start: var(--rl-read-image-margin-top-px) !important;
+  margin-block-end: var(--rl-read-image-margin-bottom-px) !important;
 }
 
 body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-p > p:where(:has(> .video-embed, > video, > iframe[data-rl-video-embed])) > :is(.video-embed, video, iframe[data-rl-video-embed]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
@@ -995,7 +1031,7 @@ body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.
 body.refined-layout-enabled.rl-edit-callouts.rl-edit-media .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content .video-embed:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *)) {
   display: block !important;
   width: fit-content !important;
-  max-width: var(--rl-edit-callout-video-max-width-pct) !important;
+  max-width: var(--rl-edit-callout-image-max-width-pct) !important;
   margin-right: auto !important;
   margin-left: auto !important;
 }
@@ -1005,20 +1041,18 @@ body.refined-layout-enabled.rl-edit-callouts.rl-edit-media .markdown-source-view
   max-width: 100% !important;
   height: auto !important;
   overflow: hidden;
-  border: var(--rl-edit-callout-video-border-px) solid var(--background-modifier-border) !important;
-  border-radius: var(--rl-edit-callout-video-radius-px) !important;
+  border-radius: var(--rl-edit-callout-image-radius-px) !important;
   box-sizing: border-box;
 }
 
 body.refined-layout-enabled.rl-edit-callouts.rl-edit-media .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content video:not(.video-embed *):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *)) {
   display: block !important;
-  max-width: var(--rl-edit-callout-video-max-width-pct) !important;
+  max-width: var(--rl-edit-callout-image-max-width-pct) !important;
   height: auto !important;
   margin-right: auto !important;
   margin-left: auto !important;
   overflow: hidden;
-  border: var(--rl-edit-callout-video-border-px) solid var(--background-modifier-border) !important;
-  border-radius: var(--rl-edit-callout-video-radius-px) !important;
+  border-radius: var(--rl-edit-callout-image-radius-px) !important;
   box-sizing: border-box;
 }
 
@@ -1026,9 +1060,9 @@ body.refined-layout-enabled.rl-edit-callouts.rl-edit-media .markdown-source-view
   --rl-video-aspect-ratio: 16 / 9;
 
   display: block !important;
-  width: var(--rl-edit-callout-video-max-width-pct) !important;
+  width: var(--rl-edit-callout-image-max-width-pct) !important;
   min-width: 0 !important;
-  max-width: var(--rl-edit-callout-video-max-width-pct) !important;
+  max-width: var(--rl-edit-callout-image-max-width-pct) !important;
   height: auto !important;
   min-height: 0 !important;
   max-height: none !important;
@@ -1036,15 +1070,14 @@ body.refined-layout-enabled.rl-edit-callouts.rl-edit-media .markdown-source-view
   margin-right: auto !important;
   margin-left: auto !important;
   overflow: hidden;
-  border: var(--rl-edit-callout-video-border-px) solid var(--background-modifier-border) !important;
-  border-radius: var(--rl-edit-callout-video-radius-px) !important;
+  border-radius: var(--rl-edit-callout-image-radius-px) !important;
   box-sizing: border-box;
 }
 
 body.refined-layout-enabled.rl-read-callouts.rl-read-media .markdown-preview-view.markdown-rendered .callout .callout-content .video-embed:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)) {
   display: block !important;
   width: fit-content !important;
-  max-width: var(--rl-read-callout-video-max-width-pct) !important;
+  max-width: var(--rl-read-callout-image-max-width-pct) !important;
   margin-right: auto !important;
   margin-left: auto !important;
 }
@@ -1054,21 +1087,19 @@ body.refined-layout-enabled.rl-read-callouts.rl-read-media .markdown-preview-vie
   max-width: 100% !important;
   height: auto !important;
   overflow: hidden;
-  border: var(--rl-read-callout-video-border-px) solid var(--background-modifier-border) !important;
-  border-radius: var(--rl-read-callout-video-radius-px) !important;
+  border-radius: var(--rl-read-callout-image-radius-px) !important;
   box-sizing: border-box;
 }
 
 body.refined-layout-enabled.rl-read-callouts.rl-read-media .markdown-preview-view.markdown-rendered .callout .callout-content video:not(.video-embed *):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)) {
   display: block !important;
   width: auto !important;
-  max-width: var(--rl-read-callout-video-max-width-pct) !important;
+  max-width: var(--rl-read-callout-image-max-width-pct) !important;
   height: auto !important;
   margin-right: auto !important;
   margin-left: auto !important;
   overflow: hidden;
-  border: var(--rl-read-callout-video-border-px) solid var(--background-modifier-border) !important;
-  border-radius: var(--rl-read-callout-video-radius-px) !important;
+  border-radius: var(--rl-read-callout-image-radius-px) !important;
   box-sizing: border-box;
 }
 
@@ -1076,9 +1107,9 @@ body.refined-layout-enabled.rl-read-callouts.rl-read-media .markdown-preview-vie
   --rl-video-aspect-ratio: 16 / 9;
 
   display: block !important;
-  width: var(--rl-read-callout-video-max-width-pct) !important;
+  width: var(--rl-read-callout-image-max-width-pct) !important;
   min-width: 0 !important;
-  max-width: var(--rl-read-callout-video-max-width-pct) !important;
+  max-width: var(--rl-read-callout-image-max-width-pct) !important;
   height: auto !important;
   min-height: 0 !important;
   max-height: none !important;
@@ -1086,8 +1117,7 @@ body.refined-layout-enabled.rl-read-callouts.rl-read-media .markdown-preview-vie
   margin-right: auto !important;
   margin-left: auto !important;
   overflow: hidden;
-  border: var(--rl-read-callout-video-border-px) solid var(--background-modifier-border) !important;
-  border-radius: var(--rl-read-callout-video-radius-px) !important;
+  border-radius: var(--rl-read-callout-image-radius-px) !important;
   box-sizing: border-box;
 }
 
@@ -1108,12 +1138,34 @@ body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.m
   --rl-embed-author-max-width: 100%;
 
   display: block !important;
-  width: min(100%, var(--rl-edit-audio-max-width-pct)) !important;
+  width: min(100%, var(--rl-edit-image-max-width-pct)) !important;
   min-width: 0 !important;
-  max-width: min(100%, var(--rl-edit-audio-max-width-pct));
+  max-width: min(100%, var(--rl-edit-image-max-width-pct));
   margin-right: auto !important;
   margin-left: auto !important;
+  overflow: hidden;
   box-sizing: border-box;
+}
+
+body.refined-layout-enabled.rl-edit-images.rl-edit-media.rl-edit-image-radius .markdown-source-view.mod-cm6 :where(
+  .cm-content > iframe[data-rl-embed-kind="responsive-audio"],
+  .cm-content > .cm-line > iframe[data-rl-embed-kind="responsive-audio"],
+  .cm-content > .cm-html-embed > iframe[data-rl-embed-kind="responsive-audio"],
+  .cm-content > .cm-html-embed > p > iframe[data-rl-embed-kind="responsive-audio"],
+  .cm-content > .cm-html-embed > div[data-rl-embed-wrapper="media"] > iframe[data-rl-embed-kind="responsive-audio"],
+  .cm-content > .cm-line > .cm-html-embed > iframe[data-rl-embed-kind="responsive-audio"],
+  .cm-content > .cm-line > .cm-html-embed > p > iframe[data-rl-embed-kind="responsive-audio"],
+  .cm-content > .cm-line > .cm-html-embed > div[data-rl-embed-wrapper="media"] > iframe[data-rl-embed-kind="responsive-audio"],
+  .cm-content > iframe[data-rl-embed-kind="fixed-audio"],
+  .cm-content > .cm-line > iframe[data-rl-embed-kind="fixed-audio"],
+  .cm-content > .cm-html-embed > iframe[data-rl-embed-kind="fixed-audio"],
+  .cm-content > .cm-html-embed > p > iframe[data-rl-embed-kind="fixed-audio"],
+  .cm-content > .cm-html-embed > div[data-rl-embed-wrapper="media"] > iframe[data-rl-embed-kind="fixed-audio"],
+  .cm-content > .cm-line > .cm-html-embed > iframe[data-rl-embed-kind="fixed-audio"],
+  .cm-content > .cm-line > .cm-html-embed > p > iframe[data-rl-embed-kind="fixed-audio"],
+  .cm-content > .cm-line > .cm-html-embed > div[data-rl-embed-wrapper="media"] > iframe[data-rl-embed-kind="fixed-audio"]
+):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)) {
+  border-radius: var(--rl-edit-image-radius-px);
 }
 
 body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.mod-cm6 :where(
@@ -1126,7 +1178,7 @@ body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.m
   .cm-content > .cm-line > .cm-html-embed > p > iframe[data-rl-embed-kind="responsive-audio"]:not([data-rl-embed-author-cap="custom"]),
   .cm-content > .cm-line > .cm-html-embed > div[data-rl-embed-wrapper="media"] > iframe[data-rl-embed-kind="responsive-audio"]:not([data-rl-embed-author-cap="custom"])
 ):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)) {
-  max-width: min(100%, var(--rl-edit-audio-max-width-pct), var(--rl-embed-author-max-width)) !important;
+  max-width: min(100%, var(--rl-edit-image-max-width-pct), var(--rl-embed-author-max-width)) !important;
 }
 
 body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.mod-cm6 :where(
@@ -1143,9 +1195,10 @@ body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.m
 
   display: block !important;
   min-width: 0 !important;
-  max-width: min(100%, var(--rl-edit-audio-max-width-pct));
+  max-width: min(100%, var(--rl-edit-image-max-width-pct));
   margin-right: auto !important;
   margin-left: auto !important;
+  overflow: hidden;
   box-sizing: border-box;
 }
 
@@ -1159,7 +1212,7 @@ body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.m
   .cm-content > .cm-line > .cm-html-embed > p > iframe[data-rl-embed-kind="fixed-audio"]:not([data-rl-embed-author-cap="custom"]),
   .cm-content > .cm-line > .cm-html-embed > div[data-rl-embed-wrapper="media"] > iframe[data-rl-embed-kind="fixed-audio"]:not([data-rl-embed-author-cap="custom"])
 ):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)) {
-  max-width: min(100%, var(--rl-edit-audio-max-width-pct), var(--rl-embed-author-max-width)) !important;
+  max-width: min(100%, var(--rl-edit-image-max-width-pct), var(--rl-embed-author-max-width)) !important;
 }
 
 body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.mod-cm6 :where(
@@ -1174,14 +1227,14 @@ body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.m
 ):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)) {
   --rl-embed-original-width: 100%;
 
-  width: min(100%, var(--rl-edit-audio-max-width-pct), var(--rl-embed-original-width), var(--rl-embed-author-max-width)) !important;
+  width: min(100%, var(--rl-edit-image-max-width-pct), var(--rl-embed-original-width), var(--rl-embed-author-max-width)) !important;
 }
 
 body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.mod-cm6 .cm-content > .audio-embed[data-rl-audio-embed]:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)) {
   display: block !important;
-  width: min(100%, var(--rl-edit-audio-max-width-pct)) !important;
+  width: min(100%, var(--rl-edit-image-max-width-pct)) !important;
   min-width: 0 !important;
-  max-width: var(--rl-edit-audio-max-width-pct) !important;
+  max-width: var(--rl-edit-image-max-width-pct) !important;
   margin-right: auto !important;
   margin-left: auto !important;
   box-sizing: border-box;
@@ -1203,9 +1256,9 @@ body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.m
 
 body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.mod-cm6 .cm-content > .cm-line > .audio-embed[data-rl-audio-embed] audio:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)) {
   display: block !important;
-  width: min(100%, var(--rl-edit-audio-max-width-pct)) !important;
+  width: min(100%, var(--rl-edit-image-max-width-pct)) !important;
   min-width: 0 !important;
-  max-width: var(--rl-edit-audio-max-width-pct) !important;
+  max-width: var(--rl-edit-image-max-width-pct) !important;
 }
 
 body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.mod-cm6 :where(
@@ -1213,13 +1266,15 @@ body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.m
   .cm-content > .cm-line > audio[data-rl-audio-embed],
   .cm-content > .cm-html-embed > audio[data-rl-audio-embed],
   .cm-content > .cm-html-embed > p > audio[data-rl-audio-embed],
+  .cm-content > .cm-html-embed > div[data-rl-embed-wrapper="media"] > audio[data-rl-audio-embed],
   .cm-content > .cm-line > .cm-html-embed > audio[data-rl-audio-embed],
-  .cm-content > .cm-line > .cm-html-embed > p > audio[data-rl-audio-embed]
+  .cm-content > .cm-line > .cm-html-embed > p > audio[data-rl-audio-embed],
+  .cm-content > .cm-line > .cm-html-embed > div[data-rl-embed-wrapper="media"] > audio[data-rl-audio-embed]
 ):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)) {
   display: block !important;
-  width: min(100%, var(--rl-edit-audio-max-width-pct)) !important;
+  width: min(100%, var(--rl-edit-image-max-width-pct)) !important;
   min-width: 0 !important;
-  max-width: var(--rl-edit-audio-max-width-pct) !important;
+  max-width: var(--rl-edit-image-max-width-pct) !important;
   margin-right: auto !important;
   margin-left: auto !important;
   box-sizing: border-box;
@@ -1235,7 +1290,7 @@ body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.m
   vertical-align: bottom;
 }
 
-body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.mod-cm6 .cm-content > .cm-line:not(:where(.HyperMD-quote, .HyperMD-list-line, .HyperMD-header, .HyperMD-codeblock)) > .cm-html-embed:where(:has(> :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed]), > p > :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed]), > div[data-rl-embed-wrapper="media"] > :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]))):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)) {
+body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.mod-cm6 .cm-content > .cm-line:not(:where(.HyperMD-quote, .HyperMD-list-line, .HyperMD-header, .HyperMD-codeblock)) > .cm-html-embed:where(:has(> :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed]), > p > :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed]), > div[data-rl-embed-wrapper="media"] > :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed]))):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)) {
   display: inline-block !important;
   width: 100% !important;
   max-width: 100% !important;
@@ -1244,18 +1299,18 @@ body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.m
 
 /* Source-view audio spacing stays inside measured line or widget boxes. */
 body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.mod-cm6 .cm-content > .audio-embed[data-rl-audio-embed]:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)),
-body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.mod-cm6 .cm-content > .cm-html-embed:where(:has(> :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed]), > p > :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed]), > div[data-rl-embed-wrapper="media"] > :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]))):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)),
+body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.mod-cm6 .cm-content > .cm-html-embed:where(:has(> :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed]), > p > :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed]), > div[data-rl-embed-wrapper="media"] > :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed]))):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)),
 body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.mod-cm6 .cm-content > .cm-line:where(:has(> :is(.audio-embed[data-rl-audio-embed], audio[data-rl-audio-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]), > .cm-html-embed :is(audio[data-rl-audio-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]))):not(:where(.HyperMD-quote, .HyperMD-list-line, .HyperMD-header, .HyperMD-codeblock)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)) {
   margin-block-start: 0 !important;
   margin-block-end: 0 !important;
-  padding-block-start: var(--rl-edit-audio-margin-top-px) !important;
-  padding-block-end: var(--rl-edit-audio-margin-bottom-px) !important;
+  padding-block-start: var(--rl-edit-image-margin-top-px) !important;
+  padding-block-end: var(--rl-edit-image-margin-bottom-px) !important;
 }
 
 body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.mod-cm6 .cm-content > .cm-line > :is(.audio-embed[data-rl-audio-embed], audio[data-rl-audio-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)),
-body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.mod-cm6 .cm-content > .cm-line > .cm-html-embed:where(:has(> :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed]), > p > :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed]), > div[data-rl-embed-wrapper="media"] > :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]))):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)),
-body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.mod-cm6 .cm-content > .cm-html-embed:where(:has(> :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed]), > p > :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed]), > div[data-rl-embed-wrapper="media"] > :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]))) > :is(p, div[data-rl-embed-wrapper="media"], audio[data-rl-audio-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)),
-body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.mod-cm6 .cm-content > .cm-line > .cm-html-embed:where(:has(> :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed]), > p > :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed]), > div[data-rl-embed-wrapper="media"] > :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]))) > :is(p, div[data-rl-embed-wrapper="media"], audio[data-rl-audio-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)),
+body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.mod-cm6 .cm-content > .cm-line > .cm-html-embed:where(:has(> :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed]), > p > :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed]), > div[data-rl-embed-wrapper="media"] > :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed]))):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)),
+body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.mod-cm6 .cm-content > .cm-html-embed:where(:has(> :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed]), > p > :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed]), > div[data-rl-embed-wrapper="media"] > :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed]))) > :is(p, div[data-rl-embed-wrapper="media"], audio[data-rl-audio-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)),
+body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.mod-cm6 .cm-content > .cm-line > .cm-html-embed:where(:has(> :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed]), > p > :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed]), > div[data-rl-embed-wrapper="media"] > :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed]))) > :is(p, div[data-rl-embed-wrapper="media"], audio[data-rl-audio-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)),
 body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.mod-cm6 .cm-content > .cm-html-embed > :is(p, div[data-rl-embed-wrapper="media"]) > :is(audio[data-rl-audio-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)),
 body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.mod-cm6 .cm-content > .cm-line > .cm-html-embed > :is(p, div[data-rl-embed-wrapper="media"]) > :is(audio[data-rl-audio-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)) {
   margin-block-start: 0 !important;
@@ -1265,8 +1320,8 @@ body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.m
 }
 
 body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.mod-cm6 .cm-content > :is(audio[data-rl-audio-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)) {
-  margin-block-start: var(--rl-edit-audio-margin-top-px) !important;
-  margin-block-end: var(--rl-edit-audio-margin-bottom-px) !important;
+  margin-block-start: var(--rl-edit-image-margin-top-px) !important;
+  margin-block-end: var(--rl-edit-image-margin-bottom-px) !important;
 }
 
 /* Reading view: body audio & music embeds */
@@ -1276,18 +1331,25 @@ body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.
   --rl-embed-author-max-width: 100%;
 
   display: block !important;
-  width: min(100%, var(--rl-read-audio-max-width-pct)) !important;
+  width: min(100%, var(--rl-read-image-max-width-pct)) !important;
   min-width: 0 !important;
-  max-width: min(100%, var(--rl-read-audio-max-width-pct));
+  max-width: min(100%, var(--rl-read-image-max-width-pct));
   margin-right: auto !important;
   margin-left: auto !important;
+  overflow: hidden;
   box-sizing: border-box;
+}
+
+body.refined-layout-enabled.rl-read-images.rl-read-media.rl-read-image-radius .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-p > p > :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
+body.refined-layout-enabled.rl-read-images.rl-read-media.rl-read-image-radius .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-iframe > :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
+body.refined-layout-enabled.rl-read-images.rl-read-media.rl-read-image-radius .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-div > div[data-rl-embed-wrapper="media"] > :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)) {
+  border-radius: var(--rl-read-image-radius-px);
 }
 
 body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-p > p > iframe[data-rl-embed-kind="responsive-audio"]:not([data-rl-embed-author-cap="custom"]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
 body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-iframe > iframe[data-rl-embed-kind="responsive-audio"]:not([data-rl-embed-author-cap="custom"]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
 body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-div > div[data-rl-embed-wrapper="media"] > iframe[data-rl-embed-kind="responsive-audio"]:not([data-rl-embed-author-cap="custom"]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)) {
-  max-width: min(100%, var(--rl-read-audio-max-width-pct), var(--rl-embed-author-max-width)) !important;
+  max-width: min(100%, var(--rl-read-image-max-width-pct), var(--rl-embed-author-max-width)) !important;
 }
 
 body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-p > p > iframe[data-rl-embed-kind="fixed-audio"]:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
@@ -1297,16 +1359,17 @@ body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.
 
   display: block !important;
   min-width: 0 !important;
-  max-width: min(100%, var(--rl-read-audio-max-width-pct));
+  max-width: min(100%, var(--rl-read-image-max-width-pct));
   margin-right: auto !important;
   margin-left: auto !important;
+  overflow: hidden;
   box-sizing: border-box;
 }
 
 body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-p > p > iframe[data-rl-embed-kind="fixed-audio"]:not([data-rl-embed-author-cap="custom"]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
 body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-iframe > iframe[data-rl-embed-kind="fixed-audio"]:not([data-rl-embed-author-cap="custom"]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
 body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-div > div[data-rl-embed-wrapper="media"] > iframe[data-rl-embed-kind="fixed-audio"]:not([data-rl-embed-author-cap="custom"]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)) {
-  max-width: min(100%, var(--rl-read-audio-max-width-pct), var(--rl-embed-author-max-width)) !important;
+  max-width: min(100%, var(--rl-read-image-max-width-pct), var(--rl-embed-author-max-width)) !important;
 }
 
 body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-p > p > iframe[data-rl-embed-kind="fixed-audio"][data-rl-embed-sized="fixed"]:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
@@ -1314,14 +1377,14 @@ body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.
 body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-div > div[data-rl-embed-wrapper="media"] > iframe[data-rl-embed-kind="fixed-audio"][data-rl-embed-sized="fixed"]:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)) {
   --rl-embed-original-width: 100%;
 
-  width: min(100%, var(--rl-read-audio-max-width-pct), var(--rl-embed-original-width), var(--rl-embed-author-max-width)) !important;
+  width: min(100%, var(--rl-read-image-max-width-pct), var(--rl-embed-original-width), var(--rl-embed-author-max-width)) !important;
 }
 
 body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-p > p > .audio-embed[data-rl-audio-embed]:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)) {
   display: block !important;
-  width: min(100%, var(--rl-read-audio-max-width-pct)) !important;
+  width: min(100%, var(--rl-read-image-max-width-pct)) !important;
   min-width: 0 !important;
-  max-width: var(--rl-read-audio-max-width-pct) !important;
+  max-width: var(--rl-read-image-max-width-pct) !important;
   margin-right: auto !important;
   margin-left: auto !important;
   box-sizing: border-box;
@@ -1334,11 +1397,12 @@ body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.
 }
 
 body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-p > p > audio[data-rl-audio-embed]:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
-body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-audio > audio[data-rl-audio-embed]:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)) {
+body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-audio > audio[data-rl-audio-embed]:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
+body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-div > div[data-rl-embed-wrapper="media"] > audio[data-rl-audio-embed]:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)) {
   display: block !important;
-  width: min(100%, var(--rl-read-audio-max-width-pct)) !important;
+  width: min(100%, var(--rl-read-image-max-width-pct)) !important;
   min-width: 0 !important;
-  max-width: var(--rl-read-audio-max-width-pct) !important;
+  max-width: var(--rl-read-image-max-width-pct) !important;
   margin-right: auto !important;
   margin-left: auto !important;
   box-sizing: border-box;
@@ -1347,15 +1411,15 @@ body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.
 body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-p > p:where(:has(> :is(.audio-embed[data-rl-audio-embed], audio[data-rl-audio-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]))):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
 body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-iframe:where(:has(> :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]))):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
 body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-audio:where(:has(> audio[data-rl-audio-embed])):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
-body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-div:where(:has(> div[data-rl-embed-wrapper="media"] > :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]))):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)) {
-  margin-block-start: var(--rl-read-audio-margin-top-px) !important;
-  margin-block-end: var(--rl-read-audio-margin-bottom-px) !important;
+body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-div:where(:has(> div[data-rl-embed-wrapper="media"] > :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed]))):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)) {
+  margin-block-start: var(--rl-read-image-margin-top-px) !important;
+  margin-block-end: var(--rl-read-image-margin-bottom-px) !important;
 }
 
 body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-p > p:where(:has(> :is(.audio-embed[data-rl-audio-embed], audio[data-rl-audio-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]))) > :is(.audio-embed[data-rl-audio-embed], audio[data-rl-audio-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
 body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.markdown-rendered .markdown-preview-section > :is(.el-iframe, .el-audio) > :is(audio[data-rl-audio-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
 body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-div > div[data-rl-embed-wrapper="media"]:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
-body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-div > div[data-rl-embed-wrapper="media"] > :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)) {
+body.refined-layout-enabled.rl-read-images.rl-read-media .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-div > div[data-rl-embed-wrapper="media"] > :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)) {
   margin-block-start: 0 !important;
   margin-block-end: 0 !important;
 }
@@ -1366,17 +1430,23 @@ body.refined-layout-enabled.rl-edit-callouts.rl-edit-media .markdown-source-view
   --rl-embed-author-max-width: 100%;
 
   display: block !important;
-  width: min(100%, var(--rl-edit-callout-audio-max-width-pct)) !important;
+  width: min(100%, var(--rl-edit-callout-image-max-width-pct)) !important;
   min-width: 0 !important;
-  max-width: min(100%, var(--rl-edit-callout-audio-max-width-pct));
+  max-width: min(100%, var(--rl-edit-callout-image-max-width-pct));
   margin-right: auto !important;
   margin-left: auto !important;
+  overflow: hidden;
   box-sizing: border-box;
+}
+
+body.refined-layout-enabled.rl-edit-callouts.rl-edit-media.rl-edit-callout-image-radius .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *)),
+body.refined-layout-enabled.rl-edit-callouts.rl-edit-media.rl-edit-callout-image-radius .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > p > :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *)) {
+  border-radius: var(--rl-edit-callout-image-radius-px);
 }
 
 body.refined-layout-enabled.rl-edit-callouts.rl-edit-media .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > iframe[data-rl-embed-kind="responsive-audio"]:not([data-rl-embed-author-cap="custom"]):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *)),
 body.refined-layout-enabled.rl-edit-callouts.rl-edit-media .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > p > iframe[data-rl-embed-kind="responsive-audio"]:not([data-rl-embed-author-cap="custom"]):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *)) {
-  max-width: min(100%, var(--rl-edit-callout-audio-max-width-pct), var(--rl-embed-author-max-width)) !important;
+  max-width: min(100%, var(--rl-edit-callout-image-max-width-pct), var(--rl-embed-author-max-width)) !important;
 }
 
 body.refined-layout-enabled.rl-edit-callouts.rl-edit-media .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > iframe[data-rl-embed-kind="fixed-audio"]:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *)),
@@ -1385,30 +1455,31 @@ body.refined-layout-enabled.rl-edit-callouts.rl-edit-media .markdown-source-view
 
   display: block !important;
   min-width: 0 !important;
-  max-width: min(100%, var(--rl-edit-callout-audio-max-width-pct));
+  max-width: min(100%, var(--rl-edit-callout-image-max-width-pct));
   margin-right: auto !important;
   margin-left: auto !important;
+  overflow: hidden;
   box-sizing: border-box;
 }
 
 body.refined-layout-enabled.rl-edit-callouts.rl-edit-media .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > iframe[data-rl-embed-kind="fixed-audio"]:not([data-rl-embed-author-cap="custom"]):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *)),
 body.refined-layout-enabled.rl-edit-callouts.rl-edit-media .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > p > iframe[data-rl-embed-kind="fixed-audio"]:not([data-rl-embed-author-cap="custom"]):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *)) {
-  max-width: min(100%, var(--rl-edit-callout-audio-max-width-pct), var(--rl-embed-author-max-width)) !important;
+  max-width: min(100%, var(--rl-edit-callout-image-max-width-pct), var(--rl-embed-author-max-width)) !important;
 }
 
 body.refined-layout-enabled.rl-edit-callouts.rl-edit-media .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > iframe[data-rl-embed-kind="fixed-audio"][data-rl-embed-sized="fixed"]:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *)),
 body.refined-layout-enabled.rl-edit-callouts.rl-edit-media .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > p > iframe[data-rl-embed-kind="fixed-audio"][data-rl-embed-sized="fixed"]:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *)) {
   --rl-embed-original-width: 100%;
 
-  width: min(100%, var(--rl-edit-callout-audio-max-width-pct), var(--rl-embed-original-width), var(--rl-embed-author-max-width)) !important;
+  width: min(100%, var(--rl-edit-callout-image-max-width-pct), var(--rl-embed-original-width), var(--rl-embed-author-max-width)) !important;
 }
 
 body.refined-layout-enabled.rl-edit-callouts.rl-edit-media .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > :is(.audio-embed[data-rl-audio-embed], audio[data-rl-audio-embed]):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *)),
 body.refined-layout-enabled.rl-edit-callouts.rl-edit-media .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > p > :is(.audio-embed[data-rl-audio-embed], audio[data-rl-audio-embed]):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *)) {
   display: block !important;
-  width: min(100%, var(--rl-edit-callout-audio-max-width-pct)) !important;
+  width: min(100%, var(--rl-edit-callout-image-max-width-pct)) !important;
   min-width: 0 !important;
-  max-width: var(--rl-edit-callout-audio-max-width-pct) !important;
+  max-width: var(--rl-edit-callout-image-max-width-pct) !important;
   margin-right: auto !important;
   margin-left: auto !important;
   box-sizing: border-box;
@@ -1425,17 +1496,23 @@ body.refined-layout-enabled.rl-read-callouts.rl-read-media .markdown-preview-vie
   --rl-embed-author-max-width: 100%;
 
   display: block !important;
-  width: min(100%, var(--rl-read-callout-audio-max-width-pct)) !important;
+  width: min(100%, var(--rl-read-callout-image-max-width-pct)) !important;
   min-width: 0 !important;
-  max-width: min(100%, var(--rl-read-callout-audio-max-width-pct));
+  max-width: min(100%, var(--rl-read-callout-image-max-width-pct));
   margin-right: auto !important;
   margin-left: auto !important;
+  overflow: hidden;
   box-sizing: border-box;
+}
+
+body.refined-layout-enabled.rl-read-callouts.rl-read-media.rl-read-callout-image-radius .markdown-preview-view.markdown-rendered .callout .callout-content > :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
+body.refined-layout-enabled.rl-read-callouts.rl-read-media.rl-read-callout-image-radius .markdown-preview-view.markdown-rendered .callout .callout-content > p > :is(iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)) {
+  border-radius: var(--rl-read-callout-image-radius-px);
 }
 
 body.refined-layout-enabled.rl-read-callouts.rl-read-media .markdown-preview-view.markdown-rendered .callout .callout-content > iframe[data-rl-embed-kind="responsive-audio"]:not([data-rl-embed-author-cap="custom"]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
 body.refined-layout-enabled.rl-read-callouts.rl-read-media .markdown-preview-view.markdown-rendered .callout .callout-content > p > iframe[data-rl-embed-kind="responsive-audio"]:not([data-rl-embed-author-cap="custom"]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)) {
-  max-width: min(100%, var(--rl-read-callout-audio-max-width-pct), var(--rl-embed-author-max-width)) !important;
+  max-width: min(100%, var(--rl-read-callout-image-max-width-pct), var(--rl-embed-author-max-width)) !important;
 }
 
 body.refined-layout-enabled.rl-read-callouts.rl-read-media .markdown-preview-view.markdown-rendered .callout .callout-content > iframe[data-rl-embed-kind="fixed-audio"]:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
@@ -1444,30 +1521,31 @@ body.refined-layout-enabled.rl-read-callouts.rl-read-media .markdown-preview-vie
 
   display: block !important;
   min-width: 0 !important;
-  max-width: min(100%, var(--rl-read-callout-audio-max-width-pct));
+  max-width: min(100%, var(--rl-read-callout-image-max-width-pct));
   margin-right: auto !important;
   margin-left: auto !important;
+  overflow: hidden;
   box-sizing: border-box;
 }
 
 body.refined-layout-enabled.rl-read-callouts.rl-read-media .markdown-preview-view.markdown-rendered .callout .callout-content > iframe[data-rl-embed-kind="fixed-audio"]:not([data-rl-embed-author-cap="custom"]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
 body.refined-layout-enabled.rl-read-callouts.rl-read-media .markdown-preview-view.markdown-rendered .callout .callout-content > p > iframe[data-rl-embed-kind="fixed-audio"]:not([data-rl-embed-author-cap="custom"]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)) {
-  max-width: min(100%, var(--rl-read-callout-audio-max-width-pct), var(--rl-embed-author-max-width)) !important;
+  max-width: min(100%, var(--rl-read-callout-image-max-width-pct), var(--rl-embed-author-max-width)) !important;
 }
 
 body.refined-layout-enabled.rl-read-callouts.rl-read-media .markdown-preview-view.markdown-rendered .callout .callout-content > iframe[data-rl-embed-kind="fixed-audio"][data-rl-embed-sized="fixed"]:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
 body.refined-layout-enabled.rl-read-callouts.rl-read-media .markdown-preview-view.markdown-rendered .callout .callout-content > p > iframe[data-rl-embed-kind="fixed-audio"][data-rl-embed-sized="fixed"]:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)) {
   --rl-embed-original-width: 100%;
 
-  width: min(100%, var(--rl-read-callout-audio-max-width-pct), var(--rl-embed-original-width), var(--rl-embed-author-max-width)) !important;
+  width: min(100%, var(--rl-read-callout-image-max-width-pct), var(--rl-embed-original-width), var(--rl-embed-author-max-width)) !important;
 }
 
 body.refined-layout-enabled.rl-read-callouts.rl-read-media .markdown-preview-view.markdown-rendered .callout .callout-content > :is(.audio-embed[data-rl-audio-embed], audio[data-rl-audio-embed]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
 body.refined-layout-enabled.rl-read-callouts.rl-read-media .markdown-preview-view.markdown-rendered .callout .callout-content > p > :is(.audio-embed[data-rl-audio-embed], audio[data-rl-audio-embed]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)) {
   display: block !important;
-  width: min(100%, var(--rl-read-callout-audio-max-width-pct)) !important;
+  width: min(100%, var(--rl-read-callout-image-max-width-pct)) !important;
   min-width: 0 !important;
-  max-width: var(--rl-read-callout-audio-max-width-pct) !important;
+  max-width: var(--rl-read-callout-image-max-width-pct) !important;
   margin-right: auto !important;
   margin-left: auto !important;
   box-sizing: border-box;
@@ -1480,7 +1558,7 @@ body.refined-layout-enabled.rl-read-callouts.rl-read-media .markdown-preview-vie
 }
 
 /* --------------------------------------------------------------------------
-   Other standalone web embeds: opt-in safe centering and vertical spacing
+   Other standalone web embeds: opt-in safe centering, cap, radius & border
    -------------------------------------------------------------------------- */
 
 body.refined-layout-enabled.rl-edit-images.rl-edit-generic-embeds .markdown-source-view.mod-cm6 :where(
@@ -1495,10 +1573,22 @@ body.refined-layout-enabled.rl-edit-images.rl-edit-generic-embeds .markdown-sour
 
   display: block !important;
   min-width: 0 !important;
-  max-width: 100%;
+  max-width: min(100%, var(--rl-edit-image-max-width-pct));
   margin-right: auto !important;
   margin-left: auto !important;
+  overflow: hidden;
   box-sizing: border-box;
+}
+
+body.refined-layout-enabled.rl-edit-images.rl-edit-generic-embeds.rl-edit-image-radius .markdown-source-view.mod-cm6 :where(
+  .cm-content > iframe[data-rl-embed-kind="generic"],
+  .cm-content > .cm-line > iframe[data-rl-embed-kind="generic"],
+  .cm-content > .cm-html-embed > iframe[data-rl-embed-kind="generic"],
+  .cm-content > .cm-html-embed > p > iframe[data-rl-embed-kind="generic"],
+  .cm-content > .cm-line > .cm-html-embed > iframe[data-rl-embed-kind="generic"],
+  .cm-content > .cm-line > .cm-html-embed > p > iframe[data-rl-embed-kind="generic"]
+):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)) {
+  border-radius: var(--rl-edit-image-radius-px);
 }
 
 body.refined-layout-enabled.rl-edit-images.rl-edit-generic-embeds .markdown-source-view.mod-cm6 :where(
@@ -1509,7 +1599,7 @@ body.refined-layout-enabled.rl-edit-images.rl-edit-generic-embeds .markdown-sour
   .cm-content > .cm-line > .cm-html-embed > iframe[data-rl-embed-kind="generic"]:not([data-rl-embed-author-cap="custom"]),
   .cm-content > .cm-line > .cm-html-embed > p > iframe[data-rl-embed-kind="generic"]:not([data-rl-embed-author-cap="custom"])
 ):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)) {
-  max-width: min(100%, var(--rl-embed-author-max-width)) !important;
+  max-width: min(100%, var(--rl-edit-image-max-width-pct), var(--rl-embed-author-max-width)) !important;
 }
 
 body.refined-layout-enabled.rl-edit-images.rl-edit-generic-embeds .markdown-source-view.mod-cm6 .cm-content > .cm-line:where(:has(> iframe[data-rl-embed-kind="generic"])):not(:where(.HyperMD-quote, .HyperMD-list-line, .HyperMD-header, .HyperMD-codeblock)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)) {
@@ -1532,8 +1622,8 @@ body.refined-layout-enabled.rl-edit-images.rl-edit-generic-embeds .markdown-sour
 body.refined-layout-enabled.rl-edit-images.rl-edit-generic-embeds .markdown-source-view.mod-cm6 .cm-content > .cm-line:where(:has(> iframe[data-rl-embed-kind="generic"], > .cm-html-embed iframe[data-rl-embed-kind="generic"])):not(:where(.HyperMD-quote, .HyperMD-list-line, .HyperMD-header, .HyperMD-codeblock)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)) {
   margin-block-start: 0 !important;
   margin-block-end: 0 !important;
-  padding-block-start: var(--rl-edit-audio-margin-top-px) !important;
-  padding-block-end: var(--rl-edit-audio-margin-bottom-px) !important;
+  padding-block-start: var(--rl-edit-image-margin-top-px) !important;
+  padding-block-end: var(--rl-edit-image-margin-bottom-px) !important;
 }
 
 body.refined-layout-enabled.rl-edit-images.rl-edit-generic-embeds .markdown-source-view.mod-cm6 .cm-content > .cm-line > iframe[data-rl-embed-kind="generic"]:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)),
@@ -1549,8 +1639,8 @@ body.refined-layout-enabled.rl-edit-images.rl-edit-generic-embeds .markdown-sour
 }
 
 body.refined-layout-enabled.rl-edit-images.rl-edit-generic-embeds .markdown-source-view.mod-cm6 .cm-content > iframe[data-rl-embed-kind="generic"]:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)) {
-  margin-block-start: var(--rl-edit-audio-margin-top-px) !important;
-  margin-block-end: var(--rl-edit-audio-margin-bottom-px) !important;
+  margin-block-start: var(--rl-edit-image-margin-top-px) !important;
+  margin-block-end: var(--rl-edit-image-margin-bottom-px) !important;
 }
 
 body.refined-layout-enabled.rl-read-images.rl-read-generic-embeds .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-p > p > iframe[data-rl-embed-kind="generic"]:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
@@ -1559,21 +1649,27 @@ body.refined-layout-enabled.rl-read-images.rl-read-generic-embeds .markdown-prev
 
   display: block !important;
   min-width: 0 !important;
-  max-width: 100%;
+  max-width: min(100%, var(--rl-read-image-max-width-pct));
   margin-right: auto !important;
   margin-left: auto !important;
+  overflow: hidden;
   box-sizing: border-box;
+}
+
+body.refined-layout-enabled.rl-read-images.rl-read-generic-embeds.rl-read-image-radius .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-p > p > iframe[data-rl-embed-kind="generic"]:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
+body.refined-layout-enabled.rl-read-images.rl-read-generic-embeds.rl-read-image-radius .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-iframe > iframe[data-rl-embed-kind="generic"]:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)) {
+  border-radius: var(--rl-read-image-radius-px);
 }
 
 body.refined-layout-enabled.rl-read-images.rl-read-generic-embeds .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-p > p > iframe[data-rl-embed-kind="generic"]:not([data-rl-embed-author-cap="custom"]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
 body.refined-layout-enabled.rl-read-images.rl-read-generic-embeds .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-iframe > iframe[data-rl-embed-kind="generic"]:not([data-rl-embed-author-cap="custom"]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)) {
-  max-width: min(100%, var(--rl-embed-author-max-width)) !important;
+  max-width: min(100%, var(--rl-read-image-max-width-pct), var(--rl-embed-author-max-width)) !important;
 }
 
 body.refined-layout-enabled.rl-read-images.rl-read-generic-embeds .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-p > p:where(:has(> iframe[data-rl-embed-kind="generic"])):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
 body.refined-layout-enabled.rl-read-images.rl-read-generic-embeds .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-iframe:where(:has(> iframe[data-rl-embed-kind="generic"])):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)) {
-  margin-block-start: var(--rl-read-audio-margin-top-px) !important;
-  margin-block-end: var(--rl-read-audio-margin-bottom-px) !important;
+  margin-block-start: var(--rl-read-image-margin-top-px) !important;
+  margin-block-end: var(--rl-read-image-margin-bottom-px) !important;
 }
 
 body.refined-layout-enabled.rl-read-images.rl-read-generic-embeds .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-p > p:where(:has(> iframe[data-rl-embed-kind="generic"])) > iframe[data-rl-embed-kind="generic"]:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
@@ -1588,15 +1684,21 @@ body.refined-layout-enabled.rl-edit-callouts.rl-edit-generic-embeds .markdown-so
 
   display: block !important;
   min-width: 0 !important;
-  max-width: 100%;
+  max-width: min(100%, var(--rl-edit-callout-image-max-width-pct));
   margin-right: auto !important;
   margin-left: auto !important;
+  overflow: hidden;
   box-sizing: border-box;
+}
+
+body.refined-layout-enabled.rl-edit-callouts.rl-edit-generic-embeds.rl-edit-callout-image-radius .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > iframe[data-rl-embed-kind="generic"]:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *)),
+body.refined-layout-enabled.rl-edit-callouts.rl-edit-generic-embeds.rl-edit-callout-image-radius .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > p > iframe[data-rl-embed-kind="generic"]:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *)) {
+  border-radius: var(--rl-edit-callout-image-radius-px);
 }
 
 body.refined-layout-enabled.rl-edit-callouts.rl-edit-generic-embeds .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > iframe[data-rl-embed-kind="generic"]:not([data-rl-embed-author-cap="custom"]):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *)),
 body.refined-layout-enabled.rl-edit-callouts.rl-edit-generic-embeds .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > p > iframe[data-rl-embed-kind="generic"]:not([data-rl-embed-author-cap="custom"]):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *)) {
-  max-width: min(100%, var(--rl-embed-author-max-width)) !important;
+  max-width: min(100%, var(--rl-edit-callout-image-max-width-pct), var(--rl-embed-author-max-width)) !important;
 }
 
 body.refined-layout-enabled.rl-read-callouts.rl-read-generic-embeds .markdown-preview-view.markdown-rendered .callout .callout-content > iframe[data-rl-embed-kind="generic"]:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
@@ -1605,15 +1707,72 @@ body.refined-layout-enabled.rl-read-callouts.rl-read-generic-embeds .markdown-pr
 
   display: block !important;
   min-width: 0 !important;
-  max-width: 100%;
+  max-width: min(100%, var(--rl-read-callout-image-max-width-pct));
   margin-right: auto !important;
   margin-left: auto !important;
+  overflow: hidden;
   box-sizing: border-box;
+}
+
+body.refined-layout-enabled.rl-read-callouts.rl-read-generic-embeds.rl-read-callout-image-radius .markdown-preview-view.markdown-rendered .callout .callout-content > iframe[data-rl-embed-kind="generic"]:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
+body.refined-layout-enabled.rl-read-callouts.rl-read-generic-embeds.rl-read-callout-image-radius .markdown-preview-view.markdown-rendered .callout .callout-content > p > iframe[data-rl-embed-kind="generic"]:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)) {
+  border-radius: var(--rl-read-callout-image-radius-px);
 }
 
 body.refined-layout-enabled.rl-read-callouts.rl-read-generic-embeds .markdown-preview-view.markdown-rendered .callout .callout-content > iframe[data-rl-embed-kind="generic"]:not([data-rl-embed-author-cap="custom"]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
 body.refined-layout-enabled.rl-read-callouts.rl-read-generic-embeds .markdown-preview-view.markdown-rendered .callout .callout-content > p > iframe[data-rl-embed-kind="generic"]:not([data-rl-embed-author-cap="custom"]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)) {
-  max-width: min(100%, var(--rl-embed-author-max-width)) !important;
+  max-width: min(100%, var(--rl-read-callout-image-max-width-pct), var(--rl-embed-author-max-width)) !important;
+}
+
+/* Callout embed & image vertical spacing: independent per mode & switch-isolated */
+body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > :not(h1, h2, h3, h4, h5, h6, [class*="HyperMD-header"]) + :is(.image-embed, img[src], p:has(> :is(img[src], .image-embed))):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *)),
+body.refined-layout-enabled.rl-edit-callouts.rl-edit-media .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > :not(h1, h2, h3, h4, h5, h6, [class*="HyperMD-header"]) + :is(.video-embed, video, iframe[data-rl-video-embed], .audio-embed[data-rl-audio-embed], audio[data-rl-audio-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], p:has(> :is(.video-embed, video, iframe[data-rl-video-embed], .audio-embed[data-rl-audio-embed], audio[data-rl-audio-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]))):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *)),
+body.refined-layout-enabled.rl-edit-callouts.rl-edit-generic-embeds .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > :not(h1, h2, h3, h4, h5, h6, [class*="HyperMD-header"]) + :is(iframe[data-rl-embed-kind="generic"], p:has(> iframe[data-rl-embed-kind="generic"])):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *)) {
+  margin-block-start: var(--rl-edit-callout-embed-margin-top-px) !important;
+}
+
+body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > :is(.image-embed, img[src], p:has(> :is(img[src], .image-embed))):not(:last-child):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *)),
+body.refined-layout-enabled.rl-edit-callouts.rl-edit-media .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > :is(.video-embed, video, iframe[data-rl-video-embed], .audio-embed[data-rl-audio-embed], audio[data-rl-audio-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], p:has(> :is(.video-embed, video, iframe[data-rl-video-embed], .audio-embed[data-rl-audio-embed], audio[data-rl-audio-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]))):not(:last-child):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *)),
+body.refined-layout-enabled.rl-edit-callouts.rl-edit-generic-embeds .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > :is(iframe[data-rl-embed-kind="generic"], p:has(> iframe[data-rl-embed-kind="generic"])):not(:last-child):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *)) {
+  margin-block-end: var(--rl-edit-callout-embed-margin-bottom-px) !important;
+}
+
+body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > :is(.image-embed, img[src], p:has(> :is(img[src], .image-embed))):last-child:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *)),
+body.refined-layout-enabled.rl-edit-callouts.rl-edit-media .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > :is(.video-embed, video, iframe[data-rl-video-embed], .audio-embed[data-rl-audio-embed], audio[data-rl-audio-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], p:has(> :is(.video-embed, video, iframe[data-rl-video-embed], .audio-embed[data-rl-audio-embed], audio[data-rl-audio-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]))):last-child:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *)),
+body.refined-layout-enabled.rl-edit-callouts.rl-edit-generic-embeds .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > :is(iframe[data-rl-embed-kind="generic"], p:has(> iframe[data-rl-embed-kind="generic"])):last-child:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *)) {
+  margin-block-end: var(--rl-edit-callout-last-embed-end-px) !important;
+}
+
+body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > p > :is(img[src], .image-embed):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *)),
+body.refined-layout-enabled.rl-edit-callouts.rl-edit-media .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > p > :is(.video-embed, video, iframe[data-rl-video-embed], .audio-embed[data-rl-audio-embed], audio[data-rl-audio-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *)),
+body.refined-layout-enabled.rl-edit-callouts.rl-edit-generic-embeds .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > p > iframe[data-rl-embed-kind="generic"]:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *)) {
+  margin-block-start: 0 !important;
+  margin-block-end: 0 !important;
+}
+
+body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered .callout .callout-content > :not(h1, h2, h3, h4, h5, h6) + :is(.image-embed, img[src], p:has(> :is(img[src], .image-embed))):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
+body.refined-layout-enabled.rl-read-callouts.rl-read-media .markdown-preview-view.markdown-rendered .callout .callout-content > :not(h1, h2, h3, h4, h5, h6) + :is(.video-embed, video, iframe[data-rl-video-embed], .audio-embed[data-rl-audio-embed], audio[data-rl-audio-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], p:has(> :is(.video-embed, video, iframe[data-rl-video-embed], .audio-embed[data-rl-audio-embed], audio[data-rl-audio-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]))):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
+body.refined-layout-enabled.rl-read-callouts.rl-read-generic-embeds .markdown-preview-view.markdown-rendered .callout .callout-content > :not(h1, h2, h3, h4, h5, h6) + :is(iframe[data-rl-embed-kind="generic"], p:has(> iframe[data-rl-embed-kind="generic"])):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)) {
+  margin-block-start: var(--rl-read-callout-embed-margin-top-px) !important;
+}
+
+body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered .callout .callout-content > :is(.image-embed, img[src], p:has(> :is(img[src], .image-embed))):not(:last-child):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
+body.refined-layout-enabled.rl-read-callouts.rl-read-media .markdown-preview-view.markdown-rendered .callout .callout-content > :is(.video-embed, video, iframe[data-rl-video-embed], .audio-embed[data-rl-audio-embed], audio[data-rl-audio-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], p:has(> :is(.video-embed, video, iframe[data-rl-video-embed], .audio-embed[data-rl-audio-embed], audio[data-rl-audio-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]))):not(:last-child):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
+body.refined-layout-enabled.rl-read-callouts.rl-read-generic-embeds .markdown-preview-view.markdown-rendered .callout .callout-content > :is(iframe[data-rl-embed-kind="generic"], p:has(> iframe[data-rl-embed-kind="generic"])):not(:last-child):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)) {
+  margin-block-end: var(--rl-read-callout-embed-margin-bottom-px) !important;
+}
+
+body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered .callout .callout-content > :is(.image-embed, img[src], p:has(> :is(img[src], .image-embed))):last-child:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
+body.refined-layout-enabled.rl-read-callouts.rl-read-media .markdown-preview-view.markdown-rendered .callout .callout-content > :is(.video-embed, video, iframe[data-rl-video-embed], .audio-embed[data-rl-audio-embed], audio[data-rl-audio-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], p:has(> :is(.video-embed, video, iframe[data-rl-video-embed], .audio-embed[data-rl-audio-embed], audio[data-rl-audio-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]))):last-child:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
+body.refined-layout-enabled.rl-read-callouts.rl-read-generic-embeds .markdown-preview-view.markdown-rendered .callout .callout-content > :is(iframe[data-rl-embed-kind="generic"], p:has(> iframe[data-rl-embed-kind="generic"])):last-child:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)) {
+  margin-block-end: var(--rl-read-callout-last-embed-end-px) !important;
+}
+
+body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered .callout .callout-content > p > :is(img[src], .image-embed):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
+body.refined-layout-enabled.rl-read-callouts.rl-read-media .markdown-preview-view.markdown-rendered .callout .callout-content > p > :is(.video-embed, video, iframe[data-rl-video-embed], .audio-embed[data-rl-audio-embed], audio[data-rl-audio-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
+body.refined-layout-enabled.rl-read-callouts.rl-read-generic-embeds .markdown-preview-view.markdown-rendered .callout .callout-content > p > iframe[data-rl-embed-kind="generic"]:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)) {
+  margin-block-start: 0 !important;
+  margin-block-end: 0 !important;
 }
 
 /* --------------------------------------------------------------------------
@@ -1789,6 +1948,17 @@ body.refined-layout-enabled.rl-read-callouts .markdown-rendered :is(.callout, .c
   margin-bottom: var(--rl-read-callout-table-spacing-bottom-px) !important;
   border: var(--rl-read-callout-table-outer-border-px) solid var(--background-modifier-border) !important;
   border-radius: var(--rl-read-callout-table-radius-px) !important;
+}
+
+body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout, .cm-callout) .callout-content > table:last-child:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
+body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout, .cm-callout) .callout-content > :is(.table-wrapper, .el-table):last-child > table:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
+body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout, .cm-callout) .callout-content > .cm-table-widget:last-child table:not(table *):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+  margin-bottom: var(--rl-edit-callout-last-table-end-px) !important;
+}
+
+body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered .callout .callout-content > table:last-child:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
+body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered .callout .callout-content > :is(.table-wrapper, .el-table):last-child > table:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+  margin-bottom: var(--rl-read-callout-last-table-end-px) !important;
 }
 
 body.refined-layout-enabled.rl-edit-blockquotes .markdown-source-view.mod-cm6 blockquote table:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
@@ -2070,7 +2240,8 @@ body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 :
   margin-block-start: var(--rl-edit-heading-gap-callout-table-px) !important;
 }
 
-body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > [class*="HyperMD-header"] + .image-embed:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > [class*="HyperMD-header"] + .image-embed:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
+body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > :is(h1, h2, h3, h4, h5, h6) + :is(.image-embed, p:has(> :is(img[src], .image-embed))):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   margin-block-start: var(--rl-edit-heading-gap-callout-image-px) !important;
 }
 
@@ -2086,7 +2257,7 @@ body.refined-layout-enabled.rl-edit-heading-gaps.rl-edit-generic-embeds .markdow
   padding-top: var(--rl-edit-heading-gap-callout-video-px) !important;
 }
 
-body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > [class*="HyperMD-header"] + :is(.callout.drop-shadow, .cm-callout):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > :is(h1, h2, h3, h4, h5, h6, [class*="HyperMD-header"]) + :is(.callout.drop-shadow, .cm-callout):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   margin-block-start: var(--rl-edit-heading-gap-callout-callout-px) !important;
 }
 
@@ -2165,7 +2336,7 @@ body.refined-layout-enabled.rl-read-heading-gaps.rl-read-generic-embeds .markdow
   margin-top: var(--rl-read-heading-gap-body-video-em) !important;
 }
 
-body.refined-layout-enabled.rl-read-heading-gaps.rl-read-media .markdown-preview-view.markdown-rendered .markdown-preview-section > :is(.el-h1, .el-h2, .el-h3, .el-h4, .el-h5, .el-h6) + :not(.callout):not(.el-blockquote):has(> :is(video, iframe[data-rl-video-embed], audio[data-rl-audio-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]), > div[data-rl-embed-wrapper="media"] > :is(iframe[data-rl-video-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"])):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
+body.refined-layout-enabled.rl-read-heading-gaps.rl-read-media .markdown-preview-view.markdown-rendered .markdown-preview-section > :is(.el-h1, .el-h2, .el-h3, .el-h4, .el-h5, .el-h6) + :not(.callout):not(.el-blockquote):has(> :is(video, iframe[data-rl-video-embed], audio[data-rl-audio-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"]), > div[data-rl-embed-wrapper="media"] > :is(iframe[data-rl-video-embed], iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed])):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
 body.refined-layout-enabled.rl-read-heading-gaps.rl-read-generic-embeds .markdown-preview-view.markdown-rendered .markdown-preview-section > :is(.el-h1, .el-h2, .el-h3, .el-h4, .el-h5, .el-h6) + .el-iframe:has(> iframe[data-rl-embed-kind="generic"]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   margin-block-start: var(--rl-read-heading-gap-body-video-em) !important;
 }
@@ -2200,7 +2371,7 @@ body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .callout-con
   margin-top: var(--rl-read-heading-gap-callout-table-px) !important;
 }
 
-body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .callout-content > :is(h1, h2, h3, h4, h5, h6) + p:has(> img[src]):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-read-heading-gaps .markdown-preview-view.markdown-rendered .callout-content > :is(h1, h2, h3, h4, h5, h6) + :is(.image-embed, p:has(> :is(img[src], .image-embed))):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   margin-top: var(--rl-read-heading-gap-callout-image-px) !important;
 }
 
@@ -2209,7 +2380,7 @@ body.refined-layout-enabled.rl-read-heading-gaps.rl-read-generic-embeds .markdow
   margin-top: var(--rl-read-heading-gap-callout-video-px) !important;
 }
 
-body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .callout-content > :is(h1, h2, h3, h4, h5, h6) + .callout:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-read-heading-gaps .markdown-preview-view.markdown-rendered .callout .callout-content > :is(h1, h2, h3, h4, h5, h6) + .callout:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   margin-top: var(--rl-read-heading-gap-callout-callout-px) !important;
 }
 

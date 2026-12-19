@@ -19,7 +19,7 @@ The screenshots retain the colors and fonts of the theme used for the examples. 
 
 ### Body Paragraphs and Images
 
-Adjust body line height, paragraph spacing, and image width, corners, borders, and vertical spacing to balance images with the surrounding text.
+Adjust body line height, paragraph spacing, and image width, corners, and vertical spacing to balance images with the surrounding text.
 
 | Before | After |
 | :---: | :---: |
@@ -60,27 +60,26 @@ For heading decorations already supplied by a theme, the plugin can adjust horiz
 
 Callouts have layout settings independent of ordinary body text, with controls for both the card itself and its contents.
 
-- **Card appearance**: Rounded corners, top and bottom margins, and padding on all four sides.
+- **Card appearance**: Rounded corners, outer top and bottom margins, separate top and bottom margins for nested callouts, and padding on all four sides.
 - **Title bar**: Text line height and padding on all four sides, with separate top and bottom spacing for title-only and collapsed callouts.
 - **Body text and lists**: Body line height, paragraph spacing, list item spacing, and overall list spacing. A list at the end of a callout can have its own bottom spacing.
+- **Horizontal rules**: Top and bottom spacing for dividing lines inside callouts.
 - **Headings**: Independent line height and vertical spacing for H1–H6.
-- **Images**: Maximum width, rounded corners, and borders.
-- **Videos**: Independent maximum width, rounded corners, and borders for embedded videos inside callouts.
-- **Music & audio**: Independent maximum width for local audio and music/podcast embeds inside callouts while keeping native height and styling.
-- **Tables**: Cell padding, inner and outer borders, rounded corners, and vertical spacing.
+- **Embedded content**: Set the maximum width, corner radius, and top and bottom spacing for images and enabled embed cards inside callouts, plus separate bottom spacing for an item at the end of a callout.
+- **Tables**: Cell padding, inner and outer borders, rounded corners, and vertical spacing, with an independent bottom spacing option when a table is the last element in a callout.
 
 ### Blockquotes
 
 Independently adjust body line height, paragraph spacing, list item spacing, and overall list spacing inside blockquotes. Internal H1–H6 headings have their own line height and vertical spacing settings, while tables support padding, borders, rounded corners, and vertical spacing.
 
-### Images, Videos & Embeds
+### Embedded Content
 
-Body images, embedded videos, and music/audio cards are organized into separate groups under the **Images, videos & embeds** page, alongside two mode-specific embed switches:
+Body images, embedded videos, music/audio cards, and other standalone embeds share a unified **Embedded content** configuration (maximum width, corner radius, and top/bottom spacing), alongside two mode-specific embed switches:
 
-- **Video, audio & local media** (enabled by default): Covers local video (`![[video.mp4]]`, `<video>`) and local audio (`![[audio.mp3]]`, `<audio controls>`), Obsidian external video embeds, common video platform `<iframe>` embeds (YouTube, Bilibili, Vimeo, Twitch, Niconico, etc.), and common music/podcast platform `<iframe>` embeds (Spotify, Apple Music, Apple Podcasts, SoundCloud, Bandcamp, NetEase Cloud Music, QQ Music, TIDAL, Deezer, Mixcloud, Audiomack, and common podcast players). Video iframes scale by aspect ratio (preserving valid explicit dimensions, or falling back to 16:9); music, podcast, and local audio embeds preserve their native height, borders, and rounded corners while respecting platform width caps (such as Apple Music's `max-width`) and fixed-width compact players.
-- **Center other standalone embeds** (disabled by default): Applies horizontal centering, vertical spacing, and narrow-pane overflow shrinking to other standalone web `<iframe>` embeds (maps, calendars, posts, web documents, etc.) without changing their original borders or corners. Inline mixed content, multi-column layouts, hidden frames, and Obsidian note/PDF/Canvas embeds are left untouched.
+- **Video, audio & local media** (enabled by default): Covers local video (`![[video.mp4]]`, `<video>`) and local audio (`![[audio.mp3]]`, `<audio controls>`), Obsidian external video embeds, common video platform `<iframe>` embeds (YouTube, Bilibili, Vimeo, Twitch, Niconico, etc.), and common music/podcast platform `<iframe>` embeds (Spotify, Apple Music, Apple Podcasts, SoundCloud, Bandcamp, NetEase Cloud Music, QQ Music, TIDAL, Deezer, Mixcloud, Audiomack, and common podcast players). Video iframes scale by aspect ratio (preserving valid explicit dimensions, or falling back to 16:9); music and podcast cards preserve native height and respect platform width caps (such as Apple Music's `max-width`), fixed-width compact players, and inline corner radii (such as Spotify's `border-radius`; 0 leaves unrounded cards untouched). Native `<audio controls>` bars keep their browser styling without forced outer radii.
+- **Other standalone embeds** (disabled by default): Applies horizontal centering, the shared maximum width cap (without stretching narrower cards), corner radius (respecting inline radii; 0 leaves unrounded cards untouched), and vertical spacing to other standalone web `<iframe>` embeds (maps, calendars, posts, web documents, etc.). Inline mixed content, multi-column layouts, hidden frames, and Obsidian note/PDF/Canvas embeds are left untouched.
 
-In Live Preview Mode, media spacing is controlled separately from actual blank lines in the Markdown: adjust space around images, videos, and embed cards in the Images, videos & embeds section, and adjust blank line height in the Body Text and Lists section. Media inside callouts uses its dedicated settings.
+In Live Preview Mode, embedded content spacing is controlled separately from actual blank lines in the Markdown: adjust space around images and enabled embed cards in the Embedded content section, and adjust blank line height in the Body Text and Lists section. Embedded content inside callouts uses its dedicated settings.
 
 ### Tables
 

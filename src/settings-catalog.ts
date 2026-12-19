@@ -308,6 +308,8 @@ export class SettingsCatalog {
     this.addNumber(appearanceCard, ["callout", "radiusPx"], this.t("callout.radius"), this.t("callout.radiusDesc"));
     this.addNumber(appearanceCard, ["callout", "marginTopPx"], this.t("callout.marginTop"), this.t("callout.marginTopDesc"));
     this.addNumber(appearanceCard, ["callout", "marginBottomPx"], this.t("callout.marginBottom"), this.t("callout.marginBottomDesc"));
+    this.addNumber(appearanceCard, ["callout", "nestedMarginTopPx"], this.t("callout.nestedMarginTop"), this.t("callout.nestedMarginTopDesc"));
+    this.addNumber(appearanceCard, ["callout", "nestedMarginBottomPx"], this.t("callout.nestedMarginBottom"), this.t("callout.nestedMarginBottomDesc"));
 
     const paddingCard = this.addGroup(content, this.t("callout.padding"), this.t("callout.paddingDesc"));
     this.addNumber(paddingCard, ["callout", "paddingTopPx"], this.t("callout.paddingTop"), this.t("callout.paddingTopDesc"));
@@ -337,10 +339,13 @@ export class SettingsCatalog {
     this.addNumber(bodyCard, ["callout", "listBlockEndEm"], this.t("list.blockBottom"), this.t("callout.listBlockBottomDesc"));
     this.addNumber(bodyCard, ["callout", "lastListEndEm"], this.t("callout.lastList"), this.t("callout.lastListDesc"));
 
-    this.renderImageFields(content, ["callout", "image"], this.t("callout.image"), this.t("callout.imageDesc"));
-    this.renderVideoFields(content, ["callout", "video"], this.t("callout.video"), this.t("callout.videoDesc"));
-    this.renderAudioFields(content, ["callout", "audio"], this.t("callout.audio"), this.t("callout.audioDesc"));
-    this.renderTableFields(content, ["callout", "table"], this.t("callout.table"), this.t("callout.tableDesc"));
+    const hrCard = this.addGroup(content, this.t("callout.hr"), this.t("callout.hrDesc"));
+    this.addNumber(hrCard, ["callout", "hrMarginTopEm"], this.t("callout.hrMarginTop"), this.t("callout.hrMarginTopDesc"));
+    this.addNumber(hrCard, ["callout", "hrMarginBottomEm"], this.t("callout.hrMarginBottom"), this.t("callout.hrMarginBottomDesc"));
+
+    this.renderCalloutEmbedFields(content);
+    const calloutTableCard = this.renderTableFields(content, ["callout", "table"], this.t("callout.table"), this.t("callout.tableDesc"));
+    this.addNumber(calloutTableCard, ["callout", "lastTableEndPx"], this.t("callout.lastTable"), this.t("callout.lastTableDesc"), { min: -64 });
     this.renderContextHeadings(content, "callout", this.mode === "read");
   }
 
@@ -388,39 +393,23 @@ export class SettingsCatalog {
     const embedsCard = this.addGroup(content, this.t("embeds.group"), this.t("embeds.groupDesc"));
     this.addToggle(embedsCard, "mediaEnabled", this.t("embeds.media"), this.t("embeds.mediaDesc"));
     this.addToggle(embedsCard, "genericEnabled", this.t("embeds.generic"), this.t("embeds.genericDesc"));
-    this.renderVideoFields(content, ["video"], this.t("video.group"), this.t("video.groupDesc"));
-    this.renderAudioFields(content, ["audio"], this.t("audio.group"), this.t("audio.groupDesc"));
+  }
+
+  private renderCalloutEmbedFields(container: SettingsFieldGroup[]): void {
+    const card = this.addGroup(container, this.t("callout.image"), this.t("callout.imageDesc"));
+    this.addNumber(card, ["callout", "image", "maxWidthPct"], this.t("image.maxWidth"), this.t("image.maxWidthDesc"));
+    this.addNumber(card, ["callout", "image", "radiusPx"], this.t("image.radius"), this.t("image.radiusDesc"));
+    this.addNumber(card, ["callout", "embedMarginTopPx"], this.t("callout.embedMarginTop"), this.t("callout.embedMarginTopDesc"));
+    this.addNumber(card, ["callout", "embedMarginBottomPx"], this.t("callout.embedMarginBottom"), this.t("callout.embedMarginBottomDesc"));
+    this.addNumber(card, ["callout", "lastEmbedEndPx"], this.t("callout.lastEmbed"), this.t("callout.lastEmbedDesc"), { min: -64 });
   }
 
   private renderImageFields(container: SettingsFieldGroup[], prefix: string[], label: string, description?: string): void {
     const card = this.addGroup(container, label, description);
     this.addNumber(card, [...prefix, "maxWidthPct"], this.t("image.maxWidth"), this.t("image.maxWidthDesc"));
     this.addNumber(card, [...prefix, "radiusPx"], this.t("image.radius"), this.t("image.radiusDesc"));
-    this.addNumber(card, [...prefix, "borderPx"], this.t("image.border"), this.t("image.borderDesc"));
-    if (prefix.length === 1 && prefix[0] === "image") {
-      this.addNumber(card, [...prefix, "marginTopPx"], this.t("image.marginTop"), this.t(this.mode === "edit" ? "image.marginTopEditDesc" : "image.marginTopReadDesc"), { min: 0 });
-      this.addNumber(card, [...prefix, "marginBottomPx"], this.t("image.marginBottom"), this.t(this.mode === "edit" ? "image.marginBottomEditDesc" : "image.marginBottomReadDesc"), { min: 0 });
-    }
-  }
-
-  private renderVideoFields(container: SettingsFieldGroup[], prefix: string[], label: string, description?: string): void {
-    const card = this.addGroup(container, label, description);
-    this.addNumber(card, [...prefix, "maxWidthPct"], this.t("video.maxWidth"), this.t("video.maxWidthDesc"));
-    this.addNumber(card, [...prefix, "radiusPx"], this.t("video.radius"), this.t("video.radiusDesc"));
-    this.addNumber(card, [...prefix, "borderPx"], this.t("video.border"), this.t("video.borderDesc"));
-    if (prefix.length === 1 && prefix[0] === "video") {
-      this.addNumber(card, [...prefix, "marginTopPx"], this.t("video.marginTop"), this.t(this.mode === "edit" ? "video.marginTopEditDesc" : "video.marginTopReadDesc"), { min: 0 });
-      this.addNumber(card, [...prefix, "marginBottomPx"], this.t("video.marginBottom"), this.t(this.mode === "edit" ? "video.marginBottomEditDesc" : "video.marginBottomReadDesc"), { min: 0 });
-    }
-  }
-
-  private renderAudioFields(container: SettingsFieldGroup[], prefix: string[], label: string, description?: string): void {
-    const card = this.addGroup(container, label, description);
-    this.addNumber(card, [...prefix, "maxWidthPct"], this.t("audio.maxWidth"), this.t("audio.maxWidthDesc"));
-    if (prefix.length === 1 && prefix[0] === "audio") {
-      this.addNumber(card, [...prefix, "marginTopPx"], this.t("audio.marginTop"), this.t(this.mode === "edit" ? "audio.marginTopEditDesc" : "audio.marginTopReadDesc"), { min: 0 });
-      this.addNumber(card, [...prefix, "marginBottomPx"], this.t("audio.marginBottom"), this.t(this.mode === "edit" ? "audio.marginBottomEditDesc" : "audio.marginBottomReadDesc"), { min: 0 });
-    }
+    this.addNumber(card, [...prefix, "marginTopPx"], this.t("image.marginTop"), this.t(this.mode === "edit" ? "image.marginTopEditDesc" : "image.marginTopReadDesc"), { min: 0 });
+    this.addNumber(card, [...prefix, "marginBottomPx"], this.t("image.marginBottom"), this.t(this.mode === "edit" ? "image.marginBottomEditDesc" : "image.marginBottomReadDesc"), { min: 0 });
   }
 
   private renderMermaidSection(container: SettingsFieldGroup[]): void {
@@ -448,7 +437,7 @@ export class SettingsCatalog {
     this.renderTableFields(content, ["table"], this.t("table.group"), this.t("table.groupDesc"));
   }
 
-  private renderTableFields(container: SettingsFieldGroup[], prefix: string[], label: string, description?: string): void {
+  private renderTableFields(container: SettingsFieldGroup[], prefix: string[], label: string, description?: string): SettingsField[] {
     const card = this.addGroup(container, label, description);
     this.addNumber(card, [...prefix, "fontSizePx"], this.t("table.fontSize"), this.t("table.fontSizeDesc"), { min: 1, max: 128, step: 0.5 });
     this.addNumber(card, [...prefix, "lineHeight"], this.t("table.lineHeight"), this.t("table.lineHeightDesc"));
@@ -459,6 +448,7 @@ export class SettingsCatalog {
     this.addNumber(card, [...prefix, "radiusPx"], this.t("table.radius"), this.t("table.radiusDesc"));
     this.addNumber(card, [...prefix, "spacingTopPx"], this.t("table.top"), this.t("table.topDesc"));
     this.addNumber(card, [...prefix, "spacingBottomPx"], this.t("table.bottom"), this.t("table.bottomDesc"));
+    return card;
   }
 
   private renderCodeBlockSection(container: SettingsFieldGroup[]): void {

@@ -202,8 +202,8 @@ var en = {
   "tabs.calloutDesc": "Appearance, title bar, body, and inner elements of Callout cards.",
   "context.blockquote": "Blockquote",
   "tabs.blockquoteDesc": "Body text, tables, and headings inside blockquotes.",
-  "tabs.image": "Images, videos & embeds",
-  "tabs.imageDesc": "Switches, sizing, appearance, and spacing for body images, media embeds, and standalone web embeds.",
+  "tabs.image": "Embedded content",
+  "tabs.imageDesc": "Unified sizing, corner radius, spacing, and scope switches for images, videos, audio, and standalone web embeds.",
   "tabs.mermaid": "Mermaid diagrams",
   "tabs.mermaidDesc": "Responsive width rules for portrait and landscape Mermaid diagrams.",
   "tabs.table": "Body tables",
@@ -286,6 +286,10 @@ var en = {
   "callout.marginTopDesc": "Space between the Callout and the preceding content.",
   "callout.marginBottom": "Card bottom margin",
   "callout.marginBottomDesc": "Space between the Callout and the following content.",
+  "callout.nestedMarginTop": "Nested card top margin",
+  "callout.nestedMarginTopDesc": "Space above a Callout nested inside another Callout. Does not override heading-to-content spacing.",
+  "callout.nestedMarginBottom": "Nested card bottom margin",
+  "callout.nestedMarginBottomDesc": "Space below a Callout nested inside another Callout.",
   "callout.padding": "Card padding",
   "callout.paddingDesc": "Space between the edges of the Callout and its contents.",
   "callout.paddingTop": "Card top padding",
@@ -330,14 +334,24 @@ var en = {
   "callout.listBlockBottomDesc": "Space between the last Callout list item and the following content.",
   "callout.lastList": "Space below a final list",
   "callout.lastListDesc": "Override the space below the list when it is the last element in a Callout.",
-  "callout.image": "Callout images",
-  "callout.imageDesc": "Size and appearance of images inside Callouts.",
-  "callout.video": "Callout videos",
-  "callout.videoDesc": "Size and appearance of embedded videos inside Callouts.",
-  "callout.audio": "Callout music & audio",
-  "callout.audioDesc": "Maximum width for local audio and music/podcast embeds inside Callouts while preserving native height and styling.",
+  "callout.hr": "Callout horizontal rules",
+  "callout.hrDesc": "Top and bottom spacing for horizontal rules (---) inside Callouts.",
+  "callout.hrMarginTop": "Horizontal rule top spacing",
+  "callout.hrMarginTopDesc": "Space above horizontal rules inside Callouts.",
+  "callout.hrMarginBottom": "Horizontal rule bottom spacing",
+  "callout.hrMarginBottomDesc": "Space below horizontal rules inside Callouts.",
+  "callout.image": "Callout embedded content",
+  "callout.imageDesc": "Unified maximum width, corner radius, and top and bottom spacing for images and enabled embed cards inside Callouts.",
+  "callout.embedMarginTop": "Inner top spacing",
+  "callout.embedMarginTopDesc": "Space above images or enabled embed cards inside Callouts. Does not override heading-to-content spacing.",
+  "callout.embedMarginBottom": "Inner bottom spacing",
+  "callout.embedMarginBottomDesc": "Space below images or enabled embed cards inside Callouts.",
+  "callout.lastEmbed": "Last embedded content bottom spacing",
+  "callout.lastEmbedDesc": "Overrides inner bottom spacing when an image or enabled embed card is the last element in a Callout.",
   "callout.table": "Callout tables",
   "callout.tableDesc": "Padding, borders, and spacing of tables inside Callouts.",
+  "callout.lastTable": "Last table bottom spacing",
+  "callout.lastTableDesc": "Overrides table bottom spacing when a table is the last element in a Callout.",
   "blockquote.bodyDesc": "Independent typography and spacing for paragraphs and lists inside blockquotes, with separate controls for list items and the whole list.",
   "blockquote.lineHeightDesc": "Body line height inside blockquotes, independent of regular body text.",
   "blockquote.paragraphSpacingDesc": "Paragraph spacing inside blockquotes.",
@@ -352,50 +366,24 @@ var en = {
   "context.headingLineHeightDesc": "Line height of inner headings.",
   "context.headingTopDesc": "Space above inner headings.",
   "context.headingBottomDesc": "Space below inner headings.",
-  "image.group": "Body image size & appearance",
-  "image.groupDesc": "Size, corner radius, and borders of regular body images.",
-  "image.marginTop": "Image top spacing",
-  "image.marginBottom": "Image bottom spacing",
-  "image.marginTopEditDesc": "Space above the image. Source blank lines are controlled by Body \u2192 Blank line height.",
-  "image.marginBottomEditDesc": "Space below the image. Source blank lines are controlled by Body \u2192 Blank line height.",
-  "image.marginTopReadDesc": "Top margin of a body image paragraph, replacing its regular paragraph margin.",
-  "image.marginBottomReadDesc": "Bottom margin of a body image paragraph, replacing its regular paragraph margin.",
+  "image.group": "Body embedded content",
+  "image.groupDesc": "Unified size, corner radius, and vertical spacing for body images and enabled embedded content.",
+  "image.marginTop": "Top spacing",
+  "image.marginBottom": "Bottom spacing",
+  "image.marginTopEditDesc": "Space above embedded content. Source blank lines are controlled by Body \u2192 Blank line height.",
+  "image.marginBottomEditDesc": "Space below embedded content. Source blank lines are controlled by Body \u2192 Blank line height.",
+  "image.marginTopReadDesc": "Top margin of body embedded content, replacing regular paragraph margins.",
+  "image.marginBottomReadDesc": "Bottom margin of body embedded content, replacing regular paragraph margins.",
   "image.maxWidth": "Maximum width",
-  "image.maxWidthDesc": "Maximum image width relative to its containing content area.",
-  "image.radius": "Image corner radius",
-  "image.radiusDesc": "Corner radius of images.",
-  "image.border": "Image border",
-  "image.borderDesc": "Width of image borders.",
-  "embeds.group": "Media & embed switches",
-  "embeds.groupDesc": "Toggle layout styling for media embeds and other standalone web embeds across body, Callouts, and heading gaps.",
+  "image.maxWidthDesc": "Maximum width relative to the content area. Platform width caps, fixed-width players, and narrower standalone embeds are not stretched.",
+  "image.radius": "Corner radius",
+  "image.radiusDesc": "Corner radius for images and embed cards. Respects inline card radii (such as Spotify) and native audio bars; set to 0 to leave unrounded cards untouched.",
+  "embeds.group": "Embed switches",
+  "embeds.groupDesc": "Toggle layout styling for audio/video media and other standalone web embeds across body, Callouts, and heading gaps.",
   "embeds.media": "Video, audio & local media",
   "embeds.mediaDesc": "Style local audio/video, external videos, and supported video, music, and podcast embeds. Does not affect images.",
-  "embeds.generic": "Center other standalone embeds",
-  "embeds.genericDesc": "Center and space other standalone web iframes (maps, calendars, posts, documents), shrinking only to fit narrow panes without changing borders or corners.",
-  "video.group": "Body video size & appearance",
-  "video.groupDesc": "Size, corner radius, borders, and spacing of regular body videos.",
-  "video.marginTop": "Video top spacing",
-  "video.marginBottom": "Video bottom spacing",
-  "video.marginTopEditDesc": "Space above the video. Source blank lines are controlled by Body \u2192 Blank line height.",
-  "video.marginBottomEditDesc": "Space below the video. Source blank lines are controlled by Body \u2192 Blank line height.",
-  "video.marginTopReadDesc": "Top margin of a body video block, replacing its regular paragraph margin.",
-  "video.marginBottomReadDesc": "Bottom margin of a body video block, replacing its regular paragraph margin.",
-  "video.maxWidth": "Maximum width",
-  "video.maxWidthDesc": "Maximum video width relative to its containing content area.",
-  "video.radius": "Video corner radius",
-  "video.radiusDesc": "Corner radius of videos.",
-  "video.border": "Video border",
-  "video.borderDesc": "Width of video borders.",
-  "audio.group": "Music & audio embeds",
-  "audio.groupDesc": "Width and vertical spacing for local audio and music/podcast embeds while keeping native height and styling. Other standalone embeds share the vertical spacing.",
-  "audio.maxWidth": "Maximum width",
-  "audio.maxWidthDesc": "Maximum width for responsive music cards and local audio relative to the content area. Platform caps (such as Apple Music) and fixed-width players are respected.",
-  "audio.marginTop": "Card top spacing",
-  "audio.marginBottom": "Card bottom spacing",
-  "audio.marginTopEditDesc": "Space above music, audio, or enabled standalone embeds. Source blank lines are controlled by Body \u2192 Blank line height.",
-  "audio.marginBottomEditDesc": "Space below music, audio, or enabled standalone embeds. Source blank lines are controlled by Body \u2192 Blank line height.",
-  "audio.marginTopReadDesc": "Top margin of body music, audio, or enabled standalone embed blocks, replacing regular paragraph margins.",
-  "audio.marginBottomReadDesc": "Bottom margin of body music, audio, or enabled standalone embed blocks, replacing regular paragraph margins.",
+  "embeds.generic": "Other standalone embeds",
+  "embeds.genericDesc": "Style other standalone web iframes (maps, calendars, posts, documents) with centering, maximum width cap, corner radius, and spacing.",
   "mermaid.group": "Responsive diagram widths",
   "mermaid.groupDesc": "Classify portrait and regular/landscape diagrams using the original SVG viewBox aspect ratio.",
   "mermaid.portraitWidth": "Portrait maximum width",
@@ -495,8 +483,8 @@ var translations = {
   "tabs.calloutDesc": "Callout \u5361\u7247\u5916\u89C2\u3001\u6807\u9898\u680F\u3001\u6B63\u6587\u53CA\u5185\u90E8\u5143\u7D20\u6392\u7248\u3002",
   "context.blockquote": "\u5F15\u7528\u5757",
   "tabs.blockquoteDesc": "\u5F15\u7528\u5757\u5185\u90E8\u6B63\u6587\u3001\u8868\u683C\u548C\u5404\u7EA7\u6807\u9898\u6392\u7248\u3002",
-  "tabs.image": "\u56FE\u7247\u3001\u89C6\u9891\u4E0E\u5D4C\u5165",
-  "tabs.imageDesc": "\u6B63\u6587\u56FE\u7247\u3001\u97F3\u89C6\u9891\u5A92\u4F53\u53CA\u5176\u4ED6\u72EC\u7ACB\u5D4C\u5165\u5361\u7247\u7684\u5F00\u5173\u3001\u5C3A\u5BF8\u4E0E\u95F4\u8DDD\u8BBE\u7F6E\u3002",
+  "tabs.image": "\u5D4C\u5165\u5F0F\u5185\u5BB9",
+  "tabs.imageDesc": "\u7EDF\u4E00\u8BBE\u7F6E\u6B63\u6587\u56FE\u7247\u3001\u89C6\u9891\u3001\u97F3\u4E50\u4E0E\u72EC\u7ACB\u7F51\u9875\u5D4C\u5165\u7684\u5C3A\u5BF8\u3001\u5706\u89D2\u3001\u95F4\u8DDD\u548C\u542F\u7528\u5F00\u5173\u3002",
   "tabs.mermaid": "Mermaid \u56FE\u8868",
   "tabs.mermaidDesc": "\u7EB5\u5411\u4E0E\u6A2A\u5411 Mermaid \u56FE\u8868\u7684\u81EA\u9002\u5E94\u5BBD\u5EA6\u89C4\u5219\u3002",
   "tabs.table": "\u6B63\u6587\u8868\u683C",
@@ -579,6 +567,10 @@ var translations = {
   "callout.marginTopDesc": "Callout \u4E0E\u524D\u65B9\u5185\u5BB9\u7684\u8DDD\u79BB\u3002",
   "callout.marginBottom": "\u5361\u7247\u4E0B\u5916\u8FB9\u8DDD",
   "callout.marginBottomDesc": "Callout \u4E0E\u540E\u65B9\u5185\u5BB9\u7684\u8DDD\u79BB\u3002",
+  "callout.nestedMarginTop": "\u5D4C\u5957\u5361\u7247\u4E0A\u5916\u8FB9\u8DDD",
+  "callout.nestedMarginTopDesc": "\u5D4C\u5957\u5728\u5176\u4ED6 Callout \u5185\u90E8\u7684 Callout \u4E0E\u4E0A\u65B9\u5185\u5BB9\u7684\u8DDD\u79BB\uFF1B\u4E0D\u4F1A\u8986\u76D6\u6807\u9898\u7D27\u90BB\u5143\u7D20\u7684\u4E13\u5C5E\u95F4\u8DDD\u3002",
+  "callout.nestedMarginBottom": "\u5D4C\u5957\u5361\u7247\u4E0B\u5916\u8FB9\u8DDD",
+  "callout.nestedMarginBottomDesc": "\u5D4C\u5957\u5728\u5176\u4ED6 Callout \u5185\u90E8\u7684 Callout \u4E0E\u4E0B\u65B9\u5185\u5BB9\u7684\u8DDD\u79BB\u3002",
   "callout.padding": "\u5361\u7247\u5185\u8FB9\u8DDD",
   "callout.paddingDesc": "Callout \u5185\u90E8\u5404\u8FB9\u7F18\u4E0E\u5185\u5BB9\u7684\u5185\u8FB9\u8DDD\u3002",
   "callout.paddingTop": "\u5361\u7247\u4E0A\u5185\u8FB9\u8DDD",
@@ -623,14 +615,24 @@ var translations = {
   "callout.listBlockBottomDesc": "Callout \u5217\u8868\u672B\u9879\u4E0E\u540E\u65B9\u5185\u5BB9\u7684\u8DDD\u79BB\u3002",
   "callout.lastList": "\u672B\u5C3E\u5217\u8868\u6574\u4F53\u4E0B\u95F4\u8DDD",
   "callout.lastListDesc": "\u5217\u8868\u662F Callout \u6700\u540E\u4E00\u4E2A\u5143\u7D20\u65F6\uFF0C\u8986\u76D6\u300C\u5217\u8868\u6574\u4F53\u4E0B\u95F4\u8DDD\u300D\u3002",
-  "callout.image": "Callout \u5185\u90E8\u56FE\u7247",
-  "callout.imageDesc": "Callout \u5185\u90E8\u56FE\u7247\u7684\u5C3A\u5BF8\u548C\u5916\u89C2\u8BBE\u7F6E\u3002",
-  "callout.video": "Callout \u5185\u90E8\u89C6\u9891",
-  "callout.videoDesc": "Callout \u5185\u90E8\u5D4C\u5165\u5F0F\u89C6\u9891\u7684\u5C3A\u5BF8\u548C\u5916\u89C2\u8BBE\u7F6E\u3002",
-  "callout.audio": "Callout \u5185\u90E8\u97F3\u4E50\u4E0E\u97F3\u9891",
-  "callout.audioDesc": "Callout \u5185\u90E8\u672C\u5730\u97F3\u9891\u53CA\u97F3\u4E50/\u64AD\u5BA2\u5D4C\u5165\u5361\u7247\u7684\u5BBD\u5EA6\u9650\u5236\uFF0C\u4FDD\u7559\u539F\u6709\u9AD8\u5EA6\u4E0E\u5916\u89C2\u3002",
+  "callout.hr": "Callout \u5185\u90E8\u5206\u9694\u7EBF",
+  "callout.hrDesc": "Callout \u5185\u90E8\u6C34\u5E73\u5206\u9694\u7EBF\uFF08---\uFF09\u7684\u4E0A\u4E0B\u95F4\u8DDD\u3002",
+  "callout.hrMarginTop": "\u5206\u9694\u7EBF\u4E0A\u95F4\u8DDD",
+  "callout.hrMarginTopDesc": "\u5206\u9694\u7EBF\u4E0E\u4E0A\u65B9\u5185\u5BB9\u4E4B\u95F4\u7684\u8DDD\u79BB\u3002",
+  "callout.hrMarginBottom": "\u5206\u9694\u7EBF\u4E0B\u95F4\u8DDD",
+  "callout.hrMarginBottomDesc": "\u5206\u9694\u7EBF\u4E0E\u4E0B\u65B9\u5185\u5BB9\u4E4B\u95F4\u7684\u8DDD\u79BB\u3002",
+  "callout.image": "Callout \u5185\u90E8\u5D4C\u5165\u5F0F\u5185\u5BB9",
+  "callout.imageDesc": "\u7EDF\u4E00\u8BBE\u7F6E Callout \u5185\u90E8\u56FE\u7247\u4E0E\u5DF2\u542F\u7528\u5D4C\u5165\u5361\u7247\u7684\u6700\u5927\u5BBD\u5EA6\u3001\u5706\u89D2\u548C\u4E0A\u4E0B\u95F4\u8DDD\u3002",
+  "callout.embedMarginTop": "\u5185\u90E8\u4E0A\u95F4\u8DDD",
+  "callout.embedMarginTopDesc": "Callout \u5185\u56FE\u7247\u6216\u5DF2\u542F\u7528\u7684\u5D4C\u5165\u5361\u7247\u4E0E\u4E0A\u65B9\u5185\u5BB9\u7684\u8DDD\u79BB\uFF1B\u4E0D\u4F1A\u8986\u76D6\u6807\u9898\u7D27\u90BB\u5143\u7D20\u7684\u4E13\u5C5E\u95F4\u8DDD\u3002",
+  "callout.embedMarginBottom": "\u5185\u90E8\u4E0B\u95F4\u8DDD",
+  "callout.embedMarginBottomDesc": "Callout \u5185\u56FE\u7247\u6216\u5DF2\u542F\u7528\u7684\u5D4C\u5165\u5361\u7247\u4E0E\u4E0B\u65B9\u5185\u5BB9\u7684\u8DDD\u79BB\u3002",
+  "callout.lastEmbed": "\u672B\u5C3E\u5D4C\u5165\u5F0F\u5185\u5BB9\u4E0B\u95F4\u8DDD",
+  "callout.lastEmbedDesc": "\u56FE\u7247\u6216\u5DF2\u542F\u7528\u7684\u5D4C\u5165\u5361\u7247\u662F Callout \u6700\u540E\u4E00\u4E2A\u5143\u7D20\u65F6\uFF0C\u8986\u76D6\u300C\u5185\u90E8\u4E0B\u95F4\u8DDD\u300D\u3002",
   "callout.table": "Callout \u5185\u90E8\u8868\u683C",
   "callout.tableDesc": "Callout \u5185\u90E8\u8868\u683C\u7684\u5185\u8FB9\u8DDD\u3001\u8FB9\u6846\u548C\u95F4\u8DDD\u3002",
+  "callout.lastTable": "\u672B\u5C3E\u8868\u683C\u4E0B\u95F4\u8DDD",
+  "callout.lastTableDesc": "\u8868\u683C\u662F Callout \u6700\u540E\u4E00\u4E2A\u5143\u7D20\u65F6\uFF0C\u8986\u76D6\u300C\u8868\u683C\u4E0B\u95F4\u8DDD\u300D\u3002",
   "blockquote.bodyDesc": "\u5F15\u7528\u5757\u5185\u90E8\u6BB5\u843D\u53CA\u5217\u8868\u7684\u72EC\u7ACB\u6392\u7248\u4E0E\u95F4\u8DDD\uFF1B\u5217\u8868\u5206\u300C\u6761\u76EE\u300D\u4E0E\u300C\u6574\u4F53\u300D\u4E24\u5C42\u3002",
   "blockquote.lineHeightDesc": "\u5F15\u7528\u5757\u6B63\u6587\u884C\u9AD8\uFF0C\u72EC\u7ACB\u4E8E\u666E\u901A\u6B63\u6587\u3002",
   "blockquote.paragraphSpacingDesc": "\u5F15\u7528\u5757\u6BB5\u843D\u95F4\u8DDD\u3002",
@@ -645,50 +647,24 @@ var translations = {
   "context.headingLineHeightDesc": "\u5185\u90E8\u6807\u9898\u884C\u9AD8\u3002",
   "context.headingTopDesc": "\u5185\u90E8\u6807\u9898\u9876\u90E8\u95F4\u8DDD\u3002",
   "context.headingBottomDesc": "\u5185\u90E8\u6807\u9898\u5E95\u90E8\u95F4\u8DDD\u3002",
-  "image.group": "\u6B63\u6587\u56FE\u7247\u5C3A\u5BF8\u4E0E\u5916\u89C2",
-  "image.groupDesc": "\u666E\u901A\u6B63\u6587\u56FE\u7247\u7684\u5C3A\u5BF8\u3001\u5706\u89D2\u548C\u8FB9\u6846\u8BBE\u7F6E\u3002",
-  "image.marginTop": "\u56FE\u7247\u4E0A\u95F4\u8DDD",
-  "image.marginBottom": "\u56FE\u7247\u4E0B\u95F4\u8DDD",
-  "image.marginTopEditDesc": "\u56FE\u7247\u4E0A\u65B9\u7684\u7559\u767D\u3002\u6E90\u7801\u4E2D\u7684\u5B9E\u9645\u7A7A\u884C\u4ECD\u7531\u300C\u6B63\u6587 \u2192 \u7A7A\u884C\u9AD8\u5EA6\u300D\u63A7\u5236\u3002",
-  "image.marginBottomEditDesc": "\u56FE\u7247\u4E0B\u65B9\u7684\u7559\u767D\u3002\u6E90\u7801\u4E2D\u7684\u5B9E\u9645\u7A7A\u884C\u4ECD\u7531\u300C\u6B63\u6587 \u2192 \u7A7A\u884C\u9AD8\u5EA6\u300D\u63A7\u5236\u3002",
-  "image.marginTopReadDesc": "\u6B63\u6587\u56FE\u7247\u6240\u5728\u6BB5\u843D\u7684\u4E0A\u8FB9\u8DDD\uFF0C\u66FF\u4EE3\u8BE5\u6BB5\u843D\u539F\u6709\u7684\u4E0A\u8FB9\u8DDD\u3002",
-  "image.marginBottomReadDesc": "\u6B63\u6587\u56FE\u7247\u6240\u5728\u6BB5\u843D\u7684\u4E0B\u8FB9\u8DDD\uFF0C\u66FF\u4EE3\u8BE5\u6BB5\u843D\u539F\u6709\u7684\u4E0B\u8FB9\u8DDD\u3002",
+  "image.group": "\u6B63\u6587\u5D4C\u5165\u5F0F\u5185\u5BB9\u5C3A\u5BF8\u4E0E\u5916\u89C2",
+  "image.groupDesc": "\u7EDF\u4E00\u8BBE\u7F6E\u666E\u901A\u6B63\u6587\u56FE\u7247\u548C\u5DF2\u542F\u7528\u5D4C\u5165\u5361\u7247\u7684\u5C3A\u5BF8\u3001\u5706\u89D2\u4E0E\u4E0A\u4E0B\u7559\u767D\u3002",
+  "image.marginTop": "\u4E0A\u95F4\u8DDD",
+  "image.marginBottom": "\u4E0B\u95F4\u8DDD",
+  "image.marginTopEditDesc": "\u5D4C\u5165\u5F0F\u5185\u5BB9\u4E0A\u65B9\u7684\u7559\u767D\u3002\u6E90\u7801\u4E2D\u7684\u5B9E\u9645\u7A7A\u884C\u4ECD\u7531\u300C\u6B63\u6587 \u2192 \u7A7A\u884C\u9AD8\u5EA6\u300D\u63A7\u5236\u3002",
+  "image.marginBottomEditDesc": "\u5D4C\u5165\u5F0F\u5185\u5BB9\u4E0B\u65B9\u7684\u7559\u767D\u3002\u6E90\u7801\u4E2D\u7684\u5B9E\u9645\u7A7A\u884C\u4ECD\u7531\u300C\u6B63\u6587 \u2192 \u7A7A\u884C\u9AD8\u5EA6\u300D\u63A7\u5236\u3002",
+  "image.marginTopReadDesc": "\u6B63\u6587\u5D4C\u5165\u5F0F\u5185\u5BB9\u7684\u4E0A\u8FB9\u8DDD\uFF0C\u66FF\u4EE3\u539F\u6709\u7684\u6BB5\u843D\u4E0A\u8FB9\u8DDD\u3002",
+  "image.marginBottomReadDesc": "\u6B63\u6587\u5D4C\u5165\u5F0F\u5185\u5BB9\u7684\u4E0B\u8FB9\u8DDD\uFF0C\u66FF\u4EE3\u539F\u6709\u7684\u6BB5\u843D\u4E0B\u8FB9\u8DDD\u3002",
   "image.maxWidth": "\u6700\u5927\u5BBD\u5EA6",
-  "image.maxWidthDesc": "\u56FE\u7247\u76F8\u5BF9\u6240\u5728\u5185\u5BB9\u533A\u57DF\u7684\u6700\u5927\u5BBD\u5EA6\u3002",
-  "image.radius": "\u56FE\u7247\u5706\u89D2",
-  "image.radiusDesc": "\u56FE\u7247\u5706\u89D2\u534A\u5F84\u3002",
-  "image.border": "\u56FE\u7247\u8FB9\u6846",
-  "image.borderDesc": "\u56FE\u7247\u8FB9\u6846\u5BBD\u5EA6\u3002",
-  "embeds.group": "\u5A92\u4F53\u4E0E\u5D4C\u5165\u5F00\u5173",
+  "image.maxWidthDesc": "\u76F8\u5BF9\u6240\u5728\u5185\u5BB9\u533A\u57DF\u7684\u6700\u5927\u5BBD\u5EA6\uFF1B\u5E73\u53F0\u81EA\u5E26\u4E0A\u9650\u3001\u56FA\u5B9A\u5C3A\u5BF8\u64AD\u653E\u5668\u53CA\u539F\u672C\u8F83\u7A84\u7684\u5361\u7247\u4E0D\u4F1A\u88AB\u5F3A\u884C\u62C9\u5BBD\u3002",
+  "image.radius": "\u5706\u89D2",
+  "image.radiusDesc": "\u56FE\u7247\u4E0E\u5D4C\u5165\u5361\u7247\u7684\u5706\u89D2\u534A\u5F84\u3002\u5C0A\u91CD\u5361\u7247\u81EA\u5E26\u7684\u5185\u8054\u5706\u89D2\uFF08\u5982 Spotify\uFF09\u53CA\u539F\u751F\u97F3\u9891\u64AD\u653E\u6761\uFF1B\u8BBE\u4E3A 0 \u65F6\u4E0D\u5E72\u9884\u672A\u5E26\u5706\u89D2\u7684\u5361\u7247\uFF0C\u56FE\u7247\u4E0E\u89C6\u9891\u53D8\u4E3A\u76F4\u89D2\u3002",
+  "embeds.group": "\u5D4C\u5165\u7C7B\u578B\u5F00\u5173",
   "embeds.groupDesc": "\u5206\u522B\u63A7\u5236\u97F3\u89C6\u9891\u5A92\u4F53\u5361\u7247\u548C\u5176\u4ED6\u72EC\u7ACB\u7F51\u9875\u5D4C\u5165\u5361\u7247\u7684\u6392\u7248\uFF0C\u8DE8\u6B63\u6587\u3001Callout \u4E0E\u6807\u9898\u540E\u95F4\u8DDD\u751F\u6548\u3002",
   "embeds.media": "\u97F3\u89C6\u9891\u4E0E\u672C\u5730\u5A92\u4F53\u6392\u7248",
   "embeds.mediaDesc": "\u542F\u7528\u672C\u5730\u97F3\u89C6\u9891\u3001\u5916\u94FE\u89C6\u9891\u4EE5\u53CA\u4E3B\u6D41\u89C6\u9891\u3001\u97F3\u4E50\u548C\u64AD\u5BA2\u5E73\u53F0\u5D4C\u5165\u5361\u7247\u7684\u6392\u7248\u3002\u5173\u95ED\u540E\u4E0D\u5F71\u54CD\u666E\u901A\u56FE\u7247\u3002",
-  "embeds.generic": "\u5176\u4ED6\u72EC\u7ACB\u5D4C\u5165\u5361\u7247\u5C45\u4E2D",
-  "embeds.genericDesc": "\u5BF9\u72EC\u5360\u4E00\u884C\u7684\u5176\u4ED6\u7F51\u9875 iframe\uFF08\u5982\u5730\u56FE\u3001\u65E5\u5386\u3001\u63A8\u6587\u3001\u6587\u6863\u7B49\uFF09\u4EC5\u5E94\u7528\u6C34\u5E73\u5C45\u4E2D\u4E0E\u4E0A\u4E0B\u7559\u767D\uFF0C\u7A84\u5C4F\u65F6\u81EA\u52A8\u6536\u7F29\u9632\u6EA2\u51FA\uFF0C\u4E0D\u6539\u53D8\u539F\u6709\u8FB9\u6846\u548C\u5706\u89D2\u3002",
-  "video.group": "\u6B63\u6587\u89C6\u9891\u5C3A\u5BF8\u4E0E\u5916\u89C2",
-  "video.groupDesc": "\u666E\u901A\u6B63\u6587\u5D4C\u5165\u5F0F\u89C6\u9891\u7684\u5C3A\u5BF8\u3001\u5706\u89D2\u3001\u8FB9\u6846\u548C\u95F4\u8DDD\u8BBE\u7F6E\u3002",
-  "video.marginTop": "\u89C6\u9891\u4E0A\u95F4\u8DDD",
-  "video.marginBottom": "\u89C6\u9891\u4E0B\u95F4\u8DDD",
-  "video.marginTopEditDesc": "\u89C6\u9891\u4E0A\u65B9\u7684\u7559\u767D\u3002\u6E90\u7801\u4E2D\u7684\u5B9E\u9645\u7A7A\u884C\u4ECD\u7531\u300C\u6B63\u6587 \u2192 \u7A7A\u884C\u9AD8\u5EA6\u300D\u63A7\u5236\u3002",
-  "video.marginBottomEditDesc": "\u89C6\u9891\u4E0B\u65B9\u7684\u7559\u767D\u3002\u6E90\u7801\u4E2D\u7684\u5B9E\u9645\u7A7A\u884C\u4ECD\u7531\u300C\u6B63\u6587 \u2192 \u7A7A\u884C\u9AD8\u5EA6\u300D\u63A7\u5236\u3002",
-  "video.marginTopReadDesc": "\u6B63\u6587\u89C6\u9891\u5757\u7684\u4E0A\u8FB9\u8DDD\uFF0C\u66FF\u4EE3\u5176\u539F\u6709\u7684\u6BB5\u843D\u4E0A\u8FB9\u8DDD\u3002",
-  "video.marginBottomReadDesc": "\u6B63\u6587\u89C6\u9891\u5757\u7684\u4E0B\u8FB9\u8DDD\uFF0C\u66FF\u4EE3\u5176\u539F\u6709\u7684\u6BB5\u843D\u4E0B\u8FB9\u8DDD\u3002",
-  "video.maxWidth": "\u6700\u5927\u5BBD\u5EA6",
-  "video.maxWidthDesc": "\u89C6\u9891\u76F8\u5BF9\u6240\u5728\u5185\u5BB9\u533A\u57DF\u7684\u6700\u5927\u5BBD\u5EA6\u3002",
-  "video.radius": "\u89C6\u9891\u5706\u89D2",
-  "video.radiusDesc": "\u89C6\u9891\u5706\u89D2\u534A\u5F84\u3002",
-  "video.border": "\u89C6\u9891\u8FB9\u6846",
-  "video.borderDesc": "\u89C6\u9891\u8FB9\u6846\u5BBD\u5EA6\u3002",
-  "audio.group": "\u97F3\u4E50\u4E0E\u97F3\u9891\u5361\u7247",
-  "audio.groupDesc": "\u672C\u5730\u97F3\u9891\u4E0E\u97F3\u4E50/\u64AD\u5BA2\u5D4C\u5165\u5361\u7247\u7684\u5BBD\u5EA6\u548C\u4E0A\u4E0B\u7559\u767D\uFF0C\u4FDD\u7559\u539F\u6709\u9AD8\u5EA6\u4E0E\u5916\u89C2\uFF1B\u5F00\u542F\u5176\u4ED6\u72EC\u7ACB\u5D4C\u5165\u5C45\u4E2D\u65F6\u5171\u7528\u6B64\u4E0A\u4E0B\u95F4\u8DDD\u3002",
-  "audio.maxWidth": "\u6700\u5927\u5BBD\u5EA6",
-  "audio.maxWidthDesc": "\u54CD\u5E94\u5F0F\u97F3\u4E50\u5361\u7247\u548C\u672C\u5730\u97F3\u9891\u76F8\u5BF9\u5185\u5BB9\u533A\u57DF\u7684\u6700\u5927\u5BBD\u5EA6\uFF1B\u5E73\u53F0\u81EA\u5E26\u4E0A\u9650\uFF08\u5982 Apple Music\uFF09\u548C\u56FA\u5B9A\u5C3A\u5BF8\u64AD\u653E\u5668\uFF08\u5982\u7F51\u6613\u4E91\u97F3\u4E50\uFF09\u4F1A\u4FDD\u7559\u5404\u81EA\u7EA6\u675F\u3002",
-  "audio.marginTop": "\u5361\u7247\u4E0A\u95F4\u8DDD",
-  "audio.marginBottom": "\u5361\u7247\u4E0B\u95F4\u8DDD",
-  "audio.marginTopEditDesc": "\u97F3\u4E50\u3001\u97F3\u9891\u6216\u5DF2\u542F\u7528\u7684\u5176\u4ED6\u72EC\u7ACB\u5D4C\u5165\u5361\u7247\u4E0A\u65B9\u7684\u7559\u767D\u3002\u6E90\u7801\u4E2D\u7684\u5B9E\u9645\u7A7A\u884C\u4ECD\u7531\u300C\u6B63\u6587 \u2192 \u7A7A\u884C\u9AD8\u5EA6\u300D\u63A7\u5236\u3002",
-  "audio.marginBottomEditDesc": "\u97F3\u4E50\u3001\u97F3\u9891\u6216\u5DF2\u542F\u7528\u7684\u5176\u4ED6\u72EC\u7ACB\u5D4C\u5165\u5361\u7247\u4E0B\u65B9\u7684\u7559\u767D\u3002\u6E90\u7801\u4E2D\u7684\u5B9E\u9645\u7A7A\u884C\u4ECD\u7531\u300C\u6B63\u6587 \u2192 \u7A7A\u884C\u9AD8\u5EA6\u300D\u63A7\u5236\u3002",
-  "audio.marginTopReadDesc": "\u6B63\u6587\u97F3\u4E50\u3001\u97F3\u9891\u6216\u5DF2\u542F\u7528\u7684\u5176\u4ED6\u72EC\u7ACB\u5D4C\u5165\u5361\u7247\u7684\u4E0A\u8FB9\u8DDD\uFF0C\u66FF\u4EE3\u539F\u6709\u7684\u6BB5\u843D\u4E0A\u8FB9\u8DDD\u3002",
-  "audio.marginBottomReadDesc": "\u6B63\u6587\u97F3\u4E50\u3001\u97F3\u9891\u6216\u5DF2\u542F\u7528\u7684\u5176\u4ED6\u72EC\u7ACB\u5D4C\u5165\u5361\u7247\u7684\u4E0B\u8FB9\u8DDD\uFF0C\u66FF\u4EE3\u539F\u6709\u7684\u6BB5\u843D\u4E0B\u8FB9\u8DDD\u3002",
+  "embeds.generic": "\u5176\u4ED6\u72EC\u7ACB\u5D4C\u5165\u5361\u7247\u6392\u7248",
+  "embeds.genericDesc": "\u542F\u7528\u72EC\u5360\u4E00\u884C\u7684\u5176\u4ED6\u7F51\u9875 iframe\uFF08\u5982\u5730\u56FE\u3001\u65E5\u5386\u3001\u63A8\u6587\u3001\u6587\u6863\u7B49\uFF09\u7684\u5C45\u4E2D\u3001\u6700\u5927\u5BBD\u5EA6\u4E0A\u9650\u3001\u5706\u89D2\u548C\u95F4\u8DDD\u8BBE\u7F6E\u3002",
   "mermaid.group": "\u56FE\u8868\u81EA\u9002\u5E94\u4E0E\u5BBD\u5EA6\u89C4\u5219",
   "mermaid.groupDesc": "\u6309 SVG \u539F\u59CB viewBox \u5BBD\u9AD8\u6BD4\u533A\u5206\u7EB5\u5411\u56FE\u548C\u666E\u901A/\u6A2A\u5411\u56FE\u3002",
   "mermaid.portraitWidth": "\u7EB5\u5411\u56FE\u6700\u5927\u5BBD\u5EA6",
@@ -788,8 +764,8 @@ var translations2 = {
   "tabs.calloutDesc": "Callout \u5361\u7247\u5916\u89C0\u3001\u6A19\u984C\u5217\u3001\u5167\u6587\u8207\u5167\u90E8\u5143\u7D20\u6392\u7248\u3002",
   "context.blockquote": "\u5F15\u7528\u5340\u584A",
   "tabs.blockquoteDesc": "\u5F15\u7528\u5340\u584A\u5167\u7684\u5167\u6587\u3001\u8868\u683C\u8207\u5404\u5C64\u7D1A\u6A19\u984C\u6392\u7248\u3002",
-  "tabs.image": "\u5716\u7247\u3001\u5F71\u7247\u8207\u5D4C\u5165",
-  "tabs.imageDesc": "\u5167\u6587\u5716\u7247\u3001\u5F71\u97F3\u5A92\u9AD4\u8207\u5176\u4ED6\u7368\u7ACB\u5D4C\u5165\u5361\u7247\u7684\u958B\u95DC\u3001\u5C3A\u5BF8\u8207\u9593\u8DDD\u8A2D\u5B9A\u3002",
+  "tabs.image": "\u5D4C\u5165\u5F0F\u5167\u5BB9",
+  "tabs.imageDesc": "\u7D71\u4E00\u8A2D\u5B9A\u5167\u6587\u5716\u7247\u3001\u5F71\u7247\u3001\u97F3\u6A02\u8207\u7368\u7ACB\u7DB2\u9801\u5D4C\u5165\u7684\u5C3A\u5BF8\u3001\u5713\u89D2\u3001\u9593\u8DDD\u8207\u555F\u7528\u958B\u95DC\u3002",
   "tabs.mermaid": "Mermaid \u5716\u8868",
   "tabs.mermaidDesc": "\u76F4\u5411\u8207\u6A6B\u5411 Mermaid \u5716\u8868\u7684\u81EA\u9069\u61C9\u5BEC\u5EA6\u898F\u5247\u3002",
   "tabs.table": "\u5167\u6587\u8868\u683C",
@@ -872,6 +848,10 @@ var translations2 = {
   "callout.marginTopDesc": "Callout \u8207\u524D\u65B9\u5167\u5BB9\u7684\u8DDD\u96E2\u3002",
   "callout.marginBottom": "\u5361\u7247\u4E0B\u5916\u8DDD",
   "callout.marginBottomDesc": "Callout \u8207\u5F8C\u65B9\u5167\u5BB9\u7684\u8DDD\u96E2\u3002",
+  "callout.nestedMarginTop": "\u5DE2\u72C0\u5361\u7247\u4E0A\u5916\u8DDD",
+  "callout.nestedMarginTopDesc": "\u5DE2\u72C0\u4F4D\u65BC\u5176\u4ED6 Callout \u5167\u90E8\u7684 Callout \u8207\u4E0A\u65B9\u5167\u5BB9\u7684\u8DDD\u96E2\uFF1B\u4E0D\u6703\u8986\u5BEB\u6A19\u984C\u7DCA\u9130\u5143\u7D20\u7684\u5C08\u5C6C\u9593\u8DDD\u3002",
+  "callout.nestedMarginBottom": "\u5DE2\u72C0\u5361\u7247\u4E0B\u5916\u8DDD",
+  "callout.nestedMarginBottomDesc": "\u5DE2\u72C0\u4F4D\u65BC\u5176\u4ED6 Callout \u5167\u90E8\u7684 Callout \u8207\u4E0B\u65B9\u5167\u5BB9\u7684\u8DDD\u96E2\u3002",
   "callout.padding": "\u5361\u7247\u5167\u8DDD",
   "callout.paddingDesc": "Callout \u5404\u908A\u7DE3\u8207\u5167\u90E8\u5167\u5BB9\u7684\u8DDD\u96E2\u3002",
   "callout.paddingTop": "\u5361\u7247\u4E0A\u5167\u8DDD",
@@ -916,14 +896,24 @@ var translations2 = {
   "callout.listBlockBottomDesc": "Callout \u6E05\u55AE\u672B\u9805\u8207\u5F8C\u65B9\u5167\u5BB9\u7684\u8DDD\u96E2\u3002",
   "callout.lastList": "\u672B\u5C3E\u6E05\u55AE\u6574\u9AD4\u4E0B\u9593\u8DDD",
   "callout.lastListDesc": "\u6E05\u55AE\u662F Callout \u6700\u5F8C\u4E00\u500B\u5143\u7D20\u6642\uFF0C\u8986\u5BEB\u300C\u6E05\u55AE\u6574\u9AD4\u4E0B\u9593\u8DDD\u300D\u3002",
-  "callout.image": "Callout \u5167\u90E8\u5716\u7247",
-  "callout.imageDesc": "Callout \u5167\u90E8\u5716\u7247\u7684\u5C3A\u5BF8\u8207\u5916\u89C0\u8A2D\u5B9A\u3002",
-  "callout.video": "Callout \u5167\u90E8\u5F71\u7247",
-  "callout.videoDesc": "Callout \u5167\u90E8\u5D4C\u5165\u5F71\u7247\u7684\u5C3A\u5BF8\u8207\u5916\u89C0\u8A2D\u5B9A\u3002",
-  "callout.audio": "Callout \u5167\u90E8\u97F3\u6A02\u8207\u97F3\u8A0A",
-  "callout.audioDesc": "Callout \u5167\u90E8\u672C\u5730\u97F3\u8A0A\u8207\u97F3\u6A02\uFF0FPodcast \u5D4C\u5165\u5361\u7247\u7684\u5BEC\u5EA6\u9650\u5236\uFF0C\u4FDD\u7559\u539F\u6709\u9AD8\u5EA6\u8207\u5916\u89C0\u3002",
+  "callout.hr": "Callout \u5167\u90E8\u5206\u9694\u7DDA",
+  "callout.hrDesc": "Callout \u5167\u90E8\u6C34\u5E73\u5206\u9694\u7DDA\uFF08---\uFF09\u7684\u4E0A\u4E0B\u9593\u8DDD\u3002",
+  "callout.hrMarginTop": "\u5206\u9694\u7DDA\u4E0A\u9593\u8DDD",
+  "callout.hrMarginTopDesc": "\u5206\u9694\u7DDA\u8207\u4E0A\u65B9\u5167\u5BB9\u4E4B\u9593\u7684\u8DDD\u96E2\u3002",
+  "callout.hrMarginBottom": "\u5206\u9694\u7DDA\u4E0B\u9593\u8DDD",
+  "callout.hrMarginBottomDesc": "\u5206\u9694\u7DDA\u8207\u4E0B\u65B9\u5167\u5BB9\u4E4B\u9593\u7684\u8DDD\u96E2\u3002",
+  "callout.image": "Callout \u5167\u90E8\u5D4C\u5165\u5F0F\u5167\u5BB9",
+  "callout.imageDesc": "\u7D71\u4E00\u8A2D\u5B9A Callout \u5167\u90E8\u5716\u7247\u8207\u5DF2\u555F\u7528\u5D4C\u5165\u5361\u7247\u7684\u6700\u5927\u5BEC\u5EA6\u3001\u5713\u89D2\u8207\u4E0A\u4E0B\u9593\u8DDD\u3002",
+  "callout.embedMarginTop": "\u5167\u90E8\u4E0A\u9593\u8DDD",
+  "callout.embedMarginTopDesc": "Callout \u5167\u5716\u7247\u6216\u5DF2\u555F\u7528\u7684\u5D4C\u5165\u5361\u7247\u8207\u4E0A\u65B9\u5167\u5BB9\u7684\u8DDD\u96E2\uFF1B\u4E0D\u6703\u8986\u5BEB\u6A19\u984C\u7DCA\u9130\u5143\u7D20\u7684\u5C08\u5C6C\u9593\u8DDD\u3002",
+  "callout.embedMarginBottom": "\u5167\u90E8\u4E0B\u9593\u8DDD",
+  "callout.embedMarginBottomDesc": "Callout \u5167\u5716\u7247\u6216\u5DF2\u555F\u7528\u7684\u5D4C\u5165\u5361\u7247\u8207\u4E0B\u65B9\u5167\u5BB9\u7684\u8DDD\u96E2\u3002",
+  "callout.lastEmbed": "\u672B\u5C3E\u5D4C\u5165\u5F0F\u5167\u5BB9\u4E0B\u9593\u8DDD",
+  "callout.lastEmbedDesc": "\u5716\u7247\u6216\u5DF2\u555F\u7528\u7684\u5D4C\u5165\u5361\u7247\u662F Callout \u6700\u5F8C\u4E00\u500B\u5143\u7D20\u6642\uFF0C\u8986\u5BEB\u300C\u5167\u90E8\u4E0B\u9593\u8DDD\u300D\u3002",
   "callout.table": "Callout \u5167\u90E8\u8868\u683C",
   "callout.tableDesc": "Callout \u5167\u90E8\u8868\u683C\u7684\u5167\u8DDD\u3001\u6846\u7DDA\u8207\u9593\u8DDD\u3002",
+  "callout.lastTable": "\u672B\u5C3E\u8868\u683C\u4E0B\u9593\u8DDD",
+  "callout.lastTableDesc": "\u8868\u683C\u662F Callout \u6700\u5F8C\u4E00\u500B\u5143\u7D20\u6642\uFF0C\u8986\u5BEB\u300C\u8868\u683C\u4E0B\u9593\u8DDD\u300D\u3002",
   "blockquote.bodyDesc": "\u5F15\u7528\u5340\u584A\u5167\u6BB5\u843D\u8207\u6E05\u55AE\u7684\u7368\u7ACB\u6392\u7248\u53CA\u9593\u8DDD\uFF1B\u6E05\u55AE\u5206\u70BA\u300C\u9805\u76EE\u300D\u8207\u300C\u6574\u9AD4\u300D\u5169\u5C64\u3002",
   "blockquote.lineHeightDesc": "\u5F15\u7528\u5340\u584A\u5167\u6587\u884C\u9AD8\uFF0C\u7368\u7ACB\u65BC\u4E00\u822C\u5167\u6587\u3002",
   "blockquote.paragraphSpacingDesc": "\u5F15\u7528\u5340\u584A\u6BB5\u843D\u9593\u8DDD\u3002",
@@ -938,50 +928,24 @@ var translations2 = {
   "context.headingLineHeightDesc": "\u5167\u90E8\u6A19\u984C\u884C\u9AD8\u3002",
   "context.headingTopDesc": "\u5167\u90E8\u6A19\u984C\u9802\u90E8\u9593\u8DDD\u3002",
   "context.headingBottomDesc": "\u5167\u90E8\u6A19\u984C\u5E95\u90E8\u9593\u8DDD\u3002",
-  "image.group": "\u5167\u6587\u5716\u7247\u5C3A\u5BF8\u8207\u5916\u89C0",
-  "image.groupDesc": "\u4E00\u822C\u5167\u6587\u5716\u7247\u7684\u5C3A\u5BF8\u3001\u5713\u89D2\u8207\u6846\u7DDA\u8A2D\u5B9A\u3002",
-  "image.marginTop": "\u5716\u7247\u4E0A\u9593\u8DDD",
-  "image.marginBottom": "\u5716\u7247\u4E0B\u9593\u8DDD",
-  "image.marginTopEditDesc": "\u5716\u7247\u4E0A\u65B9\u7684\u7559\u767D\u3002\u539F\u59CB\u78BC\u4E2D\u7684\u5BE6\u969B\u7A7A\u767D\u884C\u4ECD\u7531\u300C\u5167\u6587 \u2192 \u7A7A\u767D\u884C\u9AD8\u5EA6\u300D\u63A7\u5236\u3002",
-  "image.marginBottomEditDesc": "\u5716\u7247\u4E0B\u65B9\u7684\u7559\u767D\u3002\u539F\u59CB\u78BC\u4E2D\u7684\u5BE6\u969B\u7A7A\u767D\u884C\u4ECD\u7531\u300C\u5167\u6587 \u2192 \u7A7A\u767D\u884C\u9AD8\u5EA6\u300D\u63A7\u5236\u3002",
-  "image.marginTopReadDesc": "\u5167\u6587\u5716\u7247\u6240\u5728\u6BB5\u843D\u7684\u4E0A\u908A\u754C\uFF0C\u53D6\u4EE3\u8A72\u6BB5\u843D\u539F\u6709\u7684\u4E0A\u908A\u754C\u3002",
-  "image.marginBottomReadDesc": "\u5167\u6587\u5716\u7247\u6240\u5728\u6BB5\u843D\u7684\u4E0B\u908A\u754C\uFF0C\u53D6\u4EE3\u8A72\u6BB5\u843D\u539F\u6709\u7684\u4E0B\u908A\u754C\u3002",
+  "image.group": "\u5167\u6587\u5D4C\u5165\u5F0F\u5167\u5BB9\u5C3A\u5BF8\u8207\u5916\u89C0",
+  "image.groupDesc": "\u7D71\u4E00\u8A2D\u5B9A\u4E00\u822C\u5167\u6587\u5716\u7247\u8207\u5DF2\u555F\u7528\u5D4C\u5165\u5361\u7247\u7684\u5C3A\u5BF8\u3001\u5713\u89D2\u8207\u4E0A\u4E0B\u7559\u767D\u3002",
+  "image.marginTop": "\u4E0A\u9593\u8DDD",
+  "image.marginBottom": "\u4E0B\u9593\u8DDD",
+  "image.marginTopEditDesc": "\u5D4C\u5165\u5F0F\u5167\u5BB9\u4E0A\u65B9\u7684\u7559\u767D\u3002\u539F\u59CB\u78BC\u4E2D\u7684\u5BE6\u969B\u7A7A\u767D\u884C\u4ECD\u7531\u300C\u5167\u6587 \u2192 \u7A7A\u767D\u884C\u9AD8\u5EA6\u300D\u63A7\u5236\u3002",
+  "image.marginBottomEditDesc": "\u5D4C\u5165\u5F0F\u5167\u5BB9\u4E0B\u65B9\u7684\u7559\u767D\u3002\u539F\u59CB\u78BC\u4E2D\u7684\u5BE6\u969B\u7A7A\u767D\u884C\u4ECD\u7531\u300C\u5167\u6587 \u2192 \u7A7A\u767D\u884C\u9AD8\u5EA6\u300D\u63A7\u5236\u3002",
+  "image.marginTopReadDesc": "\u5167\u6587\u5D4C\u5165\u5F0F\u5167\u5BB9\u7684\u4E0A\u908A\u754C\uFF0C\u53D6\u4EE3\u539F\u6709\u7684\u6BB5\u843D\u4E0A\u908A\u754C\u3002",
+  "image.marginBottomReadDesc": "\u5167\u6587\u5D4C\u5165\u5F0F\u5167\u5BB9\u7684\u4E0B\u908A\u754C\uFF0C\u53D6\u4EE3\u539F\u6709\u7684\u6BB5\u843D\u4E0B\u908A\u754C\u3002",
   "image.maxWidth": "\u6700\u5927\u5BEC\u5EA6",
-  "image.maxWidthDesc": "\u5716\u7247\u76F8\u5C0D\u65BC\u6240\u5728\u5167\u5BB9\u5340\u57DF\u7684\u6700\u5927\u5BEC\u5EA6\u3002",
-  "image.radius": "\u5716\u7247\u5713\u89D2",
-  "image.radiusDesc": "\u5716\u7247\u5713\u89D2\u534A\u5F91\u3002",
-  "image.border": "\u5716\u7247\u6846\u7DDA",
-  "image.borderDesc": "\u5716\u7247\u6846\u7DDA\u5BEC\u5EA6\u3002",
-  "embeds.group": "\u5A92\u9AD4\u8207\u5D4C\u5165\u958B\u95DC",
+  "image.maxWidthDesc": "\u76F8\u5C0D\u65BC\u6240\u5728\u5167\u5BB9\u5340\u57DF\u7684\u6700\u5927\u5BEC\u5EA6\uFF1B\u5E73\u53F0\u539F\u6709\u4E0A\u9650\u3001\u56FA\u5B9A\u5C3A\u5BF8\u64AD\u653E\u5668\u53CA\u539F\u672C\u8F03\u7A84\u7684\u5361\u7247\u4E0D\u6703\u88AB\u5F37\u884C\u62C9\u5BEC\u3002",
+  "image.radius": "\u5713\u89D2",
+  "image.radiusDesc": "\u5716\u7247\u8207\u5D4C\u5165\u5361\u7247\u7684\u5713\u89D2\u534A\u5F91\u3002\u5C0A\u91CD\u5361\u7247\u5167\u5EFA\u7684\u884C\u5167\u5713\u89D2\uFF08\u5982 Spotify\uFF09\u53CA\u539F\u751F\u97F3\u8A0A\u64AD\u653E\u689D\uFF1B\u8A2D\u70BA 0 \u6642\u4E0D\u5E72\u9810\u672A\u5E36\u5713\u89D2\u7684\u5361\u7247\uFF0C\u5716\u7247\u8207\u5F71\u7247\u8B8A\u70BA\u76F4\u89D2\u3002",
+  "embeds.group": "\u5D4C\u5165\u985E\u578B\u958B\u95DC",
   "embeds.groupDesc": "\u5206\u5225\u63A7\u5236\u5F71\u97F3\u5A92\u9AD4\u5361\u7247\u8207\u5176\u4ED6\u7368\u7ACB\u7DB2\u9801\u5D4C\u5165\u5361\u7247\u7684\u6392\u7248\uFF0C\u8DE8\u5167\u6587\u3001Callout \u8207\u6A19\u984C\u5F8C\u9593\u8DDD\u751F\u6548\u3002",
   "embeds.media": "\u5F71\u97F3\u8207\u672C\u5730\u5A92\u9AD4\u6392\u7248",
   "embeds.mediaDesc": "\u555F\u7528\u672C\u5730\u5F71\u97F3\u3001\u5916\u9023\u5F71\u7247\u4EE5\u53CA\u4E3B\u6D41\u5F71\u7247\u3001\u97F3\u6A02\u8207 Podcast \u5E73\u53F0\u5D4C\u5165\u5361\u7247\u7684\u6392\u7248\u3002\u95DC\u9589\u5F8C\u4E0D\u5F71\u97FF\u4E00\u822C\u5716\u7247\u3002",
-  "embeds.generic": "\u5176\u4ED6\u7368\u7ACB\u5D4C\u5165\u5361\u7247\u7F6E\u4E2D",
-  "embeds.genericDesc": "\u5C0D\u7368\u5360\u4E00\u884C\u7684\u5176\u4ED6\u7DB2\u9801 iframe\uFF08\u5982\u5730\u5716\u3001\u65E5\u66C6\u3001\u8CBC\u6587\u3001\u6587\u4EF6\u7B49\uFF09\u50C5\u5957\u7528\u6C34\u5E73\u7F6E\u4E2D\u8207\u4E0A\u4E0B\u7559\u767D\uFF0C\u7A84\u87A2\u5E55\u6642\u81EA\u52D5\u6536\u7A84\u9632\u6EA2\u51FA\uFF0C\u4E0D\u6539\u8B8A\u539F\u6709\u6846\u7DDA\u8207\u5713\u89D2\u3002",
-  "video.group": "\u5167\u6587\u5F71\u7247\u5C3A\u5BF8\u8207\u5916\u89C0",
-  "video.groupDesc": "\u4E00\u822C\u5167\u6587\u5D4C\u5165\u5F71\u7247\u7684\u5C3A\u5BF8\u3001\u5713\u89D2\u3001\u6846\u7DDA\u8207\u9593\u8DDD\u8A2D\u5B9A\u3002",
-  "video.marginTop": "\u5F71\u7247\u4E0A\u9593\u8DDD",
-  "video.marginBottom": "\u5F71\u7247\u4E0B\u9593\u8DDD",
-  "video.marginTopEditDesc": "\u5F71\u7247\u4E0A\u65B9\u7684\u7559\u767D\u3002\u539F\u59CB\u78BC\u4E2D\u7684\u5BE6\u969B\u7A7A\u767D\u884C\u4ECD\u7531\u300C\u5167\u6587 \u2192 \u7A7A\u767D\u884C\u9AD8\u5EA6\u300D\u63A7\u5236\u3002",
-  "video.marginBottomEditDesc": "\u5F71\u7247\u4E0B\u65B9\u7684\u7559\u767D\u3002\u539F\u59CB\u78BC\u4E2D\u7684\u5BE6\u969B\u7A7A\u767D\u884C\u4ECD\u7531\u300C\u5167\u6587 \u2192 \u7A7A\u767D\u884C\u9AD8\u5EA6\u300D\u63A7\u5236\u3002",
-  "video.marginTopReadDesc": "\u5167\u6587\u5F71\u7247\u5340\u584A\u7684\u4E0A\u908A\u754C\uFF0C\u53D6\u4EE3\u5176\u539F\u6709\u7684\u6BB5\u843D\u4E0A\u908A\u754C\u3002",
-  "video.marginBottomReadDesc": "\u5167\u6587\u5F71\u7247\u5340\u584A\u7684\u4E0B\u908A\u754C\uFF0C\u53D6\u4EE3\u5176\u539F\u6709\u7684\u6BB5\u843D\u4E0B\u908A\u754C\u3002",
-  "video.maxWidth": "\u6700\u5927\u5BEC\u5EA6",
-  "video.maxWidthDesc": "\u5F71\u7247\u76F8\u5C0D\u65BC\u6240\u5728\u5167\u5BB9\u5340\u57DF\u7684\u6700\u5927\u5BEC\u5EA6\u3002",
-  "video.radius": "\u5F71\u7247\u5713\u89D2",
-  "video.radiusDesc": "\u5F71\u7247\u5713\u89D2\u534A\u5F91\u3002",
-  "video.border": "\u5F71\u7247\u6846\u7DDA",
-  "video.borderDesc": "\u5F71\u7247\u6846\u7DDA\u5BEC\u5EA6\u3002",
-  "audio.group": "\u97F3\u6A02\u8207\u97F3\u8A0A\u5361\u7247",
-  "audio.groupDesc": "\u672C\u5730\u97F3\u8A0A\u8207\u97F3\u6A02\uFF0FPodcast \u5D4C\u5165\u5361\u7247\u7684\u5BEC\u5EA6\u8207\u4E0A\u4E0B\u7559\u767D\uFF0C\u4FDD\u7559\u539F\u6709\u9AD8\u5EA6\u8207\u5916\u89C0\uFF1B\u555F\u7528\u5176\u4ED6\u7368\u7ACB\u5D4C\u5165\u7F6E\u4E2D\u6642\u5171\u7528\u6B64\u4E0A\u4E0B\u9593\u8DDD\u3002",
-  "audio.maxWidth": "\u6700\u5927\u5BEC\u5EA6",
-  "audio.maxWidthDesc": "\u81EA\u9069\u61C9\u97F3\u6A02\u5361\u7247\u8207\u672C\u5730\u97F3\u8A0A\u76F8\u5C0D\u65BC\u5167\u5BB9\u5340\u57DF\u7684\u6700\u5927\u5BEC\u5EA6\uFF1B\u5E73\u53F0\u539F\u6709\u4E0A\u9650\uFF08\u5982 Apple Music\uFF09\u8207\u56FA\u5B9A\u5C3A\u5BF8\u64AD\u653E\u5668\uFF08\u5982\u7DB2\u6613\u96F2\u97F3\u6A02\uFF09\u6703\u4FDD\u7559\u5404\u81EA\u9650\u5236\u3002",
-  "audio.marginTop": "\u5361\u7247\u4E0A\u9593\u8DDD",
-  "audio.marginBottom": "\u5361\u7247\u4E0B\u9593\u8DDD",
-  "audio.marginTopEditDesc": "\u97F3\u6A02\u3001\u97F3\u8A0A\u6216\u5DF2\u555F\u7528\u7684\u5176\u4ED6\u7368\u7ACB\u5D4C\u5165\u5361\u7247\u4E0A\u65B9\u7684\u7559\u767D\u3002\u539F\u59CB\u78BC\u4E2D\u7684\u5BE6\u969B\u7A7A\u767D\u884C\u4ECD\u7531\u300C\u5167\u6587 \u2192 \u7A7A\u767D\u884C\u9AD8\u5EA6\u300D\u63A7\u5236\u3002",
-  "audio.marginBottomEditDesc": "\u97F3\u6A02\u3001\u97F3\u8A0A\u6216\u5DF2\u555F\u7528\u7684\u5176\u4ED6\u7368\u7ACB\u5D4C\u5165\u5361\u7247\u4E0B\u65B9\u7684\u7559\u767D\u3002\u539F\u59CB\u78BC\u4E2D\u7684\u5BE6\u969B\u7A7A\u767D\u884C\u4ECD\u7531\u300C\u5167\u6587 \u2192 \u7A7A\u767D\u884C\u9AD8\u5EA6\u300D\u63A7\u5236\u3002",
-  "audio.marginTopReadDesc": "\u5167\u6587\u97F3\u6A02\u3001\u97F3\u8A0A\u6216\u5DF2\u555F\u7528\u7684\u5176\u4ED6\u7368\u7ACB\u5D4C\u5165\u5361\u7247\u7684\u4E0A\u908A\u754C\uFF0C\u53D6\u4EE3\u539F\u6709\u7684\u6BB5\u843D\u4E0A\u908A\u754C\u3002",
-  "audio.marginBottomReadDesc": "\u5167\u6587\u97F3\u6A02\u3001\u97F3\u8A0A\u6216\u5DF2\u555F\u7528\u7684\u5176\u4ED6\u7368\u7ACB\u5D4C\u5165\u5361\u7247\u7684\u4E0B\u908A\u754C\uFF0C\u53D6\u4EE3\u539F\u6709\u7684\u6BB5\u843D\u4E0B\u908A\u754C\u3002",
+  "embeds.generic": "\u5176\u4ED6\u7368\u7ACB\u5D4C\u5165\u5361\u7247\u6392\u7248",
+  "embeds.genericDesc": "\u555F\u7528\u7368\u5360\u4E00\u884C\u7684\u5176\u4ED6\u7DB2\u9801 iframe\uFF08\u5982\u5730\u5716\u3001\u65E5\u66C6\u3001\u8CBC\u6587\u3001\u6587\u4EF6\u7B49\uFF09\u7684\u7F6E\u4E2D\u3001\u6700\u5927\u5BEC\u5EA6\u4E0A\u9650\u3001\u5713\u89D2\u8207\u9593\u8DDD\u8A2D\u5B9A\u3002",
   "mermaid.group": "\u5716\u8868\u81EA\u9069\u61C9\u8207\u5BEC\u5EA6\u898F\u5247",
   "mermaid.groupDesc": "\u4F9D SVG \u539F\u59CB viewBox \u7684\u5BEC\u9AD8\u6BD4\uFF0C\u5340\u5206\u76F4\u5411\u5716\u8207\u4E00\u822C\uFF0F\u6A6B\u5411\u5716\u3002",
   "mermaid.portraitWidth": "\u76F4\u5411\u5716\u6700\u5927\u5BEC\u5EA6",
@@ -1081,8 +1045,8 @@ var translations3 = {
   "tabs.calloutDesc": "Callout \u30AB\u30FC\u30C9\u306E\u5916\u89B3\u3001\u30BF\u30A4\u30C8\u30EB\u30D0\u30FC\u3001\u672C\u6587\u3001\u5185\u90E8\u8981\u7D20\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
   "context.blockquote": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF",
   "tabs.blockquoteDesc": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF\u5185\u306E\u672C\u6587\u3001\u8868\u3001\u5404\u30EC\u30D9\u30EB\u306E\u898B\u51FA\u3057\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
-  "tabs.image": "\u753B\u50CF\u30FB\u52D5\u753B\u30FB\u57CB\u3081\u8FBC\u307F",
-  "tabs.imageDesc": "\u672C\u6587\u306E\u753B\u50CF\u3001\u97F3\u58F0\u30FB\u52D5\u753B\u30E1\u30C7\u30A3\u30A2\u3001\u305D\u306E\u4ED6\u306E\u72EC\u7ACB\u57CB\u3081\u8FBC\u307F\u30AB\u30FC\u30C9\u306E\u5207\u308A\u66FF\u3048\u3001\u30B5\u30A4\u30BA\u3001\u9593\u9694\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
+  "tabs.image": "\u57CB\u3081\u8FBC\u307F\u30B3\u30F3\u30C6\u30F3\u30C4",
+  "tabs.imageDesc": "\u672C\u6587\u306E\u753B\u50CF\u3001\u52D5\u753B\u3001\u97F3\u58F0\u3001\u305D\u306E\u4ED6\u306E\u72EC\u7ACB Web \u57CB\u3081\u8FBC\u307F\u306E\u30B5\u30A4\u30BA\u3001\u89D2\u306E\u4E38\u307F\u3001\u9593\u9694\u3001\u5207\u308A\u66FF\u3048\u8A2D\u5B9A\u3092\u307E\u3068\u3081\u3066\u8ABF\u6574\u3057\u307E\u3059\u3002",
   "tabs.mermaid": "Mermaid \u56F3",
   "tabs.mermaidDesc": "\u7E26\u9577\u30FB\u6A2A\u9577\u306E Mermaid \u56F3\u306E\u5E45\u306E\u8ABF\u6574\u30EB\u30FC\u30EB\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
   "tabs.table": "\u672C\u6587\u306E\u8868",
@@ -1165,6 +1129,10 @@ var translations3 = {
   "callout.marginTopDesc": "Callout \u3068\u305D\u306E\u524D\u306E\u5185\u5BB9\u3068\u306E\u8DDD\u96E2\u3002",
   "callout.marginBottom": "\u30AB\u30FC\u30C9\u306E\u4E0B\u306E\u5916\u5074\u4F59\u767D",
   "callout.marginBottomDesc": "Callout \u3068\u305D\u306E\u5F8C\u306E\u5185\u5BB9\u3068\u306E\u8DDD\u96E2\u3002",
+  "callout.nestedMarginTop": "\u5165\u308C\u5B50\u30AB\u30FC\u30C9\u306E\u4E0A\u306E\u5916\u5074\u4F59\u767D",
+  "callout.nestedMarginTopDesc": "\u5225\u306E Callout \u306E\u4E2D\u306B\u5165\u308C\u5B50\u306B\u306A\u3063\u305F Callout \u3068\u305D\u306E\u4E0A\u306E\u5185\u5BB9\u3068\u306E\u8DDD\u96E2\u3002\u898B\u51FA\u3057\u76F4\u5F8C\u306E\u9593\u9694\u306F\u4E0A\u66F8\u304D\u3057\u307E\u305B\u3093\u3002",
+  "callout.nestedMarginBottom": "\u5165\u308C\u5B50\u30AB\u30FC\u30C9\u306E\u4E0B\u306E\u5916\u5074\u4F59\u767D",
+  "callout.nestedMarginBottomDesc": "\u5225\u306E Callout \u306E\u4E2D\u306B\u5165\u308C\u5B50\u306B\u306A\u3063\u305F Callout \u3068\u305D\u306E\u4E0B\u306E\u5185\u5BB9\u3068\u306E\u8DDD\u96E2\u3002",
   "callout.padding": "\u30AB\u30FC\u30C9\u306E\u5185\u5074\u4F59\u767D",
   "callout.paddingDesc": "Callout \u306E\u5404\u8FBA\u3068\u5185\u90E8\u306E\u5185\u5BB9\u3068\u306E\u9593\u306E\u4F59\u767D\u3002",
   "callout.paddingTop": "\u30AB\u30FC\u30C9\u306E\u4E0A\u306E\u5185\u5074\u4F59\u767D",
@@ -1209,14 +1177,24 @@ var translations3 = {
   "callout.listBlockBottomDesc": "Callout \u5185\u306E\u30EA\u30B9\u30C8\u306E\u672B\u5C3E\u9805\u76EE\u3068\u305D\u306E\u5F8C\u306E\u5185\u5BB9\u3068\u306E\u8DDD\u96E2\u3002",
   "callout.lastList": "\u672B\u5C3E\u30EA\u30B9\u30C8\u306E\u4E0B\u306E\u9593\u9694",
   "callout.lastListDesc": "\u30EA\u30B9\u30C8\u304C Callout \u306E\u6700\u5F8C\u306E\u8981\u7D20\u306E\u5834\u5408\u3001\u300C\u30EA\u30B9\u30C8\u5168\u4F53\u306E\u4E0B\u306E\u9593\u9694\u300D\u3092\u4E0A\u66F8\u304D\u3057\u307E\u3059\u3002",
-  "callout.image": "Callout \u5185\u306E\u753B\u50CF",
-  "callout.imageDesc": "Callout \u5185\u306E\u753B\u50CF\u306E\u30B5\u30A4\u30BA\u3068\u5916\u89B3\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
-  "callout.video": "Callout \u5185\u306E\u52D5\u753B",
-  "callout.videoDesc": "Callout \u5185\u306E\u57CB\u3081\u8FBC\u307F\u52D5\u753B\u306E\u30B5\u30A4\u30BA\u3068\u5916\u89B3\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
-  "callout.audio": "Callout \u5185\u306E\u97F3\u697D\u3068\u97F3\u58F0",
-  "callout.audioDesc": "Callout \u5185\u306E\u30ED\u30FC\u30AB\u30EB\u97F3\u58F0\u304A\u3088\u3073\u97F3\u697D\u30FB\u30DD\u30C3\u30C9\u30AD\u30E3\u30B9\u30C8\u30AB\u30FC\u30C9\u306E\u6700\u5927\u5E45\u3092\u8A2D\u5B9A\u3057\u307E\u3059\uFF08\u5143\u306E\u9AD8\u3055\u3068\u5916\u89B3\u306F\u7DAD\u6301\uFF09\u3002",
+  "callout.hr": "Callout \u5185\u306E\u6C34\u5E73\u7DDA",
+  "callout.hrDesc": "Callout \u5185\u306E\u6C34\u5E73\u7DDA\uFF08---\uFF09\u306E\u4E0A\u4E0B\u306E\u9593\u9694\u3002",
+  "callout.hrMarginTop": "\u6C34\u5E73\u7DDA\u306E\u4E0A\u306E\u9593\u9694",
+  "callout.hrMarginTopDesc": "\u6C34\u5E73\u7DDA\u3068\u305D\u306E\u4E0A\u306E\u5185\u5BB9\u3068\u306E\u8DDD\u96E2\u3002",
+  "callout.hrMarginBottom": "\u6C34\u5E73\u7DDA\u306E\u4E0B\u306E\u9593\u9694",
+  "callout.hrMarginBottomDesc": "\u6C34\u5E73\u7DDA\u3068\u305D\u306E\u4E0B\u306E\u5185\u5BB9\u3068\u306E\u8DDD\u96E2\u3002",
+  "callout.image": "Callout \u5185\u306E\u57CB\u3081\u8FBC\u307F\u30B3\u30F3\u30C6\u30F3\u30C4",
+  "callout.imageDesc": "Callout \u5185\u306E\u753B\u50CF\u3068\u6709\u52B9\u5316\u3057\u305F\u57CB\u3081\u8FBC\u307F\u30AB\u30FC\u30C9\u306E\u6700\u5927\u5E45\u3001\u89D2\u306E\u4E38\u307F\u3001\u4E0A\u4E0B\u306E\u9593\u9694\u3092\u307E\u3068\u3081\u3066\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
+  "callout.embedMarginTop": "\u5185\u90E8\u306E\u4E0A\u306E\u9593\u9694",
+  "callout.embedMarginTopDesc": "Callout \u5185\u306E\u753B\u50CF\u3084\u6709\u52B9\u5316\u3057\u305F\u57CB\u3081\u8FBC\u307F\u30AB\u30FC\u30C9\u3068\u305D\u306E\u4E0A\u306E\u5185\u5BB9\u3068\u306E\u8DDD\u96E2\u3002\u898B\u51FA\u3057\u76F4\u5F8C\u306E\u9593\u9694\u306F\u4E0A\u66F8\u304D\u3057\u307E\u305B\u3093\u3002",
+  "callout.embedMarginBottom": "\u5185\u90E8\u306E\u4E0B\u306E\u9593\u9694",
+  "callout.embedMarginBottomDesc": "Callout \u5185\u306E\u753B\u50CF\u3084\u6709\u52B9\u5316\u3057\u305F\u57CB\u3081\u8FBC\u307F\u30AB\u30FC\u30C9\u3068\u305D\u306E\u4E0B\u306E\u5185\u5BB9\u3068\u306E\u8DDD\u96E2\u3002",
+  "callout.lastEmbed": "\u672B\u5C3E\u306E\u57CB\u3081\u8FBC\u307F\u30B3\u30F3\u30C6\u30F3\u30C4\u306E\u4E0B\u306E\u9593\u9694",
+  "callout.lastEmbedDesc": "\u753B\u50CF\u307E\u305F\u306F\u6709\u52B9\u5316\u3055\u308C\u305F\u57CB\u3081\u8FBC\u307F\u30AB\u30FC\u30C9\u304C Callout \u306E\u6700\u5F8C\u306E\u8981\u7D20\u306E\u5834\u5408\u3001\u300C\u5185\u90E8\u306E\u4E0B\u306E\u9593\u9694\u300D\u3092\u4E0A\u66F8\u304D\u3057\u307E\u3059\u3002",
   "callout.table": "Callout \u5185\u306E\u8868",
   "callout.tableDesc": "Callout \u5185\u306E\u8868\u306E\u5185\u5074\u4F59\u767D\u3001\u67A0\u7DDA\u3001\u9593\u9694\u3002",
+  "callout.lastTable": "\u672B\u5C3E\u306E\u8868\u306E\u4E0B\u306E\u9593\u9694",
+  "callout.lastTableDesc": "\u8868\u304C Callout \u306E\u6700\u5F8C\u306E\u8981\u7D20\u306E\u5834\u5408\u3001\u300C\u8868\u306E\u4E0B\u306E\u9593\u9694\u300D\u3092\u4E0A\u66F8\u304D\u3057\u307E\u3059\u3002",
   "blockquote.bodyDesc": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF\u5185\u306E\u6BB5\u843D\u3068\u30EA\u30B9\u30C8\u306E\u66F8\u5F0F\u30FB\u9593\u9694\u3092\u500B\u5225\u306B\u8A2D\u5B9A\u3057\u307E\u3059\u3002\u30EA\u30B9\u30C8\u306F\u9805\u76EE\u3068\u30EA\u30B9\u30C8\u5168\u4F53\u306B\u5206\u3051\u3066\u8ABF\u6574\u3067\u304D\u307E\u3059\u3002",
   "blockquote.lineHeightDesc": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF\u5185\u306E\u672C\u6587\u306E\u884C\u306E\u9AD8\u3055\u3002\u901A\u5E38\u306E\u672C\u6587\u3068\u306F\u72EC\u7ACB\u3057\u3066\u3044\u307E\u3059\u3002",
   "blockquote.paragraphSpacingDesc": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF\u5185\u306E\u6BB5\u843D\u9593\u9694\u3002",
@@ -1231,50 +1209,24 @@ var translations3 = {
   "context.headingLineHeightDesc": "\u5185\u90E8\u306E\u898B\u51FA\u3057\u306E\u884C\u306E\u9AD8\u3055\u3002",
   "context.headingTopDesc": "\u5185\u90E8\u306E\u898B\u51FA\u3057\u306E\u4E0A\u306E\u9593\u9694\u3002",
   "context.headingBottomDesc": "\u5185\u90E8\u306E\u898B\u51FA\u3057\u306E\u4E0B\u306E\u9593\u9694\u3002",
-  "image.group": "\u672C\u6587\u306E\u753B\u50CF\u306E\u30B5\u30A4\u30BA\u3068\u5916\u89B3",
-  "image.groupDesc": "\u901A\u5E38\u306E\u672C\u6587\u306E\u753B\u50CF\u306E\u30B5\u30A4\u30BA\u3001\u89D2\u306E\u4E38\u307F\u3001\u67A0\u7DDA\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
-  "image.marginTop": "\u753B\u50CF\u306E\u4E0A\u90E8\u9593\u9694",
-  "image.marginBottom": "\u753B\u50CF\u306E\u4E0B\u90E8\u9593\u9694",
-  "image.marginTopEditDesc": "\u753B\u50CF\u306E\u4E0A\u5074\u306E\u4F59\u767D\u3002\u30BD\u30FC\u30B9\u5185\u306E\u7A7A\u884C\u306F\u300C\u672C\u6587 \u2192 \u7A7A\u884C\u306E\u9AD8\u3055\u300D\u3067\u8ABF\u6574\u3057\u307E\u3059\u3002",
-  "image.marginBottomEditDesc": "\u753B\u50CF\u306E\u4E0B\u5074\u306E\u4F59\u767D\u3002\u30BD\u30FC\u30B9\u5185\u306E\u7A7A\u884C\u306F\u300C\u672C\u6587 \u2192 \u7A7A\u884C\u306E\u9AD8\u3055\u300D\u3067\u8ABF\u6574\u3057\u307E\u3059\u3002",
-  "image.marginTopReadDesc": "\u672C\u6587\u306E\u753B\u50CF\u3092\u542B\u3080\u6BB5\u843D\u306E\u4E0A\u30DE\u30FC\u30B8\u30F3\u3002\u901A\u5E38\u306E\u6BB5\u843D\u306E\u4E0A\u30DE\u30FC\u30B8\u30F3\u306B\u4EE3\u308F\u3063\u3066\u9069\u7528\u3057\u307E\u3059\u3002",
-  "image.marginBottomReadDesc": "\u672C\u6587\u306E\u753B\u50CF\u3092\u542B\u3080\u6BB5\u843D\u306E\u4E0B\u30DE\u30FC\u30B8\u30F3\u3002\u901A\u5E38\u306E\u6BB5\u843D\u306E\u4E0B\u30DE\u30FC\u30B8\u30F3\u306B\u4EE3\u308F\u3063\u3066\u9069\u7528\u3057\u307E\u3059\u3002",
+  "image.group": "\u672C\u6587\u306E\u57CB\u3081\u8FBC\u307F\u30B3\u30F3\u30C6\u30F3\u30C4",
+  "image.groupDesc": "\u901A\u5E38\u306E\u672C\u6587\u306E\u753B\u50CF\u3068\u6709\u52B9\u5316\u3057\u305F\u57CB\u3081\u8FBC\u307F\u30AB\u30FC\u30C9\u306E\u30B5\u30A4\u30BA\u3001\u89D2\u306E\u4E38\u307F\u3001\u4E0A\u4E0B\u306E\u4F59\u767D\u3092\u307E\u3068\u3081\u3066\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
+  "image.marginTop": "\u4E0A\u90E8\u9593\u9694",
+  "image.marginBottom": "\u4E0B\u90E8\u9593\u9694",
+  "image.marginTopEditDesc": "\u57CB\u3081\u8FBC\u307F\u30B3\u30F3\u30C6\u30F3\u30C4\u306E\u4E0A\u5074\u306E\u4F59\u767D\u3002\u30BD\u30FC\u30B9\u5185\u306E\u7A7A\u884C\u306F\u300C\u672C\u6587 \u2192 \u7A7A\u884C\u306E\u9AD8\u3055\u300D\u3067\u8ABF\u6574\u3057\u307E\u3059\u3002",
+  "image.marginBottomEditDesc": "\u57CB\u3081\u8FBC\u307F\u30B3\u30F3\u30C6\u30F3\u30C4\u306E\u4E0B\u5074\u306E\u4F59\u767D\u3002\u30BD\u30FC\u30B9\u5185\u306E\u7A7A\u884C\u306F\u300C\u672C\u6587 \u2192 \u7A7A\u884C\u306E\u9AD8\u3055\u300D\u3067\u8ABF\u6574\u3057\u307E\u3059\u3002",
+  "image.marginTopReadDesc": "\u672C\u6587\u306E\u57CB\u3081\u8FBC\u307F\u30B3\u30F3\u30C6\u30F3\u30C4\u306E\u4E0A\u30DE\u30FC\u30B8\u30F3\u3002\u901A\u5E38\u306E\u6BB5\u843D\u306E\u4E0A\u30DE\u30FC\u30B8\u30F3\u306B\u4EE3\u308F\u3063\u3066\u9069\u7528\u3057\u307E\u3059\u3002",
+  "image.marginBottomReadDesc": "\u672C\u6587\u306E\u57CB\u3081\u8FBC\u307F\u30B3\u30F3\u30C6\u30F3\u30C4\u306E\u4E0B\u30DE\u30FC\u30B8\u30F3\u3002\u901A\u5E38\u306E\u6BB5\u843D\u306E\u4E0B\u30DE\u30FC\u30B8\u30F3\u306B\u4EE3\u308F\u3063\u3066\u9069\u7528\u3057\u307E\u3059\u3002",
   "image.maxWidth": "\u6700\u5927\u5E45",
-  "image.maxWidthDesc": "\u753B\u50CF\u3092\u542B\u3080\u9818\u57DF\u306B\u5BFE\u3059\u308B\u753B\u50CF\u306E\u6700\u5927\u5E45\u3002",
-  "image.radius": "\u753B\u50CF\u306E\u89D2\u306E\u4E38\u307F",
-  "image.radiusDesc": "\u753B\u50CF\u306E\u89D2\u306E\u534A\u5F84\u3002",
-  "image.border": "\u753B\u50CF\u306E\u67A0\u7DDA",
-  "image.borderDesc": "\u753B\u50CF\u306E\u67A0\u7DDA\u306E\u5E45\u3002",
-  "embeds.group": "\u30E1\u30C7\u30A3\u30A2\u3068\u57CB\u3081\u8FBC\u307F\u306E\u5207\u308A\u66FF\u3048",
+  "image.maxWidthDesc": "\u30B3\u30F3\u30C6\u30F3\u30C4\u9818\u57DF\u306B\u5BFE\u3059\u308B\u6700\u5927\u5E45\u3002\u30D7\u30E9\u30C3\u30C8\u30D5\u30A9\u30FC\u30E0\u4E0A\u9650\u3001\u56FA\u5B9A\u5E45\u30D7\u30EC\u30FC\u30E4\u30FC\u3001\u3088\u308A\u72ED\u3044\u72EC\u7ACB\u30AB\u30FC\u30C9\u306F\u5F15\u304D\u4F38\u3070\u3057\u307E\u305B\u3093\u3002",
+  "image.radius": "\u89D2\u306E\u4E38\u307F",
+  "image.radiusDesc": "\u753B\u50CF\u3068\u57CB\u3081\u8FBC\u307F\u30AB\u30FC\u30C9\u306E\u89D2\u306E\u534A\u5F84\u3002\u30AB\u30FC\u30C9\u5074\u306E\u30A4\u30F3\u30E9\u30A4\u30F3\u89D2\u4E38\uFF08Spotify \u306A\u3069\uFF09\u3084\u6A19\u6E96\u306E\u97F3\u58F0\u30D0\u30FC\u3092\u5C0A\u91CD\u3057\u30010 \u306B\u3059\u308B\u3068\u672A\u8A2D\u5B9A\u306E\u30AB\u30FC\u30C9\u306F\u5143\u306E\u5916\u89B3\u3092\u4FDD\u3061\u307E\u3059\uFF08\u753B\u50CF\u30FB\u52D5\u753B\u306F\u89D2\u4E38\u306A\u3057\u306B\u306A\u308A\u307E\u3059\uFF09\u3002",
+  "embeds.group": "\u57CB\u3081\u8FBC\u307F\u306E\u5207\u308A\u66FF\u3048",
   "embeds.groupDesc": "\u672C\u6587\u30FBCallout\u30FB\u898B\u51FA\u3057\u76F4\u5F8C\u306E\u9593\u9694\u306B\u308F\u305F\u308A\u3001\u30E1\u30C7\u30A3\u30A2\u30AB\u30FC\u30C9\u3068\u305D\u306E\u4ED6\u306E\u72EC\u7ACB\u57CB\u3081\u8FBC\u307F\u306E\u66F8\u5F0F\u3092\u500B\u5225\u306B\u5207\u308A\u66FF\u3048\u307E\u3059\u3002",
   "embeds.media": "\u52D5\u753B\u30FB\u97F3\u58F0\u30FB\u30ED\u30FC\u30AB\u30EB\u30E1\u30C7\u30A3\u30A2",
   "embeds.mediaDesc": "\u30ED\u30FC\u30AB\u30EB\u52D5\u753B\u30FB\u97F3\u58F0\u3001\u5916\u90E8\u52D5\u753B\u3001\u5BFE\u5FDC\u3059\u308B\u52D5\u753B\u30FB\u97F3\u697D\u30FB\u30DD\u30C3\u30C9\u30AD\u30E3\u30B9\u30C8\u57CB\u3081\u8FBC\u307F\u306E\u66F8\u5F0F\u3092\u6709\u52B9\u306B\u3057\u307E\u3059\u3002\u753B\u50CF\u306B\u306F\u5F71\u97FF\u3057\u307E\u305B\u3093\u3002",
-  "embeds.generic": "\u305D\u306E\u4ED6\u306E\u72EC\u7ACB\u57CB\u3081\u8FBC\u307F\u3092\u4E2D\u592E\u63C3\u3048",
-  "embeds.genericDesc": "\u5358\u72EC\u884C\u306E\u305D\u306E\u4ED6\u306E Web iframe\uFF08\u5730\u56F3\u30FB\u30AB\u30EC\u30F3\u30C0\u30FC\u30FB\u6295\u7A3F\u30FB\u6587\u66F8\u306A\u3069\uFF09\u306B\u4E2D\u592E\u63C3\u3048\u3068\u4E0A\u4E0B\u4F59\u767D\u3092\u9069\u7528\u3057\u3001\u72ED\u3044\u9818\u57DF\u3067\u306F\u307F\u51FA\u3055\u306A\u3044\u7BC4\u56F2\u306E\u307F\u7E2E\u5C0F\u3057\u307E\u3059\uFF08\u5143\u306E\u67A0\u7DDA\u3068\u89D2\u4E38\u306F\u7DAD\u6301\uFF09\u3002",
-  "video.group": "\u672C\u6587\u306E\u52D5\u753B\u306E\u30B5\u30A4\u30BA\u3068\u5916\u89B3",
-  "video.groupDesc": "\u901A\u5E38\u306E\u672C\u6587\u306E\u57CB\u3081\u8FBC\u307F\u52D5\u753B\u306E\u30B5\u30A4\u30BA\u3001\u89D2\u306E\u4E38\u307F\u3001\u67A0\u7DDA\u3001\u9593\u9694\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
-  "video.marginTop": "\u52D5\u753B\u306E\u4E0A\u90E8\u9593\u9694",
-  "video.marginBottom": "\u52D5\u753B\u306E\u4E0B\u90E8\u9593\u9694",
-  "video.marginTopEditDesc": "\u52D5\u753B\u306E\u4E0A\u5074\u306E\u4F59\u767D\u3002\u30BD\u30FC\u30B9\u5185\u306E\u7A7A\u884C\u306F\u300C\u672C\u6587 \u2192 \u7A7A\u884C\u306E\u9AD8\u3055\u300D\u3067\u8ABF\u6574\u3057\u307E\u3059\u3002",
-  "video.marginBottomEditDesc": "\u52D5\u753B\u306E\u4E0B\u5074\u306E\u4F59\u767D\u3002\u30BD\u30FC\u30B9\u5185\u306E\u7A7A\u884C\u306F\u300C\u672C\u6587 \u2192 \u7A7A\u884C\u306E\u9AD8\u3055\u300D\u3067\u8ABF\u6574\u3057\u307E\u3059\u3002",
-  "video.marginTopReadDesc": "\u672C\u6587\u306E\u52D5\u753B\u30D6\u30ED\u30C3\u30AF\u306E\u4E0A\u30DE\u30FC\u30B8\u30F3\u3002\u901A\u5E38\u306E\u6BB5\u843D\u306E\u4E0A\u30DE\u30FC\u30B8\u30F3\u306B\u4EE3\u308F\u3063\u3066\u9069\u7528\u3057\u307E\u3059\u3002",
-  "video.marginBottomReadDesc": "\u672C\u6587\u306E\u52D5\u753B\u30D6\u30ED\u30C3\u30AF\u306E\u4E0B\u30DE\u30FC\u30B8\u30F3\u3002\u901A\u5E38\u306E\u6BB5\u843D\u306E\u4E0B\u30DE\u30FC\u30B8\u30F3\u306B\u4EE3\u308F\u3063\u3066\u9069\u7528\u3057\u307E\u3059\u3002",
-  "video.maxWidth": "\u6700\u5927\u5E45",
-  "video.maxWidthDesc": "\u52D5\u753B\u3092\u542B\u3080\u9818\u57DF\u306B\u5BFE\u3059\u308B\u52D5\u753B\u306E\u6700\u5927\u5E45\u3002",
-  "video.radius": "\u52D5\u753B\u306E\u89D2\u306E\u4E38\u307F",
-  "video.radiusDesc": "\u52D5\u753B\u306E\u89D2\u306E\u534A\u5F84\u3002",
-  "video.border": "\u52D5\u753B\u306E\u67A0\u7DDA",
-  "video.borderDesc": "\u52D5\u753B\u306E\u67A0\u7DDA\u306E\u5E45\u3002",
-  "audio.group": "\u97F3\u697D\u30FB\u97F3\u58F0\u30AB\u30FC\u30C9",
-  "audio.groupDesc": "\u30ED\u30FC\u30AB\u30EB\u97F3\u58F0\u3084\u97F3\u697D\u30FB\u30DD\u30C3\u30C9\u30AD\u30E3\u30B9\u30C8\u30AB\u30FC\u30C9\u306E\u5E45\u3068\u4E0A\u4E0B\u4F59\u767D\u3092\u8A2D\u5B9A\u3057\u307E\u3059\uFF08\u5143\u306E\u9AD8\u3055\u3068\u5916\u89B3\u306F\u7DAD\u6301\uFF09\u3002\u305D\u306E\u4ED6\u306E\u72EC\u7ACB\u57CB\u3081\u8FBC\u307F\u3082\u4E0A\u4E0B\u4F59\u767D\u3092\u5171\u6709\u3057\u307E\u3059\u3002",
-  "audio.maxWidth": "\u6700\u5927\u5E45",
-  "audio.maxWidthDesc": "\u30EC\u30B9\u30DD\u30F3\u30B7\u30D6\u97F3\u697D\u30AB\u30FC\u30C9\u3068\u30ED\u30FC\u30AB\u30EB\u97F3\u58F0\u306E\u9818\u57DF\u306B\u5BFE\u3059\u308B\u6700\u5927\u5E45\u3002Apple Music \u306A\u3069\u306E\u4E0A\u9650\u3084\u56FA\u5B9A\u5E45\u30D7\u30EC\u30FC\u30E4\u30FC\u306E\u5236\u7D04\u306F\u7DAD\u6301\u3055\u308C\u307E\u3059\u3002",
-  "audio.marginTop": "\u30AB\u30FC\u30C9\u306E\u4E0A\u90E8\u9593\u9694",
-  "audio.marginBottom": "\u30AB\u30FC\u30C9\u306E\u4E0B\u90E8\u9593\u9694",
-  "audio.marginTopEditDesc": "\u97F3\u697D\u30FB\u97F3\u58F0\u307E\u305F\u306F\u6709\u52B9\u306A\u305D\u306E\u4ED6\u57CB\u3081\u8FBC\u307F\u30AB\u30FC\u30C9\u306E\u4E0A\u5074\u306E\u4F59\u767D\u3002\u30BD\u30FC\u30B9\u5185\u306E\u7A7A\u884C\u306F\u300C\u672C\u6587 \u2192 \u7A7A\u884C\u306E\u9AD8\u3055\u300D\u3067\u8ABF\u6574\u3057\u307E\u3059\u3002",
-  "audio.marginBottomEditDesc": "\u97F3\u697D\u30FB\u97F3\u58F0\u307E\u305F\u306F\u6709\u52B9\u306A\u305D\u306E\u4ED6\u57CB\u3081\u8FBC\u307F\u30AB\u30FC\u30C9\u306E\u4E0B\u5074\u306E\u4F59\u767D\u3002\u30BD\u30FC\u30B9\u5185\u306E\u7A7A\u884C\u306F\u300C\u672C\u6587 \u2192 \u7A7A\u884C\u306E\u9AD8\u3055\u300D\u3067\u8ABF\u6574\u3057\u307E\u3059\u3002",
-  "audio.marginTopReadDesc": "\u672C\u6587\u306E\u97F3\u697D\u30FB\u97F3\u58F0\u307E\u305F\u306F\u6709\u52B9\u306A\u305D\u306E\u4ED6\u57CB\u3081\u8FBC\u307F\u30AB\u30FC\u30C9\u306E\u4E0A\u30DE\u30FC\u30B8\u30F3\u3002\u901A\u5E38\u306E\u6BB5\u843D\u306E\u4E0A\u30DE\u30FC\u30B8\u30F3\u306B\u4EE3\u308F\u3063\u3066\u9069\u7528\u3057\u307E\u3059\u3002",
-  "audio.marginBottomReadDesc": "\u672C\u6587\u306E\u97F3\u697D\u30FB\u97F3\u58F0\u307E\u305F\u306F\u6709\u52B9\u306A\u305D\u306E\u4ED6\u57CB\u3081\u8FBC\u307F\u30AB\u30FC\u30C9\u306E\u4E0B\u30DE\u30FC\u30B8\u30F3\u3002\u901A\u5E38\u306E\u6BB5\u843D\u306E\u4E0B\u30DE\u30FC\u30B8\u30F3\u306B\u4EE3\u308F\u3063\u3066\u9069\u7528\u3057\u307E\u3059\u3002",
+  "embeds.generic": "\u305D\u306E\u4ED6\u306E\u72EC\u7ACB\u57CB\u3081\u8FBC\u307F\u306E\u66F8\u5F0F",
+  "embeds.genericDesc": "\u5358\u72EC\u884C\u306E\u305D\u306E\u4ED6\u306E Web iframe\uFF08\u5730\u56F3\u30FB\u30AB\u30EC\u30F3\u30C0\u30FC\u30FB\u6295\u7A3F\u30FB\u6587\u66F8\u306A\u3069\uFF09\u306E\u4E2D\u592E\u63C3\u3048\u3001\u6700\u5927\u5E45\u4E0A\u9650\u3001\u89D2\u306E\u4E38\u307F\u3001\u9593\u9694\u3092\u6709\u52B9\u306B\u3057\u307E\u3059\u3002",
   "mermaid.group": "\u56F3\u306E\u5E45\u306E\u81EA\u52D5\u8ABF\u6574",
   "mermaid.groupDesc": "SVG \u306E\u5143\u306E viewBox \u306E\u7E26\u6A2A\u6BD4\u306B\u57FA\u3065\u3044\u3066\u3001\u7E26\u9577\u306E\u56F3\u3068\u901A\u5E38\u30FB\u6A2A\u9577\u306E\u56F3\u3092\u533A\u5225\u3057\u307E\u3059\u3002",
   "mermaid.portraitWidth": "\u7E26\u9577\u306E\u56F3\u306E\u6700\u5927\u5E45",
@@ -1449,10 +1401,8 @@ var READ_TABLE = {
   spacingTopPx: 4,
   spacingBottomPx: 6
 };
-var EDIT_IMAGE = { maxWidthPct: 85, radiusPx: 8, borderPx: 2 };
-var READ_IMAGE = { maxWidthPct: 85, radiusPx: 8, borderPx: 2 };
-var EDIT_VIDEO = { maxWidthPct: 85, radiusPx: 8, borderPx: 2 };
-var READ_VIDEO = { maxWidthPct: 85, radiusPx: 8, borderPx: 2 };
+var EDIT_IMAGE = { maxWidthPct: 85, radiusPx: 8 };
+var READ_IMAGE = { maxWidthPct: 85, radiusPx: 8 };
 var EDIT_HEADINGS = {
   h1: { lineHeight: 1.4, topEm: 0.4, bottomEm: 4e-3, decorHeightPx: 20, decorOffsetPx: 0 },
   h2: { lineHeight: 1.4, topEm: 0.4, bottomEm: 4e-3, decorHeightPx: 19.5, decorOffsetPx: 0 },
@@ -1543,6 +1493,8 @@ var DEFAULT_SETTINGS = {
       paddingRightPx: 18,
       marginTopPx: 4,
       marginBottomPx: 2,
+      nestedMarginTopPx: 4,
+      nestedMarginBottomPx: 2,
       titleLineHeight: 1.4,
       titlePaddingTopEm: 0.15,
       titlePaddingBottomEm: 0.35,
@@ -1559,10 +1511,14 @@ var DEFAULT_SETTINGS = {
       listBlockStartEm: 0,
       listBlockEndEm: 0.2,
       lastListEndEm: 0,
+      hrMarginTopEm: 0.55,
+      hrMarginBottomEm: 0.6,
+      embedMarginTopPx: 12,
+      embedMarginBottomPx: 12,
+      lastEmbedEndPx: 6,
+      lastTableEndPx: 6,
       headings: EDIT_CALLOUT_HEADINGS,
       image: { ...EDIT_IMAGE },
-      video: { ...EDIT_VIDEO },
-      audio: { maxWidthPct: 85 },
       table: { ...EDIT_TABLE, cellPaddingPx: 8 }
     },
     blockquote: {
@@ -1576,8 +1532,6 @@ var DEFAULT_SETTINGS = {
       table: { ...EDIT_TABLE }
     },
     image: { ...EDIT_IMAGE, marginTopPx: 5, marginBottomPx: 10 },
-    video: { ...EDIT_VIDEO, marginTopPx: 5, marginBottomPx: 10 },
-    audio: { maxWidthPct: 85, marginTopPx: 5, marginBottomPx: 10 },
     embeds: { mediaEnabled: true, genericEnabled: false },
     mermaid: {
       portraitMaxWidthPct: 55,
@@ -1655,6 +1609,8 @@ var DEFAULT_SETTINGS = {
       paddingRightPx: 18,
       marginTopPx: 10,
       marginBottomPx: 9,
+      nestedMarginTopPx: 10,
+      nestedMarginBottomPx: 9,
       titleLineHeight: 1.4,
       titlePaddingTopEm: 0.25,
       titlePaddingBottomEm: 0.55,
@@ -1671,10 +1627,14 @@ var DEFAULT_SETTINGS = {
       listBlockStartEm: 0,
       listBlockEndEm: 0,
       lastListEndEm: 0,
+      hrMarginTopEm: 0.55,
+      hrMarginBottomEm: 0.6,
+      embedMarginTopPx: 12,
+      embedMarginBottomPx: 12,
+      lastEmbedEndPx: 6,
+      lastTableEndPx: 6,
       headings: READ_CALLOUT_HEADINGS,
       image: { ...READ_IMAGE },
-      video: { ...READ_VIDEO },
-      audio: { maxWidthPct: 85 },
       table: { ...READ_TABLE }
     },
     blockquote: {
@@ -1688,8 +1648,6 @@ var DEFAULT_SETTINGS = {
       table: { ...READ_TABLE }
     },
     image: { ...READ_IMAGE, marginTopPx: 0, marginBottomPx: 10 },
-    video: { ...READ_VIDEO, marginTopPx: 0, marginBottomPx: 10 },
-    audio: { maxWidthPct: 85, marginTopPx: 8, marginBottomPx: 10 },
     embeds: { mediaEnabled: true, genericEnabled: false },
     mermaid: {
       portraitMaxWidthPct: 55,
@@ -1848,6 +1806,27 @@ function migrateSettings(candidate) {
   }
   if (source.schemaVersion === 2) {
     source = migrateV2ToV3(source);
+  }
+  for (const mode of MODE_KEYS) {
+    const record = source[mode];
+    if (!record || typeof record !== "object" || !("callout" in record)) continue;
+    if (!record.callout || typeof record.callout !== "object") continue;
+    const callout = record.callout;
+    if (!Number.isFinite(callout.nestedMarginTopPx) && Number.isFinite(callout.marginTopPx)) {
+      callout.nestedMarginTopPx = callout.marginTopPx;
+    }
+    if (!Number.isFinite(callout.nestedMarginBottomPx) && Number.isFinite(callout.marginBottomPx)) {
+      callout.nestedMarginBottomPx = callout.marginBottomPx;
+    }
+    if (Number.isFinite(callout.embedGapPx)) {
+      if (!Number.isFinite(callout.embedMarginTopPx)) callout.embedMarginTopPx = callout.embedGapPx;
+      if (!Number.isFinite(callout.embedMarginBottomPx)) callout.embedMarginBottomPx = callout.embedGapPx;
+    }
+    if (Number.isFinite(callout.lastTableEndPx)) continue;
+    const table = callout.table;
+    if (table && typeof table === "object" && "spacingBottomPx" in table && Number.isFinite(table.spacingBottomPx)) {
+      callout.lastTableEndPx = table.spacingBottomPx;
+    }
   }
   return source;
 }
@@ -2108,6 +2087,8 @@ var SettingsCatalog = class {
     this.addNumber(appearanceCard, ["callout", "radiusPx"], this.t("callout.radius"), this.t("callout.radiusDesc"));
     this.addNumber(appearanceCard, ["callout", "marginTopPx"], this.t("callout.marginTop"), this.t("callout.marginTopDesc"));
     this.addNumber(appearanceCard, ["callout", "marginBottomPx"], this.t("callout.marginBottom"), this.t("callout.marginBottomDesc"));
+    this.addNumber(appearanceCard, ["callout", "nestedMarginTopPx"], this.t("callout.nestedMarginTop"), this.t("callout.nestedMarginTopDesc"));
+    this.addNumber(appearanceCard, ["callout", "nestedMarginBottomPx"], this.t("callout.nestedMarginBottom"), this.t("callout.nestedMarginBottomDesc"));
     const paddingCard = this.addGroup(content, this.t("callout.padding"), this.t("callout.paddingDesc"));
     this.addNumber(paddingCard, ["callout", "paddingTopPx"], this.t("callout.paddingTop"), this.t("callout.paddingTopDesc"));
     this.addNumber(paddingCard, ["callout", "paddingBottomPx"], this.t("callout.paddingBottom"), this.t("callout.paddingBottomDesc"));
@@ -2132,10 +2113,12 @@ var SettingsCatalog = class {
     this.addNumber(bodyCard, ["callout", "listBlockStartEm"], this.t("list.blockTop"), this.t("callout.listBlockTopDesc"));
     this.addNumber(bodyCard, ["callout", "listBlockEndEm"], this.t("list.blockBottom"), this.t("callout.listBlockBottomDesc"));
     this.addNumber(bodyCard, ["callout", "lastListEndEm"], this.t("callout.lastList"), this.t("callout.lastListDesc"));
-    this.renderImageFields(content, ["callout", "image"], this.t("callout.image"), this.t("callout.imageDesc"));
-    this.renderVideoFields(content, ["callout", "video"], this.t("callout.video"), this.t("callout.videoDesc"));
-    this.renderAudioFields(content, ["callout", "audio"], this.t("callout.audio"), this.t("callout.audioDesc"));
-    this.renderTableFields(content, ["callout", "table"], this.t("callout.table"), this.t("callout.tableDesc"));
+    const hrCard = this.addGroup(content, this.t("callout.hr"), this.t("callout.hrDesc"));
+    this.addNumber(hrCard, ["callout", "hrMarginTopEm"], this.t("callout.hrMarginTop"), this.t("callout.hrMarginTopDesc"));
+    this.addNumber(hrCard, ["callout", "hrMarginBottomEm"], this.t("callout.hrMarginBottom"), this.t("callout.hrMarginBottomDesc"));
+    this.renderCalloutEmbedFields(content);
+    const calloutTableCard = this.renderTableFields(content, ["callout", "table"], this.t("callout.table"), this.t("callout.tableDesc"));
+    this.addNumber(calloutTableCard, ["callout", "lastTableEndPx"], this.t("callout.lastTable"), this.t("callout.lastTableDesc"), { min: -64 });
     this.renderContextHeadings(content, "callout", this.mode === "read");
   }
   renderBlockquoteSection(container) {
@@ -2173,36 +2156,21 @@ var SettingsCatalog = class {
     const embedsCard = this.addGroup(content, this.t("embeds.group"), this.t("embeds.groupDesc"));
     this.addToggle(embedsCard, "mediaEnabled", this.t("embeds.media"), this.t("embeds.mediaDesc"));
     this.addToggle(embedsCard, "genericEnabled", this.t("embeds.generic"), this.t("embeds.genericDesc"));
-    this.renderVideoFields(content, ["video"], this.t("video.group"), this.t("video.groupDesc"));
-    this.renderAudioFields(content, ["audio"], this.t("audio.group"), this.t("audio.groupDesc"));
+  }
+  renderCalloutEmbedFields(container) {
+    const card = this.addGroup(container, this.t("callout.image"), this.t("callout.imageDesc"));
+    this.addNumber(card, ["callout", "image", "maxWidthPct"], this.t("image.maxWidth"), this.t("image.maxWidthDesc"));
+    this.addNumber(card, ["callout", "image", "radiusPx"], this.t("image.radius"), this.t("image.radiusDesc"));
+    this.addNumber(card, ["callout", "embedMarginTopPx"], this.t("callout.embedMarginTop"), this.t("callout.embedMarginTopDesc"));
+    this.addNumber(card, ["callout", "embedMarginBottomPx"], this.t("callout.embedMarginBottom"), this.t("callout.embedMarginBottomDesc"));
+    this.addNumber(card, ["callout", "lastEmbedEndPx"], this.t("callout.lastEmbed"), this.t("callout.lastEmbedDesc"), { min: -64 });
   }
   renderImageFields(container, prefix, label, description) {
     const card = this.addGroup(container, label, description);
     this.addNumber(card, [...prefix, "maxWidthPct"], this.t("image.maxWidth"), this.t("image.maxWidthDesc"));
     this.addNumber(card, [...prefix, "radiusPx"], this.t("image.radius"), this.t("image.radiusDesc"));
-    this.addNumber(card, [...prefix, "borderPx"], this.t("image.border"), this.t("image.borderDesc"));
-    if (prefix.length === 1 && prefix[0] === "image") {
-      this.addNumber(card, [...prefix, "marginTopPx"], this.t("image.marginTop"), this.t(this.mode === "edit" ? "image.marginTopEditDesc" : "image.marginTopReadDesc"), { min: 0 });
-      this.addNumber(card, [...prefix, "marginBottomPx"], this.t("image.marginBottom"), this.t(this.mode === "edit" ? "image.marginBottomEditDesc" : "image.marginBottomReadDesc"), { min: 0 });
-    }
-  }
-  renderVideoFields(container, prefix, label, description) {
-    const card = this.addGroup(container, label, description);
-    this.addNumber(card, [...prefix, "maxWidthPct"], this.t("video.maxWidth"), this.t("video.maxWidthDesc"));
-    this.addNumber(card, [...prefix, "radiusPx"], this.t("video.radius"), this.t("video.radiusDesc"));
-    this.addNumber(card, [...prefix, "borderPx"], this.t("video.border"), this.t("video.borderDesc"));
-    if (prefix.length === 1 && prefix[0] === "video") {
-      this.addNumber(card, [...prefix, "marginTopPx"], this.t("video.marginTop"), this.t(this.mode === "edit" ? "video.marginTopEditDesc" : "video.marginTopReadDesc"), { min: 0 });
-      this.addNumber(card, [...prefix, "marginBottomPx"], this.t("video.marginBottom"), this.t(this.mode === "edit" ? "video.marginBottomEditDesc" : "video.marginBottomReadDesc"), { min: 0 });
-    }
-  }
-  renderAudioFields(container, prefix, label, description) {
-    const card = this.addGroup(container, label, description);
-    this.addNumber(card, [...prefix, "maxWidthPct"], this.t("audio.maxWidth"), this.t("audio.maxWidthDesc"));
-    if (prefix.length === 1 && prefix[0] === "audio") {
-      this.addNumber(card, [...prefix, "marginTopPx"], this.t("audio.marginTop"), this.t(this.mode === "edit" ? "audio.marginTopEditDesc" : "audio.marginTopReadDesc"), { min: 0 });
-      this.addNumber(card, [...prefix, "marginBottomPx"], this.t("audio.marginBottom"), this.t(this.mode === "edit" ? "audio.marginBottomEditDesc" : "audio.marginBottomReadDesc"), { min: 0 });
-    }
+    this.addNumber(card, [...prefix, "marginTopPx"], this.t("image.marginTop"), this.t(this.mode === "edit" ? "image.marginTopEditDesc" : "image.marginTopReadDesc"), { min: 0 });
+    this.addNumber(card, [...prefix, "marginBottomPx"], this.t("image.marginBottom"), this.t(this.mode === "edit" ? "image.marginBottomEditDesc" : "image.marginBottomReadDesc"), { min: 0 });
   }
   renderMermaidSection(container) {
     const content = container;
@@ -2238,6 +2206,7 @@ var SettingsCatalog = class {
     this.addNumber(card, [...prefix, "radiusPx"], this.t("table.radius"), this.t("table.radiusDesc"));
     this.addNumber(card, [...prefix, "spacingTopPx"], this.t("table.top"), this.t("table.topDesc"));
     this.addNumber(card, [...prefix, "spacingBottomPx"], this.t("table.bottom"), this.t("table.bottomDesc"));
+    return card;
   }
   renderCodeBlockSection(container) {
     const content = container;
@@ -2544,15 +2513,9 @@ var RefinedLayoutSettingTab = class extends import_obsidian2.PluginSettingTab {
     if (Boolean(field.disabled) || !this.plugin.settings[mode].modules[tab.module]) {
       return true;
     }
-    const { mediaEnabled, genericEnabled } = this.plugin.settings[mode].embeds;
     const [root, second, third] = field.path;
-    if (root === "video" || root === "callout" && (second === "video" || second === "audio")) {
-      return !mediaEnabled;
-    }
-    if (root === "audio") {
-      return second === "maxWidthPct" ? !mediaEnabled : !mediaEnabled && !genericEnabled;
-    }
     if (root === "headingGap" && (third === "videoEm" || third === "videoPx")) {
+      const { mediaEnabled, genericEnabled } = this.plugin.settings[mode].embeds;
       return second === "blockquote" ? !mediaEnabled : !mediaEnabled && !genericEnabled;
     }
     return false;
@@ -3069,11 +3032,38 @@ var EDIT_LINE = ".cm-content > .cm-line:not(.HyperMD-header, .HyperMD-list-line,
 var INLINE_HTML = `${EDIT_LINE} > .cm-html-embed`;
 var EXCLUDED_CLASSES = new Set(EXCLUDED3.split(", ").filter((selector) => selector.startsWith(".")).map((selector) => selector.slice(1)));
 var HIDDEN = '[hidden], [aria-hidden="true"]';
+var MEDIA_WRAPPER = ".cm-html-embed > div, .el-div > div";
+var BLOCK_HTML = ".cm-content > div.cm-html-embed.cm-embed-block";
+var ACTION_CLASS = /(?:^|\s)(?:embed-actions|embed-action|edit-block-button|clickable-icon)(?:\s|$)/;
+function ignorableNode(node) {
+  return node.nodeType === Node.COMMENT_NODE || node.nodeType === Node.TEXT_NODE && !node.textContent?.trim();
+}
+function isIconOnlyControl(button) {
+  if (button.matches("iframe, audio, video, img, p")) return false;
+  for (const node of button.childNodes) {
+    if (ignorableNode(node)) continue;
+    if (node.nodeType !== Node.ELEMENT_NODE || node.tagName.toLowerCase() !== "svg") return false;
+  }
+  return true;
+}
+function isBlockEmbedChrome(parent, el) {
+  if (!parent.matches(BLOCK_HTML) || !parent.closest(EDIT_VIEW)) return false;
+  if (!el.matches("div.embed-actions")) return el.matches(".edit-block-button") && isIconOnlyControl(el);
+  for (const node of el.childNodes) {
+    if (ignorableNode(node)) continue;
+    if (node.nodeType !== Node.ELEMENT_NODE) return false;
+    const button = node;
+    if (!button.matches(".embed-action, .edit-block-button, .clickable-icon") || !isIconOnlyControl(button)) return false;
+  }
+  return true;
+}
 function onlyContent(parent, child, allowBuffers = true) {
   for (const node of parent.childNodes) {
-    if (node === child || node.nodeType === Node.COMMENT_NODE) continue;
-    if (node.nodeType === Node.TEXT_NODE && !node.textContent?.trim()) continue;
-    if (allowBuffers && node.nodeType === Node.ELEMENT_NODE && node.matches('img.cm-widgetBuffer[aria-hidden="true"]')) continue;
+    if (node === child || ignorableNode(node)) continue;
+    if (node.nodeType !== Node.ELEMENT_NODE) return false;
+    const sibling = node;
+    if (allowBuffers && sibling.matches('img.cm-widgetBuffer[aria-hidden="true"]')) continue;
+    if (isBlockEmbedChrome(parent, sibling)) continue;
     return false;
   }
   return true;
@@ -3117,8 +3107,9 @@ function supportedSlot(element, kind, iframe) {
   if (!parent) return false;
   const edit = element.closest(NOTE_VIEWS)?.matches(EDIT_VIEW) === true;
   const outer = parent.parentElement;
-  if (parent.matches(".cm-html-embed > div, .el-div > div")) {
-    if (!iframe || kind === "generic" || !mediaWrapper(parent, element, edit)) return false;
+  if (parent.matches(MEDIA_WRAPPER)) {
+    if (kind === "generic" || !iframe && !element.matches("audio[controls]")) return false;
+    if (!mediaWrapper(parent, element, edit)) return false;
   } else if (edit && parent.matches(".cm-line > .cm-html-embed")) {
     return independentInlineHtml(parent, element) && visiblePlayer(element);
   } else if (edit && parent.matches("p") && outer?.matches(".cm-line > .cm-html-embed")) {
@@ -3202,9 +3193,11 @@ var VideoEmbedClassifier = class {
         if (!target) continue;
         if (record.attributeName === "class") {
           if (!target.closest(NOTE_VIEWS)) continue;
-          if (target.matches(TARGETS) || target.matches(".cm-html-embed > div, .el-div > div")) {
+          const host = target.parentElement?.closest(".cm-html-embed");
+          if (host && (target.matches(".cm-html-embed > div") || ACTION_CLASS.test(target.classList.value) || ACTION_CLASS.test(record.oldValue ?? ""))) blocks.add(host);
+          if (target.matches(TARGETS) || target.matches(".el-div > div")) {
             blocks.add(target.closest(".audio-embed") ?? target);
-          } else if ((target.matches(`${EXCLUDED3}, .cm-line, .callout, .callout-content, .cm-line > .cm-html-embed, .cm-html-embed > p`) || record.oldValue?.split(/\s+/).some((name) => EXCLUDED_CLASSES.has(name) || name === "cm-html-embed" || name === "cm-line")) && target.querySelector(TARGETS)) {
+          } else if ((target.matches(`${EXCLUDED3}, .cm-line, .callout, .callout-content, .cm-line > .cm-html-embed, .cm-html-embed > p, ${BLOCK_HTML}`) || record.oldValue?.split(/\s+/).some((name) => EXCLUDED_CLASSES.has(name) || name === "cm-html-embed" || name === "cm-line" || name === "cm-embed-block" && target.matches(".cm-content > .cm-html-embed"))) && target.querySelector(TARGETS)) {
             blocks.add(target);
           }
           continue;
@@ -3226,12 +3219,11 @@ var VideoEmbedClassifier = class {
             if (node.nodeType === Node.ELEMENT_NODE) blocks.add(node);
           }
         }
-        if (record.type === "characterData" && !target.querySelector(TARGETS)) continue;
         if (target.matches(MULTI_BLOCK)) {
           for (const child of target.querySelectorAll(":scope > :is(iframe, audio, .audio-embed)")) targets.add(child);
         } else {
           const block = target.closest(BLOCKS);
-          if (block) blocks.add(block);
+          if (block && (record.type !== "characterData" || block.querySelector(TARGETS))) blocks.add(block);
         }
       }
       for (const block of blocks) collect(block);
@@ -3261,16 +3253,16 @@ var VideoEmbedClassifier = class {
       if (element.tagName === "IFRAME") {
         const kind = eligible ? iframeKind(element) : null;
         changed = markFrame(element, kind);
-        const parent = element.parentElement;
-        if (parent?.matches(".cm-html-embed > div, .el-div > div")) wrappers.add(parent);
       } else if (element.matches(`audio, .audio-embed, [${AUDIO}]`)) {
         changed = attribute(element, AUDIO, eligible && nativePlayer(element) ? "" : null);
       }
+      const parent = element.parentElement;
+      if (parent?.matches(MEDIA_WRAPPER) && element.matches("iframe, audio")) wrappers.add(parent);
       if (changed && view && view.matches(EDIT_VIEW)) measure = true;
     }
     for (const wrapper of wrappers) {
-      const mediaIframe = wrapper.querySelector(`:scope > iframe[${VIDEO_EMBED_ATTRIBUTE}], :scope > iframe[${KIND}]:not([${KIND}="generic"])`);
-      const active = mediaIframe && mediaWrapper(wrapper, mediaIframe, !!wrapper.closest(EDIT_VIEW));
+      const mediaNode = wrapper.querySelector(`:scope > iframe[${VIDEO_EMBED_ATTRIBUTE}], :scope > iframe[${KIND}]:not([${KIND}="generic"]), :scope > audio[${AUDIO}]`);
+      const active = mediaNode && mediaWrapper(wrapper, mediaNode, !!wrapper.closest(EDIT_VIEW));
       if (attribute(wrapper, WRAPPER, active ? "media" : null) && wrapper.closest(EDIT_VIEW)) measure = true;
     }
     if (measure && this.requestMeasure && this.measureFrame === null) {
@@ -3458,8 +3450,6 @@ var RefinedLayoutPlugin = class extends import_obsidian4.Plugin {
       this.settings[mode].headingDecoration.firstHeadingPaddingTopPx = defaults[mode].headingDecoration.firstHeadingPaddingTopPx;
     } else if (section === "image") {
       this.settings[mode].image = defaults[mode].image;
-      this.settings[mode].video = defaults[mode].video;
-      this.settings[mode].audio = defaults[mode].audio;
       this.settings[mode].embeds = defaults[mode].embeds;
     } else {
       this.settings[mode][section] = structuredClone(defaults[mode][section]);
@@ -3536,12 +3526,14 @@ var RefinedLayoutPlugin = class extends import_obsidian4.Plugin {
     }
     this.appliedModuleClasses.clear();
     for (const mode of ["edit", "read"]) {
-      const { modules, embeds } = this.settings[mode];
+      const { modules, embeds, image, callout } = this.settings[mode];
       for (const module2 of MODULE_KEYS) {
         if (modules[module2]) this.appliedModuleClasses.add(`rl-${mode}-${toKebabCase(module2)}`);
       }
       if (embeds.mediaEnabled) this.appliedModuleClasses.add(`rl-${mode}-media`);
       if (embeds.genericEnabled) this.appliedModuleClasses.add(`rl-${mode}-generic-embeds`);
+      if (image.radiusPx > 0) this.appliedModuleClasses.add(`rl-${mode}-image-radius`);
+      if (callout.image.radiusPx > 0) this.appliedModuleClasses.add(`rl-${mode}-callout-image-radius`);
     }
     for (const className of this.appliedModuleClasses) body.classList.add(className);
     const variables = /* @__PURE__ */ new Map();

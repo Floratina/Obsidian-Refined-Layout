@@ -7,39 +7,58 @@
     --rl-edit-body-line-height: 1.7;
     --rl-edit-body-empty-line-height-em: 0.45em;
     --rl-edit-image-max-width-pct: 85%;
-    --rl-edit-image-radius-px: 8px;
-    --rl-edit-image-border-px: 2px;
-    --rl-edit-image-margin-top-px: 5px;
-    --rl-edit-image-margin-bottom-px: 10px;
-    --rl-edit-video-max-width-pct: 85%;
-    --rl-edit-video-radius-px: 10px;
-    --rl-edit-video-border-px: 2px;
-    --rl-edit-video-margin-top-px: 12px;
-    --rl-edit-video-margin-bottom-px: 18px;
-    --rl-edit-callout-video-max-width-pct: 70%;
-    --rl-edit-callout-video-radius-px: 12px;
-    --rl-edit-callout-video-border-px: 3px;
-    --rl-edit-audio-max-width-pct: 85%;
-    --rl-edit-audio-margin-top-px: 10px;
-    --rl-edit-audio-margin-bottom-px: 16px;
-    --rl-edit-callout-audio-max-width-pct: 75%;
+    --rl-edit-image-radius-px: 10px;
+    --rl-edit-image-margin-top-px: 12px;
+    --rl-edit-image-margin-bottom-px: 18px;
+    --rl-edit-callout-margin-top-px: 4px;
+    --rl-edit-callout-margin-bottom-px: 2px;
+    --rl-edit-callout-nested-margin-top-px: 4px;
+    --rl-edit-callout-nested-margin-bottom-px: 2px;
+    --rl-edit-heading-gap-callout-callout-px: 16px;
+    --rl-edit-callout-paragraph-spacing-em: 0.33em;
+    --rl-edit-callout-hr-margin-top-em: 0.55em;
+    --rl-edit-callout-hr-margin-bottom-em: 0.5em;
+    --rl-edit-callout-embed-margin-top-px: 14px;
+    --rl-edit-callout-embed-margin-bottom-px: 14px;
+    --rl-edit-callout-last-embed-end-px: 0px;
+    --rl-edit-callout-last-table-end-px: 6px;
+    --rl-edit-callout-table-spacing-bottom-px: 6px;
+    --rl-edit-table-spacing-bottom-px: 11px;
+    --rl-edit-blockquote-table-spacing-bottom-px: 13px;
+    --rl-edit-heading-gap-callout-video-px: 2px;
+    --rl-edit-callout-headings-h3-bottom-em: 0em;
+    --rl-edit-callout-image-max-width-pct: 70%;
+    --rl-edit-callout-image-radius-px: 9px;
+    --rl-edit-heading-gap-callout-image-px: 5px;
     --rl-edit-heading-gap-body-empty-line-em: 0.25em;
     --rl-edit-heading-gap-body-paragraph-em: 0.3em;
     --rl-edit-heading-gap-body-video-em: 2em;
     --rl-read-body-line-height: 1.735;
     --rl-read-body-paragraph-spacing-em: 0.5em;
-    --rl-read-video-max-width-pct: 80%;
-    --rl-read-video-radius-px: 14px;
-    --rl-read-video-border-px: 4px;
-    --rl-read-video-margin-top-px: 16px;
-    --rl-read-video-margin-bottom-px: 24px;
-    --rl-read-callout-video-max-width-pct: 65%;
-    --rl-read-callout-video-radius-px: 6px;
-    --rl-read-callout-video-border-px: 1px;
-    --rl-read-audio-max-width-pct: 85%;
-    --rl-read-audio-margin-top-px: 14px;
-    --rl-read-audio-margin-bottom-px: 20px;
-    --rl-read-callout-audio-max-width-pct: 70%;
+    --rl-read-image-max-width-pct: 80%;
+    --rl-read-image-radius-px: 14px;
+    --rl-read-image-margin-top-px: 16px;
+    --rl-read-image-margin-bottom-px: 24px;
+    --rl-read-callout-margin-top-px: 10px;
+    --rl-read-callout-margin-bottom-px: 9px;
+    --rl-read-callout-nested-margin-top-px: 10px;
+    --rl-read-callout-nested-margin-bottom-px: 9px;
+    --rl-read-heading-gap-callout-callout-px: 18px;
+    --rl-read-callout-paragraph-spacing-em: 0.51em;
+    --rl-read-callout-hr-margin-top-em: 0.55em;
+    --rl-read-callout-hr-margin-bottom-em: 0.5em;
+    --rl-read-callout-embed-margin-top-px: 18px;
+    --rl-read-callout-embed-margin-bottom-px: 18px;
+    --rl-read-callout-last-embed-end-px: 0px;
+    --rl-read-callout-last-table-end-px: 6px;
+    --rl-read-callout-table-spacing-bottom-px: 6px;
+    --rl-read-table-spacing-bottom-px: 15px;
+    --rl-read-blockquote-table-spacing-bottom-px: 17px;
+    --rl-read-heading-gap-callout-video-px: 3px;
+    --rl-read-callout-headings-h3-bottom-px: 0px;
+    --rl-read-callout-image-max-width-pct: 68%;
+    --rl-read-callout-image-radius-px: 10px;
+    --rl-read-heading-gap-callout-image-px: 6px;
     --rl-read-heading-gap-body-paragraph-em: 0.25em;
     --rl-read-heading-gap-body-video-em: 1.5em;
     --background-modifier-border: rgb(128, 128, 128);
@@ -53,6 +72,10 @@
   }
   .callout-content {
     width: 600px;
+  }
+  /* Disabled inline frames should not add a baseline descender to the measured gap. */
+  .spacing-fixture iframe {
+    vertical-align: top;
   }
   .cm-widgetBuffer {
     display: inline !important;
@@ -76,6 +99,9 @@
     height: 720px;
     background: #111;
   }
+  .cm-embed-block > :is(.embed-actions, .edit-block-button) {
+    position: absolute;
+  }
   .side-by-side {
     display: flex;
     gap: 8px;
@@ -87,7 +113,7 @@
     padding-bottom: 9px;
   }
 </style>
-<body class="refined-layout-enabled rl-edit-body rl-edit-images rl-edit-media rl-edit-callouts rl-edit-heading-gaps rl-read-body rl-read-images rl-read-media rl-read-callouts rl-read-heading-gaps">
+<body class="refined-layout-enabled rl-edit-body rl-edit-images rl-edit-media rl-edit-image-radius rl-edit-callouts rl-edit-callout-image-radius rl-edit-heading-gaps rl-edit-tables rl-edit-blockquotes rl-read-body rl-read-images rl-read-media rl-read-image-radius rl-read-callouts rl-read-callout-image-radius rl-read-heading-gaps rl-read-tables rl-read-blockquotes">
   <div class="markdown-source-view mod-cm6">
     <div id="edit-content" class="cm-content">
       <div id="edit-blank-before" class="cm-line"><br></div>
@@ -115,21 +141,55 @@
       <div id="edit-apple-block" class="cm-embed-block cm-html-embed markdown-rendered" contenteditable="false"><iframe id="edit-apple-iframe" allow="autoplay *; encrypted-media *;" frameborder="0" height="150" style="width:100%;max-width:660px;overflow:hidden;background:transparent;" src="https://embed.music.apple.com/jp/album/symphony-feat-zara-larsson/1210094024?i=1210094302"></iframe></div>
 
       <!-- Real-world web-clipped Tailwind div wrapper around Spotify track (plain block in Obsidian) -->
-      <div id="edit-spotify-div-block" class="cm-embed-block cm-html-embed markdown-rendered" contenteditable="false"><div id="edit-spotify-wrapper" class="flex place-content-center"><iframe id="edit-spotify-div-iframe" src="https://open.spotify.com/embed?uri=spotify%3Atrack%3A1Ue16ILTkrqDkysEcwSEOy" width="300" height="380" frameborder="0" style="border-radius: 12px;" allowtransparency="true" allow="encrypted-media"></iframe></div></div>
+      <div id="edit-spotify-div-block" class="cm-html-embed cm-embed-block" tabindex="-1" contenteditable="false">
+        <div id="edit-spotify-wrapper" class="flex place-content-center"><iframe id="edit-spotify-div-iframe" src="https://open.spotify.com/embed?uri=spotify%3Atrack%3A1Ue16ILTkrqDkysEcwSEOy" width="300" height="380" frameborder="0" style="border-radius: 12px;" allow="encrypted-media"></iframe></div>
+        <div class="embed-actions"><div class="embed-action edit-block-button" aria-label="Edit this block"><svg width="16" height="16"><path d="M2 14L14 2"/></svg></div></div>
+      </div>
+      <div class="cm-html-embed cm-embed-block" tabindex="-1" contenteditable="false">
+        <audio id="edit-bare" controls=""></audio>
+        <div class="embed-actions"><div class="embed-action edit-block-button" aria-label="Edit this block"><svg width="16" height="16"></svg></div></div>
+      </div>
+      <div class="cm-html-embed cm-embed-block" tabindex="-1" contenteditable="false">
+        <div><audio id="edit-wrapped" controls></audio></div>
+        <div class="embed-actions"><div class="clickable-icon"><svg width="16" height="16"></svg></div></div>
+      </div>
+      <div class="cm-html-embed cm-embed-block" tabindex="-1" contenteditable="false">
+        <p><audio id="edit-p-audio" controls></audio></p>
+        <div class="embed-actions"><div class="embed-action"><svg width="16" height="16"></svg></div></div>
+      </div>
+      <div class="cm-html-embed cm-embed-block" tabindex="-1" contenteditable="false">
+        <audio id="edit-legacy" controls></audio>
+        <div class="edit-block-button" aria-label="编辑此块"><svg width="16" height="16"></svg></div>
+      </div>
+      <div class="cm-html-embed cm-embed-block" tabindex="-1" contenteditable="false">
+        <div><iframe id="edit-wrapped-yt" src="https://www.youtube.com/embed/Block" width="640" height="360"></iframe></div>
+        <div class="embed-actions"><div class="embed-action edit-block-button"><svg width="16" height="16"></svg></div></div>
+      </div>
+      <div class="cm-html-embed cm-embed-block" tabindex="-1" contenteditable="false">
+        <p><iframe id="edit-p-music" src="https://open.spotify.com/embed/track/Block" width="300" height="152"></iframe></p>
+        <div class="embed-actions"><div class="embed-action edit-block-button"><svg width="16" height="16"></svg></div></div>
+      </div>
+      <div class="cm-html-embed cm-embed-block"><div class="side-by-side"><audio id="flex-audio" controls></audio></div></div>
+      <div class="cm-html-embed cm-embed-block"><div><iframe id="wrapped-web" src="https://example.org/card"></iframe></div></div>
+      <div class="cm-html-embed cm-embed-block"><div><audio id="no-controls"></audio></div></div>
 
       <!-- Single-child real display:flex wrapper (conservatively left untouched) -->
       <div class="cm-embed-block cm-html-embed markdown-rendered" contenteditable="false"><div id="edit-real-flex-single" class="side-by-side"><iframe id="edit-real-flex-spotify" src="https://open.spotify.com/embed/track/SingleFlex1" width="300" height="152"></iframe></div></div>
 
       <!-- Fixed-width NetEase player + capped fixed player -->
-      <div id="edit-netease-block" class="cm-embed-block cm-html-embed markdown-rendered" contenteditable="false"><iframe id="edit-netease-iframe" src="//music.163.com/outchain/player?type=2&id=12345" width="330" height="86" frameborder="no"></iframe></div>
+      <div id="edit-netease-block" class="cm-html-embed cm-embed-block" tabindex="-1" contenteditable="false">
+        <iframe id="edit-netease-iframe" src="//music.163.com/outchain/player?type=2&id=12345" width="330" height="86" frameborder="no"></iframe>
+        <div class="embed-actions"><div class="embed-action edit-block-button"><svg width="16" height="16"></svg></div></div>
+      </div>
       <div id="edit-netease-capped-block" class="cm-embed-block cm-html-embed markdown-rendered" contenteditable="false"><iframe id="edit-netease-capped-iframe" src="//music.163.com/outchain/player?type=2&id=67890" width="330" height="86" style="max-width: 250px;" frameborder="no"></iframe></div>
 
       <!-- Local Obsidian audio embed (both inline .cm-line and direct .cm-content sibling block) -->
       <div id="edit-local-audio-line" class="cm-line"><img class="cm-widgetBuffer" aria-hidden="true"><div id="edit-local-audio-embed" class="internal-embed media-embed audio-embed is-loaded" contenteditable="false"><audio id="edit-local-audio" controls src="app://local/demo.mp3"></audio></div><img class="cm-widgetBuffer" aria-hidden="true"></div>
       <div id="edit-direct-audio-embed" class="internal-embed media-embed audio-embed is-loaded" contenteditable="false"><audio id="edit-direct-audio" controls src="app://local/direct.mp3"></audio></div>
 
-      <!-- Generic standalone iframe + author-capped generic iframe -->
+      <!-- Generic standalone iframe + wide cap + author-capped generic iframe -->
       <div id="edit-generic-line" class="cm-line"><img class="cm-widgetBuffer" aria-hidden="true"><iframe id="edit-generic-iframe" width="500" height="300" src="https://www.google.com/maps/embed?pb=123"></iframe><img class="cm-widgetBuffer" aria-hidden="true"></div>
+      <div id="edit-generic-wide-line" class="cm-line"><img class="cm-widgetBuffer" aria-hidden="true"><iframe id="edit-generic-wide-iframe" width="760" height="220" src="https://www.openstreetmap.org/export/embed.html?bbox=16.36,48.19,16.38,48.20" style="border: 1px solid #888"></iframe><img class="cm-widgetBuffer" aria-hidden="true"></div>
       <div id="edit-generic-capped-line" class="cm-line"><img class="cm-widgetBuffer" aria-hidden="true"><iframe id="edit-generic-capped-iframe" width="500" height="240" style="max-width: 300px;" src="https://www.google.com/maps/embed?pb=capped"></iframe><img class="cm-widgetBuffer" aria-hidden="true"></div>
 
       <!-- Ordinary HTML embed paragraph (must NOT have its margin zeroed by video rules) -->
@@ -151,7 +211,10 @@
 
       <div class="HyperMD-header HyperMD-header-2 cm-line">Blank Before Generic HTML Embed</div>
       <div id="edit-heading-blank-before-generic" class="cm-line"><br></div>
-      <div class="cm-embed-block cm-html-embed markdown-rendered" contenteditable="false"><iframe id="edit-after-blank-generic" width="400" height="200" src="https://example.org/after-blank"></iframe></div>
+      <div class="cm-html-embed cm-embed-block" tabindex="-1" contenteditable="false">
+        <iframe id="edit-after-blank-generic" width="400" height="200" src="https://example.org/after-blank"></iframe>
+        <div class="embed-actions"><div class="embed-action edit-block-button"><svg width="16" height="16"></svg></div></div>
+      </div>
 
       <div class="HyperMD-header HyperMD-header-1 cm-line">Heading</div>
       <div id="edit-after-heading-line" class="cm-line"><img class="cm-widgetBuffer" aria-hidden="true"><iframe id="edit-after-heading-iframe" class="external-embed" src="https://www.youtube.com/embed/afterHeading"></iframe><img class="cm-widgetBuffer" aria-hidden="true"></div>
@@ -172,6 +235,15 @@
           </div>
         </div>
       </div>
+
+      <div class="cm-embed-block cm-callout" contenteditable="false">
+        <div id="edit-spacing" class="markdown-rendered spacing-fixture"></div>
+      </div>
+
+      <div id="edit-body-widget" class="cm-embed-block cm-table-widget markdown-rendered">
+        <table id="edit-body-table"><tr><td>Body</td></tr></table>
+      </div>
+      <blockquote><table id="edit-quote-table"><tr><td>Quote</td></tr></table></blockquote>
 
       <!-- Dynamic MutationObserver test sandbox -->
       <div id="edit-dynamic-line" class="cm-line"><img class="cm-widgetBuffer" aria-hidden="true"><iframe id="edit-dynamic-iframe" src="https://open.spotify.com/embed/track/Dyn1" width="300" height="152"></iframe><img class="cm-widgetBuffer" aria-hidden="true"></div>
@@ -199,6 +271,10 @@
       <div id="read-netease-el" class="el-iframe"><iframe id="read-netease-iframe" src="//music.163.com/outchain/player?type=2&id=12345" width="330" height="86"></iframe></div>
       <div class="el-p"><p id="read-local-audio-p"><span id="read-local-audio-embed" class="internal-embed media-embed audio-embed is-loaded"><audio id="read-local-audio" controls src="app://local/demo.mp3"></audio></span></p></div>
       <div id="read-el-audio" class="el-audio"><audio id="read-bare-audio" controls src="app://local/bare.mp3"></audio></div>
+      <div class="el-div"><div><audio id="read-collision" controls></audio></div><div class="embed-actions"><div class="edit-block-button"><svg></svg></div></div></div>
+      <div class="el-div" id="read-wrapper"><div><audio id="read-wrapped" controls></audio></div></div>
+      <div class="el-h2"><h2>Audio</h2></div>
+      <div class="el-div" id="read-heading-wrapper"><div><audio id="read-heading-wrapped" controls></audio></div></div>
       <div id="read-generic-el" class="el-iframe"><iframe id="read-generic-iframe" width="500" height="300" src="https://www.google.com/maps/embed?pb=read123"></iframe></div>
 
       <div class="el-h1"><h1>Read Heading</h1></div>
@@ -212,9 +288,14 @@
           <div class="callout-content">
             <p><iframe id="read-callout-iframe" class="external-embed mod-receives-events" src="https://releases.obsidian.md/youtube?v=6O4hrGPbBzY"></iframe></p>
             <p><iframe id="read-callout-apple" height="150" style="width:100%;max-width:660px;overflow:hidden;background:transparent;" src="https://embed.music.apple.com/us/album/example/12345"></iframe></p>
+            <p><iframe id="read-callout-generic" width="520" height="200" src="https://example.org/read-callout-card"></iframe></p>
           </div>
         </div>
       </div>
+
+      <div id="read-spacing" class="el-div spacing-fixture"></div>
+      <div class="el-table"><table id="read-body-table"><tr><td>Body</td></tr></table></div>
+      <div class="el-blockquote"><blockquote><table id="read-quote-table"><tr><td>Quote</td></tr></table></blockquote></div>
 
       <div class="block-language-dataviewjs">
         <iframe id="dataview-iframe" width="400" height="200" src="https://www.youtube.com/embed/inDataview"></iframe>
@@ -222,6 +303,111 @@
     </div>
   </div>
 
+  <template id="spacing-cards">
+    <div class="callout drop-shadow outer-card">
+      <div class="callout-content">
+        <p>Outer</p>
+        <div class="callout drop-shadow second-card">
+          <div class="callout-content">
+            <p>Second level</p>
+            <div class="callout drop-shadow third-card"><div class="callout-content">Third level</div></div>
+          </div>
+        </div>
+        <h3>Nested card</h3>
+        <div class="callout drop-shadow card-after-heading"><div class="callout-content">After heading</div></div>
+      </div>
+    </div>
+    <div class="callout drop-shadow">
+      <div class="callout-content rule-spacing"><p>Before</p><hr><p>After</p></div>
+    </div>
+    <blockquote class="rule-control"><hr></blockquote>
+    <div class="callout drop-shadow">
+      <div class="callout-content direct-tables">
+        <table><tr><td>Earlier table</td></tr></table>
+        <table><tr><td>Last table</td></tr></table>
+      </div>
+    </div>
+    <div class="callout drop-shadow">
+      <div class="callout-content wrapped-tables">
+        <div class="table-wrapper"><table><tr><td>Earlier table</td></tr></table></div>
+        <div class="table-wrapper"><table><tr><td>Last table</td></tr></table></div>
+      </div>
+    </div>
+    <div class="callout drop-shadow">
+      <div class="callout-content image-sequence">
+        <div class="image-embed"></div>
+        <div class="image-embed"></div>
+        <iframe src="https://www.youtube.com/embed/ImageNext" width="560" height="315"></iframe>
+        <div class="image-embed"></div>
+        <p>Following text</p>
+        <h3>Image heading</h3>
+        <div class="image-embed"></div>
+        <p class="last-image"></p>
+      </div>
+    </div>
+    <div class="callout drop-shadow">
+      <div class="callout-content direct">
+        <iframe src="https://www.youtube.com/embed/First" width="560" height="315"></iframe>
+        <iframe src="https://open.spotify.com/embed/track/First" width="340" height="152"></iframe>
+        <iframe src="https://open.spotify.com/embed/track/Second" width="340" height="152"></iframe>
+        <iframe src="https://example.org/card" width="520" height="120"></iframe>
+        <p>Following text</p>
+      </div>
+    </div>
+    <div class="callout drop-shadow">
+      <div class="callout-content mixed">
+        <h3>Heading</h3>
+        <iframe src="https://www.youtube.com/embed/Heading" width="560" height="315"></iframe>
+        <p><iframe src="https://www.youtube.com/embed/Wrapped" width="560" height="315"></iframe></p>
+        <p><iframe src="https://open.spotify.com/embed/track/Wrapped" width="340" height="152"></iframe></p>
+        <iframe src="https://open.spotify.com/embed/track/Direct" width="340" height="152"></iframe>
+        <audio controls></audio>
+        <div class="internal-embed media-embed audio-embed is-loaded"><audio controls></audio></div>
+        <iframe src="https://open.spotify.com/embed/track/Last" width="340" height="152"></iframe>
+      </div>
+    </div>
+    <div class="callout drop-shadow">
+      <div class="callout-content generic-pair">
+        <iframe src="https://example.org/first" width="520" height="120"></iframe>
+        <iframe src="https://example.org/second" width="520" height="120"></iframe>
+      </div>
+    </div>
+    <div class="callout drop-shadow">
+      <div class="callout-content wrapped-edges">
+        <p><iframe src="https://www.youtube.com/embed/SingleWrapped" width="560" height="315"></iframe></p>
+      </div>
+    </div>
+    <div class="callout drop-shadow">
+      <div class="callout-content heading-wrapped">
+        <h3>Wrapped Heading</h3>
+        <p><iframe src="https://www.youtube.com/embed/HeadingWrapped" width="560" height="315"></iframe></p>
+        <p><iframe src="https://example.org/last-wrapped" width="520" height="120"></iframe></p>
+      </div>
+    </div>
+    <div class="callout drop-shadow">
+      <div class="callout-content wrapped-image-heading">
+        <h3>Wrapped Image Heading</h3>
+        <p class="wrapped-image-embed"><span class="image-embed"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='80'%3E%3Crect width='800' height='80' fill='teal'/%3E%3C/svg%3E"></span></p>
+      </div>
+    </div>
+  </template>
+  <script>
+    for (const host of document.querySelectorAll(".spacing-fixture")) {
+      const cards = document.getElementById("spacing-cards").content.cloneNode(true);
+      for (const slot of cards.querySelectorAll(".image-sequence > :is(.image-embed, .last-image)")) {
+        const image = document.createElement("img");
+        image.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='80'%3E%3Crect width='800' height='80' fill='teal'/%3E%3C/svg%3E";
+        if (host.id === "read-spacing" && slot.matches(".image-embed")) {
+          const paragraph = document.createElement("p");
+          paragraph.append(image);
+          slot.replaceWith(paragraph);
+        } else {
+          slot.append(image);
+        }
+      }
+      host.append(cards);
+    }
+  </script>
   <pre id="result">Running</pre>
   <script type="module" src="/runner.js"></script>
 </body>

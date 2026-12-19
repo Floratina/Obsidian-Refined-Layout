@@ -12,12 +12,18 @@ const runnerCode = `
 
   const rect = (id) => document.getElementById(id).getBoundingClientRect();
   const style = (id) => getComputedStyle(document.getElementById(id));
+  const expectBorderless = (id) => {
+    const width = style(id).borderTopWidth;
+    if (width !== "0px") throw new Error(id + " unexpected border: " + width);
+  };
   const results = [];
   const check = async (name, fn) => {
+    const initialClasses = document.body.className;
     try {
       await fn();
       results.push({ name, pass: true });
     } catch (error) {
+      document.body.className = initialClasses;
       results.push({ name, pass: false, error: error instanceof Error ? error.message : String(error) });
     }
   };
@@ -41,7 +47,7 @@ const runnerCode = `
       near(line.bottom - video.bottom, 18, "Bottom padding");
       near(line.height, video.height + 12 + 18, "No extra cm-widgetBuffer rows");
       near(parseFloat(style("edit-local-video").borderRadius), 10, "Border radius");
-      near(parseFloat(style("edit-local-video").borderTopWidth), 2, "Border width");
+      expectBorderless("edit-local-video");
     });
 
     await check("Edit YouTube inline iframe centered, 85% width, 16:9 ratio, no extra buffer rows", () => {
@@ -95,9 +101,9 @@ const runnerCode = `
       near(sp.width, 800 * 0.85, "Live Preview span Spotify expanded width");
       near(sp.height, 380, "Live Preview span Spotify keeps 380px height");
       near(sp.left - spLine.left, (spLine.width - sp.width) / 2, "Live Preview span Spotify centered");
-      near(sp.top - spLine.top, 10, "Live Preview span Spotify top padding");
-      near(spLine.bottom - sp.bottom, 16, "Live Preview span Spotify bottom padding");
-      near(spLine.height, 380 + 10 + 16, "No extra cm-widgetBuffer rows for span.cm-html-embed Spotify");
+      near(sp.top - spLine.top, 12, "Live Preview span Spotify top padding");
+      near(spLine.bottom - sp.bottom, 18, "Live Preview span Spotify bottom padding");
+      near(spLine.height, 380 + 12 + 18, "No extra cm-widgetBuffer rows for span.cm-html-embed Spotify");
 
       const amEl = document.getElementById("edit-span-apple-iframe");
       if (amEl.getAttribute("data-rl-embed-kind") !== "responsive-audio") throw new Error("Missing responsive-audio on span.cm-html-embed Apple Music");
@@ -106,7 +112,7 @@ const runnerCode = `
       near(am.width, 660, "Live Preview span Apple Music capped at 660px");
       near(am.height, 150, "Live Preview span Apple Music keeps 150px height");
       near(am.left - amLine.left, (amLine.width - am.width) / 2, "Live Preview span Apple Music centered");
-      near(amLine.height, 150 + 10 + 16, "No extra cm-widgetBuffer rows for span.cm-html-embed Apple Music");
+      near(amLine.height, 150 + 12 + 18, "No extra cm-widgetBuffer rows for span.cm-html-embed Apple Music");
 
       const mixed = document.getElementById("edit-span-mixed-spotify");
       if (mixed.hasAttribute("data-rl-embed-kind")) throw new Error("Mixed text + span.cm-html-embed must not be tagged");
@@ -117,11 +123,11 @@ const runnerCode = `
       near(gen.width, 500, "Live Preview span generic keeps 500px width");
       near(gen.height, 260, "Live Preview span generic keeps 260px height");
       near(gen.left - genLine.left, (genLine.width - gen.width) / 2, "Live Preview span generic centered");
-      near(genLine.height, 260 + 10 + 16, "No extra cm-widgetBuffer rows for span.cm-html-embed generic");
+      near(genLine.height, 260 + 12 + 18, "No extra cm-widgetBuffer rows for span.cm-html-embed generic");
       document.body.classList.remove("rl-edit-generic-embeds");
     });
 
-    await check("Edit real Spotify legacy playlist expands from 300px to 85%, keeps 380px height and 12px radius, no border", () => {
+    await check("Edit Spotify keeps 380px height and inline 12px radius without a forced border", () => {
       const el = document.getElementById("edit-spotify-iframe");
       if (el.hasAttribute("data-rl-video-embed")) throw new Error("Spotify must not get video marker");
       if (el.getAttribute("data-rl-embed-kind") !== "responsive-audio") throw new Error("Expected responsive-audio");
@@ -130,14 +136,14 @@ const runnerCode = `
       near(iframe.width, 800 * 0.85, "Spotify expanded width");
       near(iframe.height, 380, "Spotify original 380px height preserved");
       near(iframe.left - line.left, (line.width - iframe.width) / 2, "Spotify centered");
-      near(iframe.top - line.top, 10, "Audio top padding");
-      near(line.bottom - iframe.bottom, 16, "Audio bottom padding");
-      near(line.height, 380 + 10 + 16, "No extra cm-widgetBuffer rows");
+      near(iframe.top - line.top, 12, "Audio top padding");
+      near(line.bottom - iframe.bottom, 18, "Audio bottom padding");
+      near(line.height, 380 + 12 + 18, "No extra cm-widgetBuffer rows");
       near(parseFloat(style("edit-spotify-iframe").borderRadius), 12, "Inline 12px border-radius preserved");
-      near(parseFloat(style("edit-spotify-iframe").borderTopWidth), 0, "No forced border");
+      expectBorderless("edit-spotify-iframe");
     });
 
-    await check("Edit real Apple Music respects 660px cap, transparent background, no border/radius, and shrinks on 600px pane", () => {
+    await check("Edit Apple Music respects 660px cap, transparency, optional radius and shrinks on a 600px pane", () => {
       const el = document.getElementById("edit-apple-iframe");
       if (el.getAttribute("data-rl-embed-kind") !== "responsive-audio") throw new Error("Expected responsive-audio");
       const block = rect("edit-apple-block");
@@ -145,8 +151,15 @@ const runnerCode = `
       near(iframe.width, 660, "Apple Music capped at 660px");
       near(iframe.height, 150, "Apple Music 150px height preserved");
       near(iframe.left - block.left, (block.width - iframe.width) / 2, "Apple Music centered");
-      near(parseFloat(style("edit-apple-iframe").borderTopWidth), 0, "No forced border");
-      near(parseFloat(style("edit-apple-iframe").borderRadius), 0, "No forced radius over transparent Apple Music card");
+      expectBorderless("edit-apple-iframe");
+      near(parseFloat(style("edit-apple-iframe").borderRadius), 10, "Shared audio radius");
+      document.body.classList.remove("rl-edit-image-radius");
+      try {
+        near(parseFloat(style("edit-apple-iframe").borderRadius), 0, "Apple Music unrounded without shared radius", 0);
+        near(parseFloat(style("edit-spotify-iframe").borderRadius), 12, "Spotify keeps inline radius", 0);
+      } finally {
+        document.body.classList.add("rl-edit-image-radius");
+      }
       if (style("edit-apple-iframe").backgroundColor !== "rgba(0, 0, 0, 0)") {
         throw new Error(\`Expected transparent background, got \${style("edit-apple-iframe").backgroundColor}\`);
       }
@@ -166,9 +179,10 @@ const runnerCode = `
       const iframe = rect("edit-spotify-div-iframe");
       near(iframe.width, 800 * 0.85, "Wrapped Spotify width");
       near(iframe.height, 380, "Wrapped Spotify height");
+      near(parseFloat(style(el.id).borderRadius), 12, "Wrapped Spotify radius");
       near(iframe.left - block.left, (block.width - iframe.width) / 2, "Wrapped Spotify centered");
-      near(iframe.top - block.top, 10, "Wrapper block top padding");
-      near(block.bottom - iframe.bottom, 16, "Wrapper block bottom padding");
+      near(iframe.top - block.top, 12, "Wrapper block top padding");
+      near(block.bottom - iframe.bottom, 18, "Wrapper block bottom padding");
 
       if (document.getElementById("edit-real-flex-single").hasAttribute("data-rl-embed-wrapper")) {
         throw new Error("Real display:flex wrapper must stay conservatively untouched");
@@ -176,6 +190,125 @@ const runnerCode = `
       if (document.getElementById("edit-real-flex-spotify").hasAttribute("data-rl-embed-kind")) {
         throw new Error("Iframe inside real display:flex wrapper must not be tagged");
       }
+    });
+
+    await check("Block actions preserve bare, paragraph, wrapped and legacy audio layout", () => {
+      for (const id of ["edit-bare", "edit-p-audio", "edit-wrapped", "edit-legacy"]) {
+        const audio = document.getElementById(id);
+        if (!audio.hasAttribute("data-rl-audio-embed")) throw new Error(id + " not marked");
+        if (id === "edit-wrapped" && audio.parentElement.dataset.rlEmbedWrapper !== "media") throw new Error("Missing audio wrapper");
+        const block = audio.closest(".cm-html-embed").getBoundingClientRect();
+        const box = rect(id);
+        near(box.width, 800 * 0.85, id + " width");
+        near(box.left - block.left, (block.width - box.width) / 2, id + " centered");
+        near(box.top - block.top, 12, id + " top");
+        near(block.bottom - box.bottom, 18, id + " bottom");
+        expectBorderless(id);
+        near(parseFloat(style(id).borderRadius), 0, id + " native audio has no forced radius");
+      }
+    });
+
+    await check("Block actions preserve wrapped video, paragraph music and standalone web cards", () => {
+      const video = document.getElementById("edit-wrapped-yt");
+      if (!video.hasAttribute("data-rl-video-embed") || video.parentElement.dataset.rlEmbedWrapper !== "media") throw new Error("Missing video markers");
+      near(rect(video.id).width, 680, "Wrapped video width");
+      near(rect(video.id).height, 680 * 9 / 16, "Wrapped video aspect ratio");
+      near(rect("edit-p-music").width, 680, "Paragraph music width");
+      const web = document.getElementById("edit-after-blank-generic");
+      if (web.dataset.rlEmbedKind !== "generic") throw new Error("Missing generic classification");
+      document.body.classList.add("rl-edit-generic-embeds");
+      try {
+        near(rect(web.id).width, 400, "Generic width preserved");
+        near(rect(web.id).left - web.parentElement.getBoundingClientRect().left, 200, "Generic centered");
+      } finally {
+        document.body.classList.remove("rl-edit-generic-embeds");
+      }
+    });
+
+    await check("Reading wrapped native audio uses body or heading spacing once", () => {
+      for (const [id, outer, top] of [["read-wrapped", "read-wrapper", 16], ["read-heading-wrapped", "read-heading-wrapper", 24]]) {
+        const audio = document.getElementById(id);
+        if (!audio.hasAttribute("data-rl-audio-embed") || audio.parentElement.dataset.rlEmbedWrapper !== "media") throw new Error(id + " missing markers");
+        near(rect(id).width, 640, id + " width");
+        near(rect(id).left - rect(outer).left, 80, id + " centered");
+        near(parseFloat(style(outer).marginTop), top, id + " spacing");
+        near(parseFloat(style(outer).marginBottom), 24, id + " bottom");
+        near(rect(id).top - rect(outer).top, 0, id + " no nested gap");
+      }
+    });
+
+    await check("Reading action lookalikes, flex, web wrappers and uncontrolled audio remain unmarked", () => {
+      for (const id of ["read-collision", "flex-audio", "wrapped-web", "no-controls"]) {
+        const el = document.getElementById(id);
+        if (el.matches("[data-rl-audio-embed], [data-rl-embed-kind]") || el.parentElement.hasAttribute("data-rl-embed-wrapper")) throw new Error(id + " wrongly marked");
+      }
+    });
+
+    await check("Action insertion, host and button class changes, mixed content and controls reclassify the entire block", async () => {
+      const audio = document.getElementById("edit-wrapped");
+      const wrapper = audio.parentElement;
+      const host = wrapper.parentElement;
+      const actions = host.querySelector(".embed-actions");
+      const button = actions.firstElementChild;
+      const expectState = async (active, label) => {
+        await flush();
+        if (audio.hasAttribute("data-rl-audio-embed") !== active || (wrapper.dataset.rlEmbedWrapper === "media") !== active) throw new Error(label);
+        if (active) near(rect(audio.id).width, 680, label + " width");
+      };
+      actions.remove();
+      await expectState(true, "No actions");
+      host.append(actions);
+      await expectState(true, "Actions restored");
+      actions.className = "ordinary";
+      await expectState(false, "Ordinary sibling");
+      actions.className = "embed-actions";
+      await expectState(true, "Action container");
+      host.classList.remove("cm-embed-block");
+      await expectState(false, "Non-block host");
+      host.classList.add("cm-embed-block");
+      await expectState(true, "Block host");
+      button.className = "ordinary";
+      await expectState(false, "Button lost action class");
+      button.className = "edit-block-button";
+      await expectState(true, "Button recovered");
+      const caption = document.createElement("p");
+      caption.textContent = "Caption";
+      actions.append(caption);
+      await expectState(false, "Caption in actions");
+      caption.remove();
+      await expectState(true, "Caption removed");
+      const text = document.createTextNode(" ");
+      button.append(text);
+      await expectState(true, "Whitespace in button");
+      text.data = "Caption";
+      await expectState(false, "Character data in button");
+      text.data = " ";
+      await expectState(true, "Character data cleared");
+      const other = document.createElement("audio");
+      other.controls = true;
+      button.append(other);
+      await expectState(false, "Media in button");
+      other.remove();
+      await expectState(true, "Icon only again");
+      audio.controls = false;
+      await expectState(false, "Controls removed");
+      audio.controls = true;
+      await expectState(true, "Controls restored");
+      wrapper.style.display = "grid";
+      await expectState(false, "Grid wrapper");
+      wrapper.style.display = "";
+      await expectState(true, "Plain wrapper");
+      wrapper.append(other);
+      await expectState(false, "Multiple players");
+      other.remove();
+      await expectState(true, "Single player restored");
+      const buffer = document.createElement("img");
+      buffer.className = "cm-widgetBuffer";
+      buffer.setAttribute("aria-hidden", "true");
+      host.append(buffer);
+      await expectState(false, "Block wrapper rejects caret buffers");
+      buffer.remove();
+      await expectState(true, "Buffer removed");
     });
 
     await check("Edit NetEase fixed player keeps 330x86, respects author max-width 250px, and shrinks cleanly on 280px pane", () => {
@@ -203,9 +336,9 @@ const runnerCode = `
       const audio = rect("edit-local-audio");
       near(audio.width, 800 * 0.85, "Inline local audio width");
       near(audio.left - line.left, (line.width - audio.width) / 2, "Inline local audio centered");
-      near(audio.top - line.top, 10, "Local audio top padding");
-      near(line.bottom - audio.bottom, 16, "Local audio bottom padding");
-      near(line.height, audio.height + 10 + 16, "No extra cm-widgetBuffer rows for local audio");
+      near(audio.top - line.top, 12, "Local audio top padding");
+      near(line.bottom - audio.bottom, 18, "Local audio bottom padding");
+      near(line.height, audio.height + 12 + 18, "No extra cm-widgetBuffer rows for local audio");
 
       const directEmbed = document.getElementById("edit-direct-audio-embed");
       if (!directEmbed.hasAttribute("data-rl-audio-embed")) throw new Error("Direct .cm-content > .audio-embed must be tagged");
@@ -235,20 +368,36 @@ const runnerCode = `
       document.body.classList.add("rl-edit-generic-embeds", "rl-read-generic-embeds");
       const lineOn = rect("edit-generic-line");
       const iframeOn = rect("edit-generic-iframe");
-      near(iframeOn.width, 500, "Generic preserves original 500px width when on");
+      near(iframeOn.width, 500, "Generic preserves original 500px width when below 85% cap");
       near(iframeOn.height, 300, "Generic preserves original 300px height when on");
       near(iframeOn.left - lineOn.left, (lineOn.width - iframeOn.width) / 2, "Generic centered when on");
-      near(iframeOn.top - lineOn.top, 10, "Generic reuses audio top padding");
-      near(lineOn.bottom - iframeOn.bottom, 16, "Generic reuses audio bottom padding");
+      near(iframeOn.top - lineOn.top, 12, "Generic uses shared top padding");
+      near(lineOn.bottom - iframeOn.bottom, 18, "Generic uses shared bottom padding");
+      near(parseFloat(style("edit-generic-iframe").borderRadius), 10, "Generic gets shared radius");
+      expectBorderless("edit-generic-iframe");
+      near(rect("edit-generic-wide-iframe").width, 800 * 0.85, "Wide generic iframe caps cleanly at 85%");
+      const map = style("edit-generic-wide-iframe");
+      if (map.borderTopWidth !== "1px" || map.borderTopStyle !== "solid" || map.borderTopColor !== "rgb(136, 136, 136)") {
+        throw new Error("OpenStreetMap inline border changed: " + map.borderTop);
+      }
       near(rect("edit-generic-capped-iframe").width, 300, "Generic respects author max-width: 300px without enlarging");
+
+      document.body.classList.remove("rl-edit-image-radius");
+      try {
+        near(parseFloat(style("edit-generic-iframe").borderRadius), 0, "Generic unrounded without shared radius", 0);
+      } finally {
+        document.body.classList.add("rl-edit-image-radius");
+      }
 
       const readEl = rect("read-generic-el");
       const readFrame = rect("read-generic-iframe");
       near(readFrame.width, 500, "Read generic keeps 500px width");
       near(readFrame.height, 300, "Read generic keeps 300px height");
       near(readFrame.left - readEl.left, (readEl.width - readFrame.width) / 2, "Read generic centered");
-      near(parseFloat(style("read-generic-el").marginTop), 14, "Read generic reuses audio top margin");
-      near(parseFloat(style("read-generic-el").marginBottom), 20, "Read generic reuses audio bottom margin");
+      near(parseFloat(style("read-generic-el").marginTop), 16, "Read generic uses shared top margin");
+      near(parseFloat(style("read-generic-el").marginBottom), 24, "Read generic uses shared bottom margin");
+      near(parseFloat(style("read-generic-iframe").borderRadius), 14, "Read generic gets shared radius");
+      expectBorderless("read-generic-iframe");
 
       // Media OFF + Generic ON: neither Spotify nor YouTube is hijacked by generic rules.
       document.body.classList.remove("rl-edit-media", "rl-read-media");
@@ -294,19 +443,30 @@ const runnerCode = `
       near(parseFloat(style("edit-after-heading-spotify-line").paddingTop), 32, "Heading gap 2em = 32px overrides body audio marginTopPx");
     });
 
-    await check("Edit Callout video, paragraph-wrapped audio, and direct audio use their own settings independently", () => {
+    await check("Edit Callout embeds share Callout sizing and radius", () => {
       const video = rect("edit-callout-iframe");
       near(video.width, 600 * 0.70, "Edit Callout video 70% width");
-      near(parseFloat(style("edit-callout-iframe").borderRadius), 12, "Edit Callout video radius");
-      near(parseFloat(style("edit-callout-iframe").borderTopWidth), 3, "Edit Callout video border");
+      near(parseFloat(style("edit-callout-iframe").borderRadius), 9, "Edit Callout video radius");
+      expectBorderless("edit-callout-iframe");
 
       const spotify = rect("edit-callout-spotify");
-      near(spotify.width, 600 * 0.75, "Edit Callout audio 75% width");
+      near(spotify.width, 600 * 0.70, "Edit Callout audio 70% width");
       near(spotify.height, 152, "Edit Callout Spotify preserves 152px height");
-      near(parseFloat(style("edit-callout-spotify").borderRadius), 12, "Edit Callout Spotify keeps 12px radius");
+      near(parseFloat(style("edit-callout-spotify").borderRadius), 12, "Edit Callout Spotify keeps inline 12px radius");
+      expectBorderless("edit-callout-spotify");
 
       const directSpotify = rect("edit-callout-direct-spotify");
-      near(directSpotify.width, 600 * 0.75, "Direct .callout-content > iframe audio works alongside sibling paragraphs");
+      near(directSpotify.width, 600 * 0.70, "Direct .callout-content > iframe audio works alongside sibling paragraphs");
+      near(parseFloat(style("edit-callout-direct-spotify").borderRadius), 9, "Edit Callout audio without inline radius gets 9px");
+
+      document.body.classList.add("rl-edit-generic-embeds");
+      try {
+        near(rect("edit-callout-generic").width, 400, "Edit Callout generic keeps 400px below 70% cap (420px)");
+        near(parseFloat(style("edit-callout-generic").borderRadius), 9, "Edit Callout generic gets shared radius");
+        expectBorderless("edit-callout-generic");
+      } finally {
+        document.body.classList.remove("rl-edit-generic-embeds");
+      }
     });
 
     await check("Reading YouTube, Bilibili, and local video keep existing behavior", () => {
@@ -318,7 +478,7 @@ const runnerCode = `
       near(parseFloat(style("read-yt-p").marginTop), 16, "Read video top margin");
       near(parseFloat(style("read-yt-p").marginBottom), 24, "Read video bottom margin");
       near(parseFloat(style("read-yt-iframe").borderRadius), 14, "Read video radius");
-      near(parseFloat(style("read-yt-iframe").borderTopWidth), 4, "Read video border");
+      expectBorderless("read-yt-iframe");
 
       const biliDiv = rect("read-bili-div");
       const bili = rect("read-bili-iframe");
@@ -334,15 +494,15 @@ const runnerCode = `
     await check("Reading Spotify, Apple Music, div-wrapped Spotify, NetEase, .audio-embed, and .el-audio layout correctly", () => {
       const spP = rect("read-spotify-p");
       const sp = rect("read-spotify-iframe");
-      near(sp.width, 800 * 0.85, "Read Spotify width");
+      near(sp.width, 800 * 0.80, "Read Spotify width");
       near(sp.height, 380, "Read Spotify height");
       near(sp.left - spP.left, (spP.width - sp.width) / 2, "Read Spotify centered");
-      near(parseFloat(style("read-spotify-p").marginTop), 14, "Read audio top margin");
-      near(parseFloat(style("read-spotify-p").marginBottom), 20, "Read audio bottom margin");
+      near(parseFloat(style("read-spotify-p").marginTop), 16, "Read audio top margin");
+      near(parseFloat(style("read-spotify-p").marginBottom), 24, "Read audio bottom margin");
 
       const amEl = rect("read-apple-el");
       const am = rect("read-apple-iframe");
-      near(am.width, 660, "Read Apple Music capped at 660px");
+      near(am.width, 640, "Read Apple Music uses 80% below author cap");
       near(am.height, 150, "Read Apple Music height");
       near(am.left - amEl.left, (amEl.width - am.width) / 2, "Read Apple Music centered");
 
@@ -351,7 +511,7 @@ const runnerCode = `
       if (document.getElementById("read-spotify-wrapper").getAttribute("data-rl-embed-wrapper") !== "media") {
         throw new Error("Missing read media wrapper attribute");
       }
-      near(divSp.width, 800 * 0.85, "Read wrapped Spotify width");
+      near(divSp.width, 800 * 0.80, "Read wrapped Spotify width");
       near(divSp.height, 380, "Read wrapped Spotify height");
       near(divSp.left - divEl.left, (divEl.width - divSp.width) / 2, "Read wrapped Spotify centered");
 
@@ -363,17 +523,17 @@ const runnerCode = `
 
       const audioP = rect("read-local-audio-p");
       const audio = rect("read-local-audio");
-      near(audio.width, 800 * 0.85, "Read local audio width");
+      near(audio.width, 800 * 0.80, "Read local audio width");
       near(audio.left - audioP.left, (audioP.width - audio.width) / 2, "Read local audio centered");
 
       const bareAudioEl = document.getElementById("read-bare-audio");
       if (!bareAudioEl.hasAttribute("data-rl-audio-embed")) throw new Error("Reading .el-audio > audio must be tagged");
       const elAudioRect = rect("read-el-audio");
       const bareRect = rect("read-bare-audio");
-      near(bareRect.width, 800 * 0.85, "Reading .el-audio bare audio width");
+      near(bareRect.width, 800 * 0.80, "Reading .el-audio bare audio width");
       near(bareRect.left - elAudioRect.left, (elAudioRect.width - bareRect.width) / 2, "Reading .el-audio bare audio centered");
-      near(parseFloat(style("read-el-audio").marginTop), 14, "Reading .el-audio top margin");
-      near(parseFloat(style("read-el-audio").marginBottom), 20, "Reading .el-audio bottom margin");
+      near(parseFloat(style("read-el-audio").marginTop), 16, "Reading .el-audio top margin");
+      near(parseFloat(style("read-el-audio").marginBottom), 24, "Reading .el-audio bottom margin");
     });
 
     await check("Reading heading followed by video or Spotify applies heading gap without stacking", () => {
@@ -383,15 +543,372 @@ const runnerCode = `
       near(parseFloat(style("read-after-heading-audio-p").marginTop), 0, "Inner paragraph top margin zeroed for Spotify");
     });
 
-    await check("Reading Callout video and Apple Music use read.callout settings independently", () => {
+    await check("Reading Callout embeds share Callout sizing and radius", () => {
       const iframe = rect("read-callout-iframe");
-      near(iframe.width, 600 * 0.65, "Read Callout video 65% width");
-      near(parseFloat(style("read-callout-iframe").borderRadius), 6, "Read Callout video radius");
-      near(parseFloat(style("read-callout-iframe").borderTopWidth), 1, "Read Callout video border");
+      near(iframe.width, 600 * 0.68, "Read Callout video 68% width");
+      near(parseFloat(style("read-callout-iframe").borderRadius), 10, "Read Callout video radius");
+      expectBorderless("read-callout-iframe");
 
       const apple = rect("read-callout-apple");
-      near(apple.width, 600 * 0.70, "Read Callout Apple Music 70% width (420px < 660px cap)");
+      near(apple.width, 600 * 0.68, "Read Callout Apple Music 68% width (408px < 660px cap)");
       near(apple.height, 150, "Read Callout Apple Music preserves 150px height");
+      near(parseFloat(style("read-callout-apple").borderRadius), 10, "Read Callout audio 10px radius");
+      expectBorderless("read-callout-apple");
+
+      document.body.classList.add("rl-read-generic-embeds");
+      try {
+        near(rect("read-callout-generic").width, 600 * 0.68, "Read Callout generic 520px caps cleanly at 68% (408px)");
+        near(parseFloat(style("read-callout-generic").borderRadius), 10, "Read Callout generic gets shared radius");
+        expectBorderless("read-callout-generic");
+      } finally {
+        document.body.classList.remove("rl-read-generic-embeds");
+      }
+    });
+
+    const bottom = element => parseFloat(getComputedStyle(element).marginBottom);
+    const expectGap = (before, after, expected, label) => {
+      const gap = after.getBoundingClientRect().top - before.getBoundingClientRect().bottom;
+      near(gap, expected, label, 0.01);
+    };
+    for (const [mode, gap, headingGap] of [["edit", 14, 2], ["read", 18, 3]]) {
+      const host = document.getElementById(mode + "-spacing");
+      const direct = host.querySelector(".direct");
+      const [video, first, second, web, text] = direct.children;
+      const mixed = host.querySelector(".mixed");
+      const [heading, afterHeading, wrappedVideo, wrappedAudio, music, native, local, last] = mixed.children;
+      const pair = host.querySelector(".generic-pair");
+      const [mapA, mapB] = pair.children;
+      const singleWrapped = host.querySelector(".wrapped-edges").firstElementChild;
+      const headingWrapped = host.querySelector(".heading-wrapped");
+      const [wrappedHeading, afterHeadingWrapped, lastWrappedGeneric] = headingWrapped.children;
+      const mediaClass = "rl-" + mode + "-media";
+      const genericClass = "rl-" + mode + "-generic-embeds";
+      const classes = document.body.classList;
+
+      await check(mode + " Callout audio and web cards respect the separate Callout radius switch", () => {
+        const radiusClass = "rl-" + mode + "-callout-image-radius";
+        classes.add(genericClass);
+        classes.remove(radiusClass);
+        try {
+          for (const frame of [first, web]) near(parseFloat(getComputedStyle(frame).borderRadius), 0, frame.src, 0);
+          near(parseFloat(style("edit-callout-spotify").borderRadius), 12, "Inline Spotify radius", 0);
+        } finally {
+          classes.add(radiusClass);
+          classes.remove(genericClass);
+        }
+      });
+
+      const sequence = host.querySelector(".image-sequence");
+      const [firstImage, secondImage, clip, thirdImage, caption, title, titledImage, finalImage] = sequence.children;
+      const titleGap = mode === "edit" ? 5 : 6;
+      for (const enabled of [true, false]) {
+        await check(mode + " Callout images with both embed switches " + (enabled ? "on" : "off"), async () => {
+          await Promise.all([...sequence.querySelectorAll("img")].map(image => image.decode()));
+          classes.toggle(mediaClass, enabled);
+          classes.toggle(genericClass, enabled);
+          try {
+            near(parseFloat(getComputedStyle(firstImage).marginTop), 0, "First image top", 0);
+            near(parseFloat(getComputedStyle(finalImage).marginBottom), 0, "Last image paragraph bottom", 0);
+            const finalImg = finalImage.querySelector("img");
+            near(finalImg.getBoundingClientRect().width, 600 * (mode === "edit" ? 0.70 : 0.68), "Wrapped <p><img> uses current mode Callout width");
+            near(parseFloat(getComputedStyle(finalImg).borderRadius), mode === "edit" ? 9 : 10, "Wrapped <p><img> uses current mode Callout radius", 0);
+            const wrappedImageHeading = host.querySelector(".wrapped-image-heading");
+            const [wrapImgTitle, wrapImgPara] = wrappedImageHeading.children;
+            const wrapImgEl = wrapImgPara.querySelector("img");
+            await wrapImgEl.decode();
+            near(parseFloat(getComputedStyle(wrapImgPara).marginTop), titleGap, "Heading to p > .image-embed override", 0);
+            expectGap(wrapImgTitle, wrapImgPara, titleGap, "Heading to p > .image-embed");
+            near(wrapImgEl.getBoundingClientRect().width, 600 * (mode === "edit" ? 0.70 : 0.68), "p > .image-embed uses current mode Callout width");
+            near(parseFloat(getComputedStyle(wrapImgEl).borderRadius), mode === "edit" ? 9 : 10, "p > .image-embed uses current mode Callout radius", 0);
+            near(parseFloat(getComputedStyle(titledImage).marginTop), titleGap, "Heading to image override", 0);
+            expectGap(title, titledImage, titleGap, "Heading to image");
+            expectGap(firstImage, secondImage, gap, "Image to image");
+            expectGap(secondImage, clip, gap, "Image to video");
+            expectGap(clip, thirdImage, gap, "Video to image");
+            expectGap(thirdImage, caption, gap, "Image to paragraph");
+            expectGap(titledImage, finalImage, gap, "Image to wrapped image");
+          } finally {
+            classes.add(mediaClass);
+            classes.remove(genericClass);
+          }
+        });
+      }
+
+      const prefix = "--rl-" + mode + "-callout-";
+      const setEmbedMargins = (top, bottom) => {
+        host.style.setProperty(prefix + "embed-margin-top-px", top == null ? "" : top + "px");
+        host.style.setProperty(prefix + "embed-margin-bottom-px", bottom == null ? "" : bottom + "px");
+      };
+      await check(mode + " asymmetric Callout embed margins and edge overrides", () => {
+        setEmbedMargins(6, 20);
+        host.style.setProperty(prefix + "last-embed-end-px", "9px");
+        try {
+          for (const [element, top, end, label] of [
+            [first, 6, 20, "Bare"], [wrappedVideo, 6, 20, "Wrapped"],
+            [video, 0, 20, "First"], [singleWrapped, 0, 9, "Only wrapped"],
+            [afterHeading, headingGap, 20, "After heading"],
+            [afterHeadingWrapped, headingGap, 20, "Wrapped after heading"],
+            [last, 6, 9, "Last"],
+          ]) {
+            near(parseFloat(getComputedStyle(element).marginTop), top, label + " top", 0);
+            near(bottom(element), end, label + " bottom", 0);
+          }
+        } finally {
+          host.style.removeProperty(prefix + "last-embed-end-px");
+          setEmbedMargins();
+        }
+      });
+      const standardGap = mode === "edit" ? 8 : 10;
+      for (const end of [14, -3]) {
+        await check(mode + " Callout last embeds: " + end + "px", () => {
+          classes.add(genericClass);
+          setEmbedMargins(standardGap, standardGap);
+          host.style.setProperty(prefix + "last-embed-end-px", end + "px");
+          try {
+            for (const [element, label] of [[last, "Bare media"], [mapB, "Bare web card"],
+              [finalImage, "Image paragraph"], [singleWrapped, "Media paragraph"], [lastWrappedGeneric, "Web paragraph"]]) {
+              near(bottom(element), end, label, 0);
+              if (element.matches("p")) near(bottom(element.firstElementChild), 0, label + " inner margin", 0);
+            }
+            for (const element of [firstImage, wrappedVideo, first, mapA]) {
+              near(bottom(element), standardGap, "Non-final " + element.tagName, 0);
+            }
+            expectGap(local, last, standardGap, "Gap before last media");
+            expectGap(titledImage, finalImage, standardGap, "Gap before last image");
+          } finally {
+            host.style.removeProperty(prefix + "last-embed-end-px");
+            setEmbedMargins();
+            classes.remove(genericClass);
+          }
+        });
+      }
+
+      for (const [media, generic] of [[false, true], [true, false], [false, false]]) {
+        await check(mode + " last embed isolation: media=" + media + ", generic=" + generic, () => {
+          classes.toggle(mediaClass, media);
+          classes.toggle(genericClass, generic);
+          const mediaBottom = bottom(singleWrapped);
+          const webBottom = bottom(lastWrappedGeneric);
+          host.style.setProperty(prefix + "last-embed-end-px", "14px");
+          try {
+            near(bottom(last), media ? 14 : 0, "Bare media", 0);
+            near(bottom(mapB), generic ? 14 : 0, "Bare web card", 0);
+            near(bottom(singleWrapped), media ? 14 : mediaBottom, "Media paragraph", 0);
+            near(bottom(lastWrappedGeneric), generic ? 14 : webBottom, "Web paragraph", 0);
+            near(bottom(finalImage), 14, "Image independent of embed switches", 0);
+          } finally {
+            host.style.removeProperty(prefix + "last-embed-end-px");
+            classes.add(mediaClass);
+            classes.remove(genericClass);
+          }
+        });
+      }
+
+      for (const end of [0, 18]) {
+        await check(mode + " Callout last tables: " + end + "px", () => {
+          const key = prefix + "last-table-end-px";
+          document.body.style.setProperty(key, end + "px");
+          try {
+            for (const kind of ["direct", "wrapped"]) {
+              const [earlier, final] = host.querySelectorAll("." + kind + "-tables table");
+              near(bottom(earlier), 6, kind + " non-final table", 0);
+              near(bottom(final), end, kind + " last table", 0);
+            }
+            if (mode === "edit") near(parseFloat(style("edit-body-widget").paddingBottom), 11, "Body widget", 0);
+            near(parseFloat(style(mode + "-body-table").marginBottom), mode === "edit" ? 0 : 15, "Body table", 0);
+            near(parseFloat(style(mode + "-quote-table").marginBottom), mode === "edit" ? 13 : 17, "Quote table", 0);
+          } finally {
+            document.body.style.removeProperty(key);
+          }
+        });
+      }
+
+      await check(mode + " Callout outer edges and heading spacing", () => {
+        near(parseFloat(getComputedStyle(video).marginTop), 0, "First card top", 0);
+        near(parseFloat(getComputedStyle(last).marginBottom), 0, "Last card bottom", 0);
+        near(parseFloat(getComputedStyle(singleWrapped).marginTop), 0, "Single wrapped card top", 0);
+        near(parseFloat(getComputedStyle(singleWrapped).marginBottom), 0, "Single wrapped card bottom", 0);
+        near(parseFloat(getComputedStyle(afterHeading).marginTop), headingGap, "Heading override", 0);
+        expectGap(heading, afterHeading, headingGap, "Heading to video");
+        near(parseFloat(getComputedStyle(afterHeadingWrapped).marginTop), headingGap, "Heading to wrapped card override", 0);
+        expectGap(wrappedHeading, afterHeadingWrapped, headingGap, "Heading to wrapped video");
+        near(parseFloat(getComputedStyle(afterHeadingWrapped.firstElementChild).marginTop), 0, "Inner wrapped video top", 0);
+        near(parseFloat(getComputedStyle(afterHeadingWrapped.firstElementChild).marginBottom), 0, "Inner wrapped video bottom", 0);
+        classes.add(genericClass);
+        try {
+          near(parseFloat(getComputedStyle(lastWrappedGeneric).marginBottom), 0, "Last wrapped generic card bottom when enabled", 0);
+        } finally {
+          classes.remove(genericClass);
+        }
+      });
+
+      await check(mode + " Callout wrapped, bare and native media gaps", () => {
+        expectGap(afterHeading, wrappedVideo, gap, "Bare to paragraph");
+        expectGap(wrappedVideo, wrappedAudio, gap, "Paragraph to paragraph");
+        expectGap(wrappedAudio, music, gap, "Paragraph to bare");
+        expectGap(music, native, gap, "Music to native audio");
+        expectGap(native, local, gap, "Native to audio embed");
+        expectGap(local, last, gap, "Audio embed to last card");
+      });
+
+      if (mode === "read") {
+        await check("Read Callout gap can be smaller than paragraph spacing", () => {
+          setEmbedMargins(4, 4);
+          try {
+            expectGap(wrappedVideo, wrappedAudio, 4, "Wrapped cards override paragraph spacing");
+          } finally {
+            setEmbedMargins();
+          }
+        });
+      }
+
+      for (const media of [true, false]) {
+        for (const generic of [true, false]) {
+          await check(mode + " Callout gaps: media=" + media + ", generic=" + generic, () => {
+            classes.toggle(mediaClass, media);
+            classes.toggle(genericClass, generic);
+            try {
+              for (const content of [direct, mixed, pair]) {
+                if (getComputedStyle(content).display !== "block") throw new Error("Callout must retain block flow");
+              }
+              const expectOriginal = (frame) => {
+                const box = frame.getBoundingClientRect();
+                near(box.width, Number(frame.getAttribute("width")), frame.src + " original width", 0);
+                near(box.left, frame.parentElement.getBoundingClientRect().left, frame.src + " left aligned", 0);
+              };
+              if (!media) [video, first, second].forEach(expectOriginal);
+              if (!generic) [web, mapA, mapB].forEach(expectOriginal);
+              expectGap(video, first, media ? gap : 0, "Video to music");
+              expectGap(first, second, media ? gap : 0, "Consecutive music cards");
+              expectGap(mapA, mapB, generic ? gap : 0, "Consecutive generic cards");
+              if (media === generic) {
+                expectGap(second, web, media ? gap : 0, "Music to generic");
+                expectGap(web, text, generic ? gap : 0, "Generic to following paragraph");
+              }
+            } finally {
+              classes.add(mediaClass);
+              classes.remove(genericClass);
+            }
+          });
+        }
+      }
+    }
+
+    const rule = mode => document.querySelector("#" + mode + "-spacing .rule-spacing > hr");
+    const margins = element => {
+      const css = getComputedStyle(element);
+      return [parseFloat(css.marginTop), parseFloat(css.marginBottom)];
+    };
+    const expectMargins = (element, expected, label) => {
+      const [top, bottom] = margins(element);
+      near(top, expected[0], label + " top", 0.01);
+      near(bottom, expected[1], label + " bottom", 0.01);
+    };
+    const setNestedMargins = (mode, top, bottom) => {
+      const prefix = "--rl-" + mode + "-callout-nested-margin-";
+      document.body.style.setProperty(prefix + "top-px", top == null ? "" : top + "px");
+      document.body.style.setProperty(prefix + "bottom-px", bottom == null ? "" : bottom + "px");
+    };
+    for (const [mode, outer, headingGap] of [["edit", [4, 2], 16], ["read", [10, 9], 18]]) {
+      const host = document.getElementById(mode + "-spacing");
+      for (const pair of [[13, 7], [0, 0], [-3, -5]]) {
+        await check(mode + " nested Callout margins " + pair.join("/"), () => {
+          setNestedMargins(mode, ...pair);
+          try {
+            expectMargins(host.querySelector(".outer-card"), outer, "Outer Callout");
+            expectMargins(host.querySelector(".second-card"), pair, "Second level");
+            expectMargins(host.querySelector(".third-card"), pair, "Third level");
+          } finally {
+            setNestedMargins(mode);
+          }
+        });
+      }
+      await check(mode + " heading gap takes priority over nested Callout top margin", () => {
+        setNestedMargins(mode, 13, -3);
+        try {
+          expectMargins(host.querySelector(".card-after-heading"), [headingGap, -3], "Nested after h3");
+        } finally {
+          setNestedMargins(mode);
+        }
+      });
+    }
+    await check("Reading nested Callout margins stay out of disabled Live Preview", () => {
+      document.body.classList.remove("rl-edit-callouts");
+      try {
+        const edit = document.querySelector("#edit-spacing .second-card");
+        const before = margins(edit);
+        setNestedMargins("read", 27, -6);
+        expectMargins(edit, before, "Disabled Live Preview nested Callout");
+        expectMargins(document.querySelector("#read-spacing .second-card"), [27, -6], "Reading nested Callout");
+      } finally {
+        setNestedMargins("read");
+        document.body.classList.add("rl-edit-callouts");
+      }
+    });
+
+    const expectRule = (mode, top, bottom) => {
+      const hr = rule(mode);
+      const size = parseFloat(getComputedStyle(hr).fontSize);
+      expectMargins(hr, [size * top, size * bottom], mode + " Callout hr");
+    };
+    const setRule = (mode, top, bottom) => {
+      const prefix = "--rl-" + mode + "-callout-hr-margin-";
+      document.body.style.setProperty(prefix + "top-em", top == null ? "" : top + "em");
+      document.body.style.setProperty(prefix + "bottom-em", bottom == null ? "" : bottom + "em");
+    };
+    for (const mode of ["edit", "read"]) {
+      await check(mode + " Callout horizontal rule margins and blockquote isolation", () => {
+        const other = mode === "edit" ? "read" : "edit";
+        const control = document.querySelector("#" + mode + "-spacing .rule-control > hr");
+        const before = margins(control);
+        expectRule(mode, 0.55, 0.5);
+        try {
+          for (const [top, bottom] of [[1.5, 2], [0, 0], [-0.25, -0.25]]) {
+            setRule(mode, top, bottom);
+            expectRule(mode, top, bottom);
+            expectRule(other, 0.55, 0.5);
+            expectMargins(control, before, mode + " blockquote hr");
+          }
+        } finally {
+          setRule(mode);
+        }
+      });
+    }
+    await check("Reading rule margins stay out of disabled Live Preview Callouts", () => {
+      document.body.classList.remove("rl-edit-callouts");
+      try {
+        const before = margins(rule("edit"));
+        setRule("read", 1.5, 2);
+        expectRule("read", 1.5, 2);
+        expectMargins(rule("edit"), before, "Disabled Live Preview hr");
+      } finally {
+        setRule("read");
+        document.body.classList.add("rl-edit-callouts");
+      }
+    });
+
+    await check("Reading end margins stay out of disabled Live Preview Callouts", () => {
+      const body = document.body;
+      const edit = document.getElementById("edit-spacing");
+      const read = document.getElementById("read-spacing");
+      body.classList.remove("rl-edit-callouts");
+      const cases = [
+        [".direct-tables > table:last-child", 18], [".wrapped-tables > :last-child > table", 18],
+        [".mixed > iframe:last-child", 14], [".wrapped-edges > p", 14], [".last-image", 14],
+      ];
+      const before = cases.map(([selector]) => bottom(edit.querySelector(selector)));
+      body.style.setProperty("--rl-read-callout-last-table-end-px", "18px");
+      body.style.setProperty("--rl-read-callout-last-embed-end-px", "14px");
+      try {
+        for (const [index, [selector, expected]] of cases.entries()) {
+          near(bottom(edit.querySelector(selector)), before[index], "Edit " + selector, 0);
+          near(bottom(read.querySelector(selector)), expected, "Read " + selector, 0);
+        }
+      } finally {
+        body.style.removeProperty("--rl-read-callout-last-table-end-px");
+        body.style.removeProperty("--rl-read-callout-last-embed-end-px");
+        body.classList.add("rl-edit-callouts");
+      }
     });
 
     await check("Dynamic DOM lifecycle updates src switches, adjacent text, wrapper class toggles, and lazy audio", async () => {

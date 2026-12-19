@@ -341,15 +341,9 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
     if (Boolean(field.disabled) || !this.plugin.settings[mode].modules[tab.module]) {
       return true;
     }
-    const { mediaEnabled, genericEnabled } = this.plugin.settings[mode].embeds;
     const [root, second, third] = field.path;
-    if (root === "video" || (root === "callout" && (second === "video" || second === "audio"))) {
-      return !mediaEnabled;
-    }
-    if (root === "audio") {
-      return second === "maxWidthPct" ? !mediaEnabled : !mediaEnabled && !genericEnabled;
-    }
     if (root === "headingGap" && (third === "videoEm" || third === "videoPx")) {
+      const { mediaEnabled, genericEnabled } = this.plugin.settings[mode].embeds;
       return second === "blockquote" ? !mediaEnabled : !mediaEnabled && !genericEnabled;
     }
     return false;

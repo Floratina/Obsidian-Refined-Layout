@@ -397,95 +397,197 @@ test("Mermaid landscape minimum width stays active below 1.15 and shows a locali
   }
 });
 
-test("Images, videos & embeds page exposes switches, independent groups, disabled states, and resets together", () => {
-  const { plugin, tab } = fixture();
-  for (const mode of ["edit", "read"]) {
+function renderField(item) {
+  const setting = new Setting();
+  item.render(setting);
+  return setting;
+}
+
+for (const mode of ["edit", "read"]) {
+  test(`${mode}: nested Callout margins are independent and reset with appearance`, () => {
+    const { plugin, tab } = fixture();
     tab.mode = mode;
+    const current = plugin.settings[mode];
+    const otherMode = mode === "edit" ? "read" : "edit";
+    const other = plugin.settings[otherMode].callout;
+    other.nestedMarginTopPx = 31;
+    other.nestedMarginBottomPx = -7;
+    const otherBefore = structuredClone(plugin.settings[otherMode]);
+    const t = translatorForLocale("en");
+    const label = t(mode === "edit" ? "mode.edit" : "mode.read");
+    const page = tab.getSettingDefinitions().at(-1).items.find(item => item.name === `${label} · Callout`);
+    const group = page.items.find(item => item.heading === t("callout.appearance"));
+    const aliases = group.items.map(item => item.aliases.at(-1));
+    const bottom = aliases.indexOf("callout marginBottomPx");
+    assert.ok(bottom >= 0);
+    assert.deepEqual(aliases.slice(bottom + 1, bottom + 3), ["callout nestedMarginTopPx", "callout nestedMarginBottomPx"]);
+    const items = group.items.slice(bottom + 1, bottom + 3);
+    const outer = [current.callout.marginTopPx, current.callout.marginBottomPx];
+    const keys = ["nestedMarginTopPx", "nestedMarginBottomPx"];
+    for (const [index, item] of items.entries()) {
+      const field = renderField(item);
+      assert.equal(field.disabled, false);
+      const { min, max, step } = field.text.inputEl;
+      assert.deepEqual({ unit: field.unit, min, max, step }, { unit: "px", min: "-64", max: "256", step: "0.5" });
+      const sibling = keys[1 - index];
+      const unchanged = current.callout[sibling];
+      for (const value of [0, 13.5, -3]) {
+        field.text.change(String(value));
+        assert.equal(current.callout[keys[index]], value);
+        assert.equal(current.callout[sibling], unchanged);
+        assert.deepEqual([current.callout.marginTopPx, current.callout.marginBottomPx], outer);
+      }
+    }
+    current.modules.callouts = false;
+    for (const item of items) assert.equal(renderField(item).disabled, true);
+    current.modules.callouts = true;
+    renderField(page.items[0]).extraButton.click();
+    assert.deepEqual([current.callout.nestedMarginTopPx, current.callout.nestedMarginBottomPx], mode === "edit" ? [4, 2] : [10, 9]);
+    assert.deepEqual(plugin.settings[otherMode], otherBefore);
+  });
+
+  test(`${mode}: Callout horizontal rule margins are independent and reset with the section`, () => {
+    const { plugin, tab } = fixture();
+    tab.mode = mode;
+    const current = plugin.settings[mode];
+    const otherMode = mode === "edit" ? "read" : "edit";
+    const other = plugin.settings[otherMode];
+    other.callout.hrMarginTopEm = 3;
+    other.callout.hrMarginBottomEm = 4;
+    const otherBefore = structuredClone(other);
+    const t = translatorForLocale("en");
+    const label = t(mode === "edit" ? "mode.edit" : "mode.read");
+    const page = tab.getSettingDefinitions().at(-1).items.find(item => item.name === `${label} · Callout`);
+    const bodyIndex = page.items.findIndex(group => group.heading === t("context.bodyGroup"));
+    assert.ok(bodyIndex >= 0);
+    const group = page.items[bodyIndex + 1];
+    assert.equal(group.heading, t("callout.hr"));
+    const keys = ["hrMarginTopEm", "hrMarginBottomEm"];
+    assert.deepEqual(group.items.map(item => item.aliases.at(-1)), keys.map(key => `callout ${key}`));
+    for (const [index, item] of group.items.entries()) {
+      const field = renderField(item);
+      assert.equal(field.disabled, false);
+      const { min, max, step } = field.text.inputEl;
+      assert.deepEqual({ unit: field.unit, min, max, step }, { unit: "em", min: "-5", max: "10", step: "0.01" });
+      const sibling = keys[1 - index];
+      const unchanged = current.callout[sibling];
+      for (const value of [0, 1.25, -0.2]) {
+        field.text.change(String(value));
+        assert.equal(current.callout[keys[index]], value);
+        assert.equal(current.callout[sibling], unchanged);
+      }
+    }
+    current.modules.callouts = false;
+    for (const item of group.items) assert.equal(renderField(item).disabled, true);
+    current.modules.callouts = true;
+    renderField(page.items[0]).extraButton.click();
+    assert.equal(current.callout.hrMarginTopEm, 0.55);
+    assert.equal(current.callout.hrMarginBottomEm, 0.6);
+    assert.deepEqual(plugin.settings[otherMode], otherBefore);
+  });
+
+  test(`${mode}: Embedded content and Callout fields share sizing within their own section`, () => {
+    const { plugin, tab } = fixture();
+    tab.mode = mode;
+    const current = plugin.settings[mode];
     const otherMode = mode === "edit" ? "read" : "edit";
     const t = translatorForLocale("en");
-    const pageLabel = `${t(mode === "edit" ? "mode.edit" : "mode.read")} · ${t("tabs.image")}`;
-    assert.equal(t("tabs.image"), "Images, videos & embeds");
+    const label = t(mode === "edit" ? "mode.edit" : "mode.read");
+    assert.equal(t("tabs.image"), "Embedded content");
+    const pages = tab.getSettingDefinitions().at(-1).items;
+    const page = pages.find(item => item.name === `${label} · ${t("tabs.image")}`);
+    const groups = page.items.filter(item => item.type === "group");
+    assert.deepEqual(groups.map(group => group.heading), [t("image.group"), t("embeds.group")]);
+    const [body, switches] = groups;
+    const aliases = group => group.items.map(item => item.aliases.at(-1));
+    assert.deepEqual(aliases(body), ["image maxWidthPct", "image radiusPx", "image marginTopPx", "image marginBottomPx"]);
+    assert.deepEqual(aliases(switches), ["embeds mediaEnabled", "embeds genericEnabled"]);
 
-    const definitions = tab.getSettingDefinitions();
-    const pages = definitions.at(-1).items;
-    const mediaPage = pages.find((page) => page.name === pageLabel);
-    assert.ok(mediaPage, `Missing page ${pageLabel}`);
-
-    const groups = mediaPage.items.filter((item) => item.type === "group");
-    assert.deepEqual(
-      groups.map((group) => group.heading),
-      [t("image.group"), t("embeds.group"), t("video.group"), t("audio.group")],
-      "Images, embed switches, videos, and audio must live in separate setting-groups",
-    );
-    assert.deepEqual(
-      groups[0].items.map((item) => item.aliases.at(-1)),
-      ["image maxWidthPct", "image radiusPx", "image borderPx", "image marginTopPx", "image marginBottomPx"],
-    );
-    assert.deepEqual(
-      groups[1].items.map((item) => item.aliases.at(-1)),
-      ["embeds mediaEnabled", "embeds genericEnabled"],
-    );
-    assert.deepEqual(
-      groups[2].items.map((item) => item.aliases.at(-1)),
-      ["video maxWidthPct", "video radiusPx", "video borderPx", "video marginTopPx", "video marginBottomPx"],
-    );
-    assert.deepEqual(
-      groups[3].items.map((item) => item.aliases.at(-1)),
-      ["audio maxWidthPct", "audio marginTopPx", "audio marginBottomPx"],
-    );
-
-    // Embed switches stay interactive even when the main images module is off.
-    plugin.settings[mode].modules.images = false;
-    const mediaToggleSetting = new Setting();
-    groups[1].items[0].render(mediaToggleSetting);
-    assert.equal(mediaToggleSetting.toggle.value, true);
-    assert.notEqual(mediaToggleSetting.disabled, true);
-    mediaToggleSetting.toggle.change(false);
-    assert.equal(plugin.settings[mode].embeds.mediaEnabled, false);
-    assert.equal(plugin.settings[otherMode].embeds.mediaEnabled, true, "Toggling one mode must not alter the other");
-
-    // Re-enable images module with mediaEnabled=false and genericEnabled=true:
-    // image inputs stay enabled, video & audio maxWidth disable, audio margins stay active for generic embeds.
-    plugin.settings[mode].modules.images = true;
-    const genericToggleSetting = new Setting();
-    groups[1].items[1].render(genericToggleSetting);
-    assert.equal(genericToggleSetting.toggle.value, false);
-    genericToggleSetting.toggle.change(true);
-    assert.equal(plugin.settings[mode].embeds.genericEnabled, true);
-
-    const imageWidthSetting = new Setting();
-    groups[0].items[0].render(imageWidthSetting);
-    assert.equal(imageWidthSetting.disabled, false);
-
-    const videoWidthSetting = new Setting();
-    groups[2].items[0].render(videoWidthSetting);
-    assert.equal(videoWidthSetting.disabled, true);
-
-    const audioWidthSetting = new Setting();
-    groups[3].items[0].render(audioWidthSetting);
-    assert.equal(audioWidthSetting.disabled, true);
-
-    const audioTopSetting = new Setting();
-    groups[3].items[1].render(audioTopSetting);
-    assert.equal(audioTopSetting.disabled, false, "Audio vertical spacing remains enabled for generic embeds");
-
-    // Mutate image, video, audio, and embeds, then trigger the page's section reset button.
-    plugin.settings[mode].image.maxWidthPct = 60;
-    plugin.settings[mode].video.maxWidthPct = 70;
-    plugin.settings[mode].video.radiusPx = 16;
-    plugin.settings[mode].audio.maxWidthPct = 72;
-    plugin.settings[mode].audio.marginTopPx = 14;
-    plugin.settings[mode].body.lineHeight = 2.1;
-
-    const headerSetting = new Setting();
-    mediaPage.items[0].render(headerSetting);
-    headerSetting.extraButton.click();
+    const calloutPage = pages.find(item => item.name === `${label} · Callout`);
+    const cards = calloutPage.items.filter(group => group.heading === t("callout.image"));
+    assert.equal(cards.length, 1);
+    const [card] = cards;
+    assert.deepEqual(aliases(card), ["callout image maxWidthPct", "callout image radiusPx", "callout embedMarginTopPx", "callout embedMarginBottomPx", "callout lastEmbedEndPx"]);
+    const table = calloutPage.items.find(group => group.heading === t("callout.table"));
+    const bottom = aliases(table).indexOf("callout table spacingBottomPx");
+    assert.ok(bottom >= 0);
+    assert.equal(aliases(table)[bottom + 1], "callout lastTableEndPx");
+    for (const item of [card.items[4], table.items[bottom + 1]]) {
+      const field = renderField(item);
+      assert.equal(field.unit, "px");
+      assert.equal(field.text.inputEl.min, "-64");
+      field.text.change("-3");
+    }
+    assert.equal(current.callout.lastEmbedEndPx, -3);
+    assert.equal(current.callout.lastTableEndPx, -3);
+    assert.deepEqual(fieldsFor(mode).filter(field => field.path.at(-1) === "lastTableEndPx").map(field => field.path),
+      [["callout", "lastTableEndPx"]]);
+    assert.equal("lastTableEndPx" in current.table, false);
+    assert.equal("lastTableEndPx" in current.blockquote.table, false);
+    for (const [index, key, sibling] of [[2, "embedMarginTopPx", "embedMarginBottomPx"], [3, "embedMarginBottomPx", "embedMarginTopPx"]]) {
+      const field = renderField(card.items[index]);
+      const { min, max, step } = field.text.inputEl;
+      assert.deepEqual({ unit: field.unit, min, max, step }, { unit: "px", min: "-64", max: "256", step: "0.5" });
+      const unchanged = current.callout[sibling];
+      for (const value of [-3, 0, 25.5]) {
+        field.text.change(String(value));
+        assert.equal(current.callout[key], value);
+        assert.equal(current.callout[sibling], unchanged);
+      }
+    }
+    const fields = nativeFields(pages);
+    const heading = alias => fields.find(({ item }) => item.aliases?.at(-1) === alias).item;
+    const bodyGap = heading("headingGap body videoEm");
+    const calloutGap = heading("headingGap callout videoPx");
+    const quoteGap = heading("headingGap blockquote videoPx");
+    const checkDisabled = (group, disabled) => {
+      for (const item of group.items) assert.equal(renderField(item).disabled, disabled, item.aliases.at(-1));
+    };
+    for (const media of [true, false]) {
+      for (const generic of [true, false]) {
+        current.embeds = { mediaEnabled: media, genericEnabled: generic };
+        checkDisabled(body, false);
+        checkDisabled(card, false);
+        assert.equal(renderField(bodyGap).disabled, !media && !generic);
+        assert.equal(renderField(calloutGap).disabled, !media && !generic);
+        assert.equal(renderField(quoteGap).disabled, !media);
+      }
+    }
+    current.modules.images = false;
+    checkDisabled(body, true);
+    checkDisabled(card, false);
+    for (const item of switches.items) {
+      const setting = renderField(item);
+      assert.notEqual(setting.disabled, true);
+      setting.toggle.change(true);
+    }
+    assert.deepEqual(current.embeds, { mediaEnabled: true, genericEnabled: true });
+    current.modules.images = true;
+    current.modules.callouts = false;
+    checkDisabled(card, true);
+    checkDisabled(body, false);
+    current.modules.callouts = true;
 
     const defaults = cloneDefaultSettings();
-    assert.deepEqual(plugin.settings[mode].image, defaults[mode].image);
-    assert.deepEqual(plugin.settings[mode].video, defaults[mode].video);
-    assert.deepEqual(plugin.settings[mode].audio, defaults[mode].audio);
-    assert.deepEqual(plugin.settings[mode].embeds, defaults[mode].embeds);
-    assert.equal(plugin.settings[mode].body.lineHeight, 2.1, "Section reset must not alter unrelated sections");
-  }
-});
+    current.image = { maxWidthPct: 63, radiusPx: 0, marginTopPx: 9, marginBottomPx: 15 };
+    current.embeds.mediaEnabled = false;
+    current.body.lineHeight = 2.1;
+    current.callout.image = { maxWidthPct: 74, radiusPx: 12 };
+    plugin.settings[otherMode].callout.embedMarginTopPx = 31;
+    plugin.settings[otherMode].callout.embedMarginBottomPx = -4;
+    const otherBefore = structuredClone(plugin.settings[otherMode]);
+    const calloutBefore = structuredClone(current.callout);
+    renderField(page.items[0]).extraButton.click();
+    assert.deepEqual(current.image, defaults[mode].image);
+    assert.deepEqual(current.embeds, defaults[mode].embeds);
+    assert.deepEqual(current.callout, calloutBefore);
+    assert.equal(current.body.lineHeight, 2.1);
+    renderField(calloutPage.items[0]).extraButton.click();
+    assert.deepEqual(current.callout.image, defaults[mode].callout.image);
+    assert.equal(current.callout.embedMarginTopPx, 12);
+    assert.equal(current.callout.embedMarginBottomPx, 12);
+    assert.equal(current.callout.lastEmbedEndPx, 6);
+    assert.equal(current.callout.lastTableEndPx, 6);
+    assert.deepEqual(plugin.settings[otherMode], otherBefore);
+  });
+}

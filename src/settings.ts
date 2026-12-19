@@ -85,6 +85,8 @@ export interface CalloutSettings {
   paddingRightPx: number;
   marginTopPx: number;
   marginBottomPx: number;
+  nestedMarginTopPx: number;
+  nestedMarginBottomPx: number;
   titleLineHeight: number;
   titlePaddingTopEm: number;
   titlePaddingBottomEm: number;
@@ -101,10 +103,14 @@ export interface CalloutSettings {
   listBlockStartEm: number;
   listBlockEndEm: number;
   lastListEndEm: number;
+  hrMarginTopEm: number;
+  hrMarginBottomEm: number;
+  embedMarginTopPx: number;
+  embedMarginBottomPx: number;
+  lastEmbedEndPx: number;
+  lastTableEndPx: number;
   headings: Record<HeadingLevel, ContextHeadingSettings>;
   image: ImageSettings;
-  video: ImageSettings;
-  audio: AudioSettings;
   table: TableSettings;
 }
 
@@ -122,19 +128,9 @@ export interface BlockquoteSettings {
 export interface ImageSettings {
   maxWidthPct: number;
   radiusPx: number;
-  borderPx: number;
 }
 
 export interface BodyImageSettings extends ImageSettings {
-  marginTopPx: number;
-  marginBottomPx: number;
-}
-
-export interface AudioSettings {
-  maxWidthPct: number;
-}
-
-export interface BodyAudioSettings extends AudioSettings {
   marginTopPx: number;
   marginBottomPx: number;
 }
@@ -195,8 +191,6 @@ export interface ModeSettings {
   callout: CalloutSettings;
   blockquote: BlockquoteSettings;
   image: BodyImageSettings;
-  video: BodyImageSettings;
-  audio: BodyAudioSettings;
   embeds: EmbedSettings;
   mermaid: MermaidSettings;
   table: TableSettings;
@@ -235,10 +229,8 @@ const READ_TABLE: TableSettings = {
   spacingBottomPx: 6,
 };
 
-const EDIT_IMAGE: ImageSettings = { maxWidthPct: 85, radiusPx: 8, borderPx: 2 };
-const READ_IMAGE: ImageSettings = { maxWidthPct: 85, radiusPx: 8, borderPx: 2 };
-const EDIT_VIDEO: ImageSettings = { maxWidthPct: 85, radiusPx: 8, borderPx: 2 };
-const READ_VIDEO: ImageSettings = { maxWidthPct: 85, radiusPx: 8, borderPx: 2 };
+const EDIT_IMAGE: ImageSettings = { maxWidthPct: 85, radiusPx: 8 };
+const READ_IMAGE: ImageSettings = { maxWidthPct: 85, radiusPx: 8 };
 
 const EDIT_HEADINGS: Record<HeadingLevel, HeadingSettings> = {
   h1: { lineHeight: 1.4, topEm: 0.4, bottomEm: 0.004, decorHeightPx: 20, decorOffsetPx: 0 },
@@ -337,6 +329,8 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
       paddingRightPx: 18,
       marginTopPx: 4,
       marginBottomPx: 2,
+      nestedMarginTopPx: 4,
+      nestedMarginBottomPx: 2,
       titleLineHeight: 1.4,
       titlePaddingTopEm: 0.15,
       titlePaddingBottomEm: 0.35,
@@ -353,10 +347,14 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
       listBlockStartEm: 0,
       listBlockEndEm: 0.2,
       lastListEndEm: 0,
+      hrMarginTopEm: 0.55,
+      hrMarginBottomEm: 0.6,
+      embedMarginTopPx: 12,
+      embedMarginBottomPx: 12,
+      lastEmbedEndPx: 6,
+      lastTableEndPx: 6,
       headings: EDIT_CALLOUT_HEADINGS,
       image: { ...EDIT_IMAGE },
-      video: { ...EDIT_VIDEO },
-      audio: { maxWidthPct: 85 },
       table: { ...EDIT_TABLE, cellPaddingPx: 8 },
     },
     blockquote: {
@@ -370,8 +368,6 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
       table: { ...EDIT_TABLE },
     },
     image: { ...EDIT_IMAGE, marginTopPx: 5, marginBottomPx: 10 },
-    video: { ...EDIT_VIDEO, marginTopPx: 5, marginBottomPx: 10 },
-    audio: { maxWidthPct: 85, marginTopPx: 5, marginBottomPx: 10 },
     embeds: { mediaEnabled: true, genericEnabled: false },
     mermaid: {
       portraitMaxWidthPct: 55,
@@ -449,6 +445,8 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
       paddingRightPx: 18,
       marginTopPx: 10,
       marginBottomPx: 9,
+      nestedMarginTopPx: 10,
+      nestedMarginBottomPx: 9,
       titleLineHeight: 1.4,
       titlePaddingTopEm: 0.25,
       titlePaddingBottomEm: 0.55,
@@ -465,10 +463,14 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
       listBlockStartEm: 0,
       listBlockEndEm: 0,
       lastListEndEm: 0,
+      hrMarginTopEm: 0.55,
+      hrMarginBottomEm: 0.6,
+      embedMarginTopPx: 12,
+      embedMarginBottomPx: 12,
+      lastEmbedEndPx: 6,
+      lastTableEndPx: 6,
       headings: READ_CALLOUT_HEADINGS,
       image: { ...READ_IMAGE },
-      video: { ...READ_VIDEO },
-      audio: { maxWidthPct: 85 },
       table: { ...READ_TABLE },
     },
     blockquote: {
@@ -482,8 +484,6 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
       table: { ...READ_TABLE },
     },
     image: { ...READ_IMAGE, marginTopPx: 0, marginBottomPx: 10 },
-    video: { ...READ_VIDEO, marginTopPx: 0, marginBottomPx: 10 },
-    audio: { maxWidthPct: 85, marginTopPx: 8, marginBottomPx: 10 },
     embeds: { mediaEnabled: true, genericEnabled: false },
     mermaid: {
       portraitMaxWidthPct: 55,
@@ -670,6 +670,30 @@ function migrateSettings(candidate: unknown): unknown {
   }
   if (source.schemaVersion === 2) {
     source = migrateV2ToV3(source);
+  }
+
+  for (const mode of MODE_KEYS) {
+    const record = source[mode];
+    if (!record || typeof record !== "object" || !("callout" in record)) continue;
+    if (!record.callout || typeof record.callout !== "object") continue;
+    const callout = record.callout as Record<string, unknown>;
+    if (!Number.isFinite(callout.nestedMarginTopPx) && Number.isFinite(callout.marginTopPx)) {
+      callout.nestedMarginTopPx = callout.marginTopPx;
+    }
+    if (!Number.isFinite(callout.nestedMarginBottomPx) && Number.isFinite(callout.marginBottomPx)) {
+      callout.nestedMarginBottomPx = callout.marginBottomPx;
+    }
+    if (Number.isFinite(callout.embedGapPx)) {
+      if (!Number.isFinite(callout.embedMarginTopPx)) callout.embedMarginTopPx = callout.embedGapPx;
+      if (!Number.isFinite(callout.embedMarginBottomPx)) callout.embedMarginBottomPx = callout.embedGapPx;
+    }
+
+    // Before separate end spacing, the regular table margin also applied to the last table.
+    if (Number.isFinite(callout.lastTableEndPx)) continue;
+    const table = callout.table;
+    if (table && typeof table === "object" && "spacingBottomPx" in table && Number.isFinite(table.spacingBottomPx)) {
+      callout.lastTableEndPx = table.spacingBottomPx;
+    }
   }
   return source;
 }
