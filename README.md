@@ -1,21 +1,39 @@
 # Refined Layout
 
-> [!NOTE]
-> **Fixed an issue where the cursor skipped some blank lines when moving up or down with the arrow keys.**
->
-> In Live Preview Mode, Up/Down now stop at blank lines compressed by the plugin. Shift+Up/Down also extends selections across these lines.
+**English** | [简体中文](README_zh-CN.md) · [Illustrated guide](docs/layout.md)
 
-**English** | [简体中文](README_zh-CN.md)
+Refined Layout lets you change the typography and spacing of your Obsidian notes from Settings. Keep blank lines compact in Live Preview, give paragraphs more room in Reading view, and choose separate table styles for the body, callouts and blockquotes.
 
-Refined Layout is an Obsidian plugin for adjusting the layout and typography of your notes. Without writing CSS (styling code), you can change the line height, spacing, and appearance of body text, lists, headings, images, embedded videos, music and audio embeds, tables, callouts, blockquotes, code blocks, and Mermaid diagrams from the settings page.
-
-The plugin provides separate configurations for **Live Preview Mode** and **reading mode**. You can choose which layout modules to enable and set different values for each mode. Changes take effect immediately and are saved automatically.
+Open **Settings → Refined Layout**, choose a category and select a view. Each view saves its own module switches and values. Changes take effect immediately.
 
 ## Before and After
 
-The following comparisons show three examples: body paragraphs with an image, lists and tables, and a callout. These demonstrate only part of what the plugin offers; the full feature overview follows below.
+The [illustrated guide](docs/layout.md) covers all ten settings categories. These examples use the Flora theme.
 
-The screenshots retain the colors and fonts of the theme used for the examples. They show layout adjustments within that theme, rather than Obsidian’s default theme. You can adjust the settings to suit your own theme and reading preferences without matching the style shown here.
+### Read transparent sheet music in a dark theme
+
+Look at the two notes below the staff. A light gray backdrop makes them visible even where they extend beyond the staff.
+
+| Before | After |
+| :---: | :---: |
+| ![Dark musical notes on a transparent background · Before](docs/images/score-before.png) | ![Dark musical notes on a transparent background · After](docs/images/score-after.png) |
+
+### Control the space inside a table
+
+The right image uses 15 px text, 9 px cell padding and a 12 px corner radius. The blank line between the AM and FM frequencies has its own height control.
+
+| Before | After |
+| :---: | :---: |
+| ![Radio frequencies, cell spacing, borders and rounded corners · Before](docs/images/table-before.png) | ![Radio frequencies, cell spacing, borders and rounded corners · After](docs/images/table-after.png) |
+
+### Adjust spacing inside a callout
+
+Move the nested warning closer to the list while keeping the outer card’s padding. [Compare the two layouts](docs/layout.md#callouts).
+
+![Title padding, divider spacing, nested margin and corner radius](docs/images/callout-guide-en.png)
+
+<details>
+<summary>More examples in English · Images, lists, tables and callouts</summary>
 
 ### Body Paragraphs and Images
 
@@ -41,22 +59,24 @@ Set independent spacing for headings, paragraphs, lists, and tables inside a cal
 | :---: | :---: |
 | ![Before: content inside a callout](对比图/calloutEN-前.jpg) | ![After: content inside a callout](对比图/calloutEN-后.jpg) |
 
+</details>
+
 ## Features
 
-### Body Text and Lists
+### [Body Text and Lists](docs/layout.md#body-and-lists)
 
 - **Body line height**: Adjust the vertical distance between lines of ordinary body text.
 - **Blank lines and paragraphs**: Set the height of actual blank lines in Live Preview Mode and paragraph spacing in reading mode.
 - **List item spacing**: Adjust the top and bottom spacing between list items separately.
 - **Overall list spacing**: Adjust the space above the first item and below the last item to control the distance from surrounding content. At these two boundaries, overall list spacing applies without adding item spacing on top of it.
 
-### Headings and Decorative Lines
+### [Headings and Decorative Lines](docs/layout.md#headings-and-decorations)
 
-Set line height, top spacing, and bottom spacing independently for H1–H6 (heading levels 1 through 6). When a document starts with a heading on its first line, you can also fine-tune the space above it.
+Set line height, top spacing, and bottom spacing independently for H1–H6 (heading levels 1 through 6). In Live Preview, when the first line is a heading, you can also fine-tune the space above it.
 
 For heading decorations already supplied by a theme, the plugin can adjust horizontal position, width, rounded corners, distance from the text, and the height and vertical offset for each heading level. This feature targets decorations created with the theme’s `::before` pseudo-element (a decorative element generated by CSS). It does not add decorations to themes that do not provide them.
 
-### Callouts
+### [Callouts](docs/layout.md#callouts)
 
 Callouts have layout settings independent of ordinary body text, with controls for both the card itself and its contents.
 
@@ -68,11 +88,11 @@ Callouts have layout settings independent of ordinary body text, with controls f
 - **Embedded content**: Set the maximum width, corner radius, and top and bottom spacing for images and enabled embed cards inside callouts, plus separate bottom spacing for an item at the end of a callout.
 - **Tables**: Cell padding, inner and outer borders, rounded corners, and vertical spacing, with an independent bottom spacing option when a table is the last element in a callout.
 
-### Blockquotes
+### [Blockquotes](docs/layout.md#blockquotes)
 
 Independently adjust body line height, paragraph spacing, list item spacing, and overall list spacing inside blockquotes. Internal H1–H6 headings have their own line height and vertical spacing settings, while tables support padding, borders, rounded corners, and vertical spacing.
 
-### Embedded Content
+### [Embedded Content](docs/layout.md#embedded-content)
 
 Body images, embedded videos, music/audio cards, and other standalone embeds share a unified **Embedded content** configuration (maximum width, corner radius, and top/bottom spacing), alongside two mode-specific embed switches:
 
@@ -83,19 +103,19 @@ Body images, embedded videos, music/audio cards, and other standalone embeds sha
 
 In Live Preview Mode, embedded content spacing is controlled separately from actual blank lines in the Markdown: adjust space around images and enabled embed cards in the Embedded content section, and adjust blank line height in the Body Text and Lists section. Embedded content inside callouts uses its dedicated settings.
 
-### Tables
+### [Tables](docs/layout.md#tables)
 
-For tables in the main body, adjust cell padding, inner border width, outer border width, overall corner radius, and the distance from surrounding content. Tables inside callouts and blockquotes use the settings in their respective sections.
+Set font size, line height and blank line height independently for tables in the body, callouts and blockquotes. Live Preview uses the same font size when displaying and editing a cell. You can also adjust cell padding, inner border width, outer border width, overall corner radius, and the distance from surrounding content.
 
-### Code Blocks
+### [Code Blocks](docs/layout.md#code-blocks)
 
 Both modes support code line height adjustments. Live Preview Mode also lets you adjust blank line spacing inside code blocks, while reading mode provides separate controls for the space above and below the entire block.
 
-### Spacing After Headings
+### [Spacing After Headings](docs/layout.md#after-headings)
 
 When a heading is immediately followed by a paragraph, list, blockquote, code block, table, image, media card (video, audio, or enabled embed), or callout, you can adjust the gap according to the content type. Separate settings are available for headings in the main body, callouts, and blockquotes. Live Preview Mode also lets you adjust the height of blank lines after headings.
 
-### Mermaid Diagrams
+### [Mermaid Diagrams](docs/layout.md#mermaid-diagrams)
 
 Mermaid generates flowcharts and other diagrams from text syntax. The plugin uses each diagram’s original aspect ratio to distinguish portrait diagrams from standard or landscape diagrams, with three controls:
 
@@ -108,8 +128,8 @@ Mermaid generates flowcharts and other diagrams from text syntax. The plugin use
 Once the plugin is enabled, open **Refined Layout** in Obsidian’s settings.
 
 1. Open a category page and switch between **Editing view** and **Reading view** at the top of the page.
-2. Enable modules as needed and adjust the values.
-3. Return to your note to see the result. Changes apply immediately and are saved automatically.
+2. Enable the modules you need and adjust their values. Headings and heading decorations share a switch.
+3. Return to your note. In Live Preview, use ↑ and ↓ to move through compressed blank lines or hold Shift to extend a selection.
 
 Module toggles and layout values are independent for the two modes, while the selected view is shared across category pages. Some settings also differ between modes because Live Preview Mode and reading mode have different structures.
 
