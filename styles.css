@@ -545,6 +545,10 @@ body.refined-layout-enabled.rl-read-blockquotes .markdown-rendered .el-blockquot
   margin-block-end: var(--rl-read-blockquote-paragraph-spacing-em) !important;
 }
 
+body.refined-layout-enabled.rl-read-blockquotes .markdown-rendered .el-blockquote p:last-child:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+  margin-block-end: 0 !important;
+}
+
 body.refined-layout-enabled.rl-read-blockquotes .markdown-rendered .el-blockquote li + li:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   margin-block-start: var(--rl-read-blockquote-list-item-start-em) !important;
 }
@@ -1584,14 +1588,14 @@ body.refined-layout-enabled.rl-read-callouts.rl-read-generic-embeds .markdown-pr
    Mermaid: aspect-ratio-aware sizing
    -------------------------------------------------------------------------- */
 
-body.refined-layout-enabled.rl-edit-mermaid .markdown-source-view.mod-cm6 .mermaid:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)),
-body.refined-layout-enabled.rl-read-mermaid .markdown-preview-view.markdown-rendered .mermaid:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
+body.refined-layout-enabled.rl-edit-mermaid .markdown-source-view.mod-cm6 .mermaid:not(:where(.callout *, .cm-callout *)):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)),
+body.refined-layout-enabled.rl-read-mermaid .markdown-preview-view.markdown-rendered .mermaid:not(:where(.callout *, .cm-callout *)):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
   width: 100% !important;
   overflow-x: auto !important;
 }
 
-body.refined-layout-enabled.rl-edit-mermaid .markdown-source-view.mod-cm6 .mermaid:not(:where(.block-language-dataviewjs *)) > svg:not(.pele):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)),
-body.refined-layout-enabled.rl-read-mermaid .markdown-preview-view.markdown-rendered .mermaid:not(:where(.block-language-dataviewjs *)) > svg:not(.pele):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
+body.refined-layout-enabled.rl-edit-mermaid .markdown-source-view.mod-cm6 .mermaid:not(:where(.callout *, .cm-callout *)):not(:where(.block-language-dataviewjs *)) > svg:not(.pele):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)),
+body.refined-layout-enabled.rl-read-mermaid .markdown-preview-view.markdown-rendered .mermaid:not(:where(.callout *, .cm-callout *)):not(:where(.block-language-dataviewjs *)) > svg:not(.pele):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
   display: block !important;
   width: 100% !important;
   min-width: var(--rl-edit-mermaid-landscape-min-width-px) !important;
@@ -1601,11 +1605,11 @@ body.refined-layout-enabled.rl-read-mermaid .markdown-preview-view.markdown-rend
   margin-left: auto !important;
 }
 
-body.refined-layout-enabled.rl-read-mermaid .markdown-preview-view.markdown-rendered .mermaid:not(:where(.block-language-dataviewjs *)) > svg:not(.pele):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
+body.refined-layout-enabled.rl-read-mermaid .markdown-preview-view.markdown-rendered .mermaid:not(:where(.callout *, .cm-callout *)):not(:where(.block-language-dataviewjs *)) > svg:not(.pele):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
   min-width: var(--rl-read-mermaid-landscape-min-width-px) !important;
 }
 
-body.refined-layout-enabled.rl-edit-mermaid .markdown-source-view.mod-cm6 .mermaid.rl-mermaid-portrait:not(:where(.block-language-dataviewjs *)) > svg:not(.pele):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
+body.refined-layout-enabled.rl-edit-mermaid .markdown-source-view.mod-cm6 .mermaid.rl-mermaid-portrait:not(:where(.callout *, .cm-callout *)):not(:where(.block-language-dataviewjs *)) > svg:not(.pele):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
   --rl-mermaid-natural-width: 100%;
 
   width: var(--rl-mermaid-natural-width) !important;
@@ -1613,7 +1617,7 @@ body.refined-layout-enabled.rl-edit-mermaid .markdown-source-view.mod-cm6 .merma
   max-width: var(--rl-edit-mermaid-portrait-max-width-pct) !important;
 }
 
-body.refined-layout-enabled.rl-read-mermaid .markdown-preview-view.markdown-rendered .mermaid.rl-mermaid-portrait:not(:where(.block-language-dataviewjs *)) > svg:not(.pele):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
+body.refined-layout-enabled.rl-read-mermaid .markdown-preview-view.markdown-rendered .mermaid.rl-mermaid-portrait:not(:where(.callout *, .cm-callout *)):not(:where(.block-language-dataviewjs *)) > svg:not(.pele):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
   --rl-mermaid-natural-width: 100%;
 
   width: var(--rl-mermaid-natural-width) !important;
@@ -1624,24 +1628,118 @@ body.refined-layout-enabled.rl-read-mermaid .markdown-preview-view.markdown-rend
 /* Pele sets inline width, height, and margin while zoomed, then restores its
    initial inline styles on reset. Avoid !important on those properties so
    Pele's zoom box can take over and hand control back cleanly. */
-body.refined-layout-enabled.rl-edit-mermaid .markdown-source-view.mod-cm6 .mermaid:not(:where(.block-language-dataviewjs *)) > svg.pele:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)),
-body.refined-layout-enabled.rl-read-mermaid .markdown-preview-view.markdown-rendered .mermaid:not(:where(.block-language-dataviewjs *)) > svg.pele:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
+body.refined-layout-enabled.rl-edit-mermaid .markdown-source-view.mod-cm6 .mermaid:not(:where(.callout *, .cm-callout *)):not(:where(.block-language-dataviewjs *)) > svg.pele:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)),
+body.refined-layout-enabled.rl-read-mermaid .markdown-preview-view.markdown-rendered .mermaid:not(:where(.callout *, .cm-callout *)):not(:where(.block-language-dataviewjs *)) > svg.pele:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
   display: block;
   height: auto;
   margin-right: auto;
   margin-left: auto;
 }
 
-body.refined-layout-enabled.rl-edit-mermaid .markdown-source-view.mod-cm6 .mermaid.rl-mermaid-portrait:not(:where(.block-language-dataviewjs *)) > svg.pele:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
+body.refined-layout-enabled.rl-edit-mermaid .markdown-source-view.mod-cm6 .mermaid.rl-mermaid-portrait:not(:where(.callout *, .cm-callout *)):not(:where(.block-language-dataviewjs *)) > svg.pele:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
   --rl-mermaid-natural-width: 100%;
 
   width: min(var(--rl-mermaid-natural-width), var(--rl-edit-mermaid-portrait-max-width-pct));
 }
 
-body.refined-layout-enabled.rl-read-mermaid .markdown-preview-view.markdown-rendered .mermaid.rl-mermaid-portrait:not(:where(.block-language-dataviewjs *)) > svg.pele:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
+body.refined-layout-enabled.rl-read-mermaid .markdown-preview-view.markdown-rendered .mermaid.rl-mermaid-portrait:not(:where(.callout *, .cm-callout *)):not(:where(.block-language-dataviewjs *)) > svg.pele:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
   --rl-mermaid-natural-width: 100%;
 
   width: min(var(--rl-mermaid-natural-width), var(--rl-read-mermaid-portrait-max-width-pct));
+}
+
+/* Callout Mermaid: sizing & vertical spacing (controlled by modules.callouts) */
+body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout, .cm-callout) .mermaid:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)),
+body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered .callout .mermaid:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
+  width: 100% !important;
+  overflow-x: auto !important;
+}
+
+body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout, .cm-callout) .mermaid:not(:where(.block-language-dataviewjs *)) > svg:not(.pele):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)),
+body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered .callout .mermaid:not(:where(.block-language-dataviewjs *)) > svg:not(.pele):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
+  display: block !important;
+  width: 100% !important;
+  min-width: var(--rl-edit-callout-mermaid-landscape-min-width-px) !important;
+  max-width: none !important;
+  height: auto !important;
+  margin-right: auto !important;
+  margin-left: auto !important;
+}
+
+body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered .callout .mermaid:not(:where(.block-language-dataviewjs *)) > svg:not(.pele):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
+  min-width: var(--rl-read-callout-mermaid-landscape-min-width-px) !important;
+}
+
+body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout, .cm-callout) .mermaid.rl-mermaid-portrait:not(:where(.block-language-dataviewjs *)) > svg:not(.pele):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
+  --rl-mermaid-natural-width: 100%;
+
+  width: var(--rl-mermaid-natural-width) !important;
+  min-width: 0 !important;
+  max-width: var(--rl-edit-callout-mermaid-portrait-max-width-pct) !important;
+}
+
+body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered .callout .mermaid.rl-mermaid-portrait:not(:where(.block-language-dataviewjs *)) > svg:not(.pele):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
+  --rl-mermaid-natural-width: 100%;
+
+  width: var(--rl-mermaid-natural-width) !important;
+  min-width: 0 !important;
+  max-width: var(--rl-read-callout-mermaid-portrait-max-width-pct) !important;
+}
+
+body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout, .cm-callout) .mermaid:not(:where(.block-language-dataviewjs *)) > svg.pele:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)),
+body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered .callout .mermaid:not(:where(.block-language-dataviewjs *)) > svg.pele:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
+  display: block;
+  height: auto;
+  margin-right: auto;
+  margin-left: auto;
+}
+
+body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout, .cm-callout) .mermaid.rl-mermaid-portrait:not(:where(.block-language-dataviewjs *)) > svg.pele:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
+  --rl-mermaid-natural-width: 100%;
+
+  width: min(var(--rl-mermaid-natural-width), var(--rl-edit-callout-mermaid-portrait-max-width-pct));
+}
+
+body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered .callout .mermaid.rl-mermaid-portrait:not(:where(.block-language-dataviewjs *)) > svg.pele:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
+  --rl-mermaid-natural-width: 100%;
+
+  width: min(var(--rl-mermaid-natural-width), var(--rl-read-callout-mermaid-portrait-max-width-pct));
+}
+
+/* Callout Mermaid vertical spacing applies to the direct diagram block only. */
+body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout, .cm-callout) .callout-content > :is(.mermaid, .block-language-mermaid, .el-pre:has(> .mermaid), .el-pre:has(> .block-language-mermaid)):first-child:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)),
+body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered .callout .callout-content > :is(.mermaid, .block-language-mermaid, .el-pre:has(> .mermaid), .el-pre:has(> .block-language-mermaid)):first-child:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
+  margin-block-start: 0 !important;
+}
+
+body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout, .cm-callout) .callout-content > :is(.mermaid, .block-language-mermaid, .el-pre:has(> .mermaid), .el-pre:has(> .block-language-mermaid)):not(:first-child):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
+  margin-block-start: var(--rl-edit-callout-mermaid-margin-top-px) !important;
+}
+
+body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout, .cm-callout) .callout-content > :is(.mermaid, .block-language-mermaid, .el-pre:has(> .mermaid), .el-pre:has(> .block-language-mermaid)):not(:last-child):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
+  margin-block-end: var(--rl-edit-callout-mermaid-margin-bottom-px) !important;
+}
+
+body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout, .cm-callout) .callout-content > :is(.mermaid, .block-language-mermaid, .el-pre:has(> .mermaid), .el-pre:has(> .block-language-mermaid)):last-child:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
+  margin-block-end: var(--rl-edit-callout-mermaid-last-end-px) !important;
+}
+
+body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered .callout .callout-content > :is(.mermaid, .block-language-mermaid, .el-pre:has(> .mermaid), .el-pre:has(> .block-language-mermaid)):not(:first-child):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
+  margin-block-start: var(--rl-read-callout-mermaid-margin-top-px) !important;
+}
+
+body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered .callout .callout-content > :is(.mermaid, .block-language-mermaid, .el-pre:has(> .mermaid), .el-pre:has(> .block-language-mermaid)):not(:last-child):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
+  margin-block-end: var(--rl-read-callout-mermaid-margin-bottom-px) !important;
+}
+
+body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered .callout .callout-content > :is(.mermaid, .block-language-mermaid, .el-pre:has(> .mermaid), .el-pre:has(> .block-language-mermaid)):last-child:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
+  margin-block-end: var(--rl-read-callout-mermaid-last-end-px) !important;
+}
+
+body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout, .cm-callout) .callout-content > :is(.block-language-mermaid, .el-pre) .mermaid:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)),
+body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered .callout .callout-content > :is(.block-language-mermaid, .el-pre) .mermaid:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *)) {
+  margin-block-start: 0 !important;
+  margin-block-end: 0 !important;
 }
 
 /* --------------------------------------------------------------------------
@@ -2044,7 +2142,7 @@ body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 :
   padding-top: var(--rl-edit-heading-gap-callout-code-px) !important;
 }
 
-body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > :is(h1, h2, h3, h4, h5, h6) + pre:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 :is(.callout.drop-shadow, .cm-callout) .callout-content > :is(h1, h2, h3, h4, h5, h6) + pre:not(:has(> .mermaid)):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   margin-block-start: var(--rl-edit-heading-gap-callout-code-px) !important;
 }
 
@@ -2179,7 +2277,7 @@ body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .callout-con
   margin-top: var(--rl-read-heading-gap-callout-quote-px) !important;
 }
 
-body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .callout-content > :is(h1, h2, h3, h4, h5, h6) + pre:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .callout-content > :is(h1, h2, h3, h4, h5, h6) + pre:not(:has(> .mermaid)):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   margin-top: var(--rl-read-heading-gap-callout-code-px) !important;
 }
 

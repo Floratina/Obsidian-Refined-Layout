@@ -1,3 +1,14 @@
+import type { MermaidSettings, ModeSettings } from "./settings";
+
+export function resolveMermaidConfig(
+  inCallout: boolean,
+  modeSettings: Pick<ModeSettings, "modules" | "mermaid" | "callout">,
+): { enabled: boolean; settings: MermaidSettings } {
+  return inCallout
+    ? { enabled: modeSettings.modules.callouts, settings: modeSettings.callout.mermaid }
+    : { enabled: modeSettings.modules.mermaid, settings: modeSettings.mermaid };
+}
+
 export function isPositiveFiniteNumber(value: number): boolean {
   return Number.isFinite(value) && value > 0;
 }

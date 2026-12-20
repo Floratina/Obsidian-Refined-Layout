@@ -660,14 +660,16 @@ test("in-page navigation shares mode across categories, remembers groups, falls 
   headingsView.modeButtons[1].click();
   headingsView.cleanupAll();
 
-  // 2. Callout page inherits Reading view, displays 9 sub-tabs, and switches cleanly without rebuilding.
+  // 2. Callout page inherits Reading view, displays 10 sub-tabs, and switches cleanly without rebuilding.
   const calloutView = renderDeclarativePage(calloutPageDef);
   assert.equal(calloutView.modeButtons[1].getAttribute("aria-checked"), "true");
   assert.equal(calloutView.moduleSetting.nameEl.querySelector(".rl-badge")?.textContent, "Reading view");
-  assert.equal(calloutView.subTabButtons().length, 9);
+  assert.equal(calloutView.subTabButtons().length, 10);
   assert.equal(calloutView.visiblePanels()[0].group.heading, "Card appearance & margins");
   // Switch sub-tab to Callout Headings (last tab)
-  calloutView.subTabButtons()[8].click();
+  const headingsTabButton = calloutView.subTabButtons().find(btn => btn.querySelector(".rl-label")?.textContent === "H1–H6");
+  assert.ok(headingsTabButton, "Callout Headings sub-tab should exist");
+  headingsTabButton.click();
   assert.equal(calloutView.headingTabShell.hidden, false);
   assert.equal(calloutView.visiblePanels()[0].group.heading, "Headings inside Callout (H1–H6)");
   assert.equal(calloutView.visiblePanels()[0].group.headingNameEl.querySelector(".rl-badge")?.textContent, "H1");
@@ -764,13 +766,14 @@ test("language refresh rebuilds translated search entries, preserves navigation 
   }
 });
 
-test("only the five designated groups provide contextual help above their headings", () => {
+test("only the six designated groups provide contextual help above their headings", () => {
   const { tab } = fixture();
   const t = translatorForLocale("en");
   const pages = getCategoryPages(tab);
   const expected = [
     ["body.list", t("list.groupDesc")],
     ["headingDecoration.appearance", t("decoration.groupDesc")],
+    ["callout.mermaid", t("mermaid.groupDesc")],
     ["image.embeds", t("embeds.groupDesc")],
     ["image.imageBackground", t("imageBg.groupDesc")],
     ["mermaid.mermaid", t("mermaid.groupDesc")],
@@ -831,6 +834,9 @@ test("rendered numeric controls distinguish CM6 padding from signed margins and 
     check("headingDecoration.leftPx", -64);
     check("headingDecoration.marginRightPx", -64);
     check("callout.paragraphSpacingEm", -5);
+    check("callout.mermaid.marginTopPx", -64);
+    check("callout.mermaid.marginBottomPx", -64);
+    check("callout.mermaid.lastEndPx", -64);
     check("blockquote.paragraphSpacingEm", mode === "edit" ? 0 : -5);
     if (mode === "read") check("body.paragraphSpacingEm", -5);
     for (const edge of ["Top", "Bottom"]) {
@@ -915,14 +921,14 @@ test("segmented controls and tabs share focus listeners until the last control i
   assert.deepEqual(counts(), [0, 0, 0]);
 });
 
-function assertMermaidHelp(modeGroups, topMessages, bottomMessages = []) {
-  const infoGroups = modeGroups.filter(group => group.cls?.includes("rl-settings-infobox-group"));
-  const fieldIdx = modeGroups.findIndex(group => group.heading && !group.cls?.includes("rl-settings-infobox-group"));
-  const expectedCount = (topMessages.length ? 1 : 0) + (bottomMessages.length ? 1 : 0);
-  assert.equal(infoGroups.length, expectedCount);
+function assertMermaidHelp(modeGroups, topMessages, bottomMessages = [], targetHeading = undefined) {
+  const fieldIdx = targetHeading === undefined
+    ? modeGroups.findIndex(group => group.heading && !group.cls?.includes("rl-settings-infobox-group"))
+    : modeGroups.findIndex(group => group.heading === targetHeading);
+  assert.ok(fieldIdx >= 0, "Expected Mermaid field group");
 
   const checkBoxes = (group, messages, slot) => {
-    assert.ok(group.cls?.includes(`rl-settings-infobox-${slot}`), `Expected ${slot} infobox class`);
+    assert.ok(group?.cls?.includes(`rl-settings-infobox-${slot}`), `Expected ${slot} infobox class`);
     const boxes = renderField(group.items[0]).settingEl.children;
     assert.deepEqual(boxes.map(box => box.children[1].text), messages);
     for (const box of boxes) {
@@ -931,14 +937,23 @@ function assertMermaidHelp(modeGroups, topMessages, bottomMessages = []) {
     }
   };
 
+  if (targetHeading === undefined) {
+    const infoGroups = modeGroups.filter(group => group.cls?.includes("rl-settings-infobox-group"));
+    const expectedCount = (topMessages.length ? 1 : 0) + (bottomMessages.length ? 1 : 0);
+    assert.equal(infoGroups.length, expectedCount);
+  }
+
   if (topMessages.length) {
-    assert.equal(modeGroups.indexOf(infoGroups[0]), fieldIdx - 1, "Top infobox must precede Mermaid fields");
-    checkBoxes(infoGroups[0], topMessages, "top");
+    const topGroup = modeGroups[fieldIdx - 1];
+    assert.ok(topGroup?.cls?.includes("rl-settings-infobox-group"), "Top infobox must precede Mermaid fields");
+    checkBoxes(topGroup, topMessages, "top");
   }
   if (bottomMessages.length) {
-    const bottomGroup = infoGroups[topMessages.length ? 1 : 0];
-    assert.equal(modeGroups.indexOf(bottomGroup), fieldIdx + 1, "Disabled notice must follow Mermaid fields");
+    const bottomGroup = modeGroups[fieldIdx + 1];
+    assert.ok(bottomGroup?.cls?.includes("rl-settings-infobox-group"), "Disabled notice must follow Mermaid fields");
     checkBoxes(bottomGroup, bottomMessages, "bottom");
+  } else {
+    assert.ok(!modeGroups[fieldIdx + 1]?.cls?.includes("rl-settings-infobox-bottom"), "Unexpected bottom infobox");
   }
 }
 
@@ -957,6 +972,18 @@ test("Mermaid explains sizing above the card and places the 1.15+ disabled-width
       assert.notEqual(setting.text.inputEl.disabled, true);
       setting.text.change("520");
       assert.equal(plugin.settings[mode].mermaid.landscapeMinWidthPx, 520);
+
+      const calloutPage = getCategoryPages(tab).find((p) => p.id === "callout");
+      const calloutGroups = getModeGroups(calloutPage, mode);
+      const calloutTitle = translatorForLocale("en")("callout.mermaid");
+      assertMermaidHelp(calloutGroups, [translatorForLocale("en")("mermaid.groupDesc")], [], calloutTitle);
+      const calloutLandscape = nativeFields(calloutGroups).find(({ item }) => item.aliases?.at(-1) === "callout mermaid landscapeMinWidthPx");
+      const calloutSetting = renderField(calloutLandscape.item);
+      assert.equal(calloutSetting.disabled, false);
+      assert.notEqual(calloutSetting.text.inputEl.disabled, true);
+      calloutSetting.text.change("610");
+      assert.equal(plugin.settings[mode].callout.mermaid.landscapeMinWidthPx, 610);
+      assert.equal(plugin.settings[mode].mermaid.landscapeMinWidthPx, 520);
     }
 
     setHostApiVersion("1.15.0");
@@ -964,6 +991,7 @@ test("Mermaid explains sizing above the card and places the 1.15+ disabled-width
       plugin.setLanguage(locale);
       const t = translatorForLocale(locale);
       const page = getCategoryPages(tab).find((p) => p.id === "mermaid");
+      const calloutPage = getCategoryPages(tab).find((p) => p.id === "callout");
       for (const mode of ["edit", "read"]) {
         const modeGroups = getModeGroups(page, mode, locale);
         const mermaidItems = nativeFields(modeGroups);
@@ -978,6 +1006,27 @@ test("Mermaid explains sizing above the card and places the 1.15+ disabled-width
         assert.equal(plugin.settings[mode].mermaid.landscapeMinWidthPx, 520, "Disabled input must not mutate settings");
 
         assertMermaidHelp(modeGroups, [t("mermaid.groupDesc")], [t("mermaid.landscapeWidthDisabledNotice")]);
+
+        const calloutGroups = getModeGroups(calloutPage, mode, locale);
+        const calloutItems = nativeFields(calloutGroups);
+        for (const alias of [
+          "callout mermaid portraitMaxWidthPct",
+          "callout mermaid portraitAspectRatio",
+          "callout mermaid marginTopPx",
+          "callout mermaid marginBottomPx",
+          "callout mermaid lastEndPx",
+        ]) {
+          const item = calloutItems.find(({ item: candidate }) => candidate.aliases?.at(-1) === alias);
+          assert.ok(item, `${locale}.${mode}.${alias}`);
+          assert.equal(renderField(item.item).disabled, false);
+        }
+        const calloutLandscape = calloutItems.find(({ item }) => item.aliases?.at(-1) === "callout mermaid landscapeMinWidthPx");
+        const calloutLandscapeSetting = renderField(calloutLandscape.item);
+        assert.equal(calloutLandscapeSetting.disabled, true);
+        assert.equal(calloutLandscapeSetting.text.inputEl.disabled, true);
+        calloutLandscapeSetting.text.change("720");
+        assert.equal(plugin.settings[mode].callout.mermaid.landscapeMinWidthPx, 610, "Disabled Callout input must not mutate settings");
+        assertMermaidHelp(calloutGroups, [t("mermaid.groupDesc")], [t("mermaid.landscapeWidthDisabledNotice")], t("callout.mermaid"));
       }
     }
 
@@ -996,6 +1045,22 @@ test("Mermaid explains sizing above the card and places the 1.15+ disabled-width
       assert.equal(controller.findPanelId("edit", "mermaid"), ids[1]);
     } finally {
       mermaidView.cleanupAll();
+    }
+
+    tab.activeGroupByTab.callout = "mermaid";
+    const calloutView = renderDeclarativePage(getCategoryPages(tab).find(p => p.id === "callout"));
+    try {
+      const visible = calloutView.groups
+        .filter(({ def, group }) => def.cls?.includes("rl-settings-panel") && !group.groupEl.hidden)
+        .map(({ group }) => group.groupEl);
+      assert.equal(visible.length, 3);
+      const ids = visible.map(el => el.id);
+      assert.equal(new Set(ids).size, 3, "Callout Mermaid infoboxes and fields must have distinct DOM IDs");
+      assert.ok(ids[0].endsWith("-info-top"));
+      assert.ok(!ids[1].includes("-info-"));
+      assert.ok(ids[2].endsWith("-info-bottom"));
+    } finally {
+      calloutView.cleanupAll();
     }
   } finally {
     setHostApiVersion("1.14.4");
@@ -1196,6 +1261,7 @@ for (const mode of ["edit", "read"]) {
     current.embeds.mediaEnabled = false;
     current.body.lineHeight = 2.1;
     current.callout.image = { maxWidthPct: 74, radiusPx: 12 };
+    current.callout.mermaid = { portraitMaxWidthPct: 70, portraitAspectRatio: 1.2, landscapeMinWidthPx: 600, marginTopPx: 20, marginBottomPx: 18, lastEndPx: 2 };
     plugin.settings[otherMode].callout.embedMarginTopPx = 31;
     plugin.settings[otherMode].callout.embedMarginBottomPx = -4;
     const otherBefore = structuredClone(plugin.settings[otherMode]);
@@ -1208,6 +1274,7 @@ for (const mode of ["edit", "read"]) {
     assert.equal(current.body.lineHeight, 2.1);
     renderField(getModuleRow(calloutPage)).extraButton.click();
     assert.deepEqual(current.callout.image, defaults[mode].callout.image);
+    assert.deepEqual(current.callout.mermaid, defaults[mode].callout.mermaid);
     assert.equal(current.callout.embedMarginTopPx, 12);
     assert.equal(current.callout.embedMarginBottomPx, 12);
     assert.equal(current.callout.lastEmbedEndPx, 6);

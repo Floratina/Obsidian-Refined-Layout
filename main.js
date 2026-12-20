@@ -332,6 +332,11 @@ var READ_BLOCKQUOTE_HEADINGS = {
   h5: { lineHeight: 1.3524, topEm: 0.35, bottomEm: 0.175, bottomPx: 0 },
   h6: { lineHeight: 1.3328, topEm: 0.35, bottomEm: 0.14, bottomPx: 0 }
 };
+var DEFAULT_MERMAID = {
+  portraitMaxWidthPct: 55,
+  portraitAspectRatio: 0.8,
+  landscapeMinWidthPx: 450
+};
 var ALL_MODULES = {
   body: true,
   headings: true,
@@ -399,6 +404,7 @@ var DEFAULT_SETTINGS = {
       embedMarginBottomPx: 12,
       lastEmbedEndPx: 6,
       lastTableEndPx: 6,
+      mermaid: { ...DEFAULT_MERMAID, marginTopPx: 12, marginBottomPx: 12, lastEndPx: 6 },
       headings: EDIT_CALLOUT_HEADINGS,
       image: { ...EDIT_IMAGE },
       table: { ...EDIT_TABLE, cellPaddingPx: 8 }
@@ -416,11 +422,7 @@ var DEFAULT_SETTINGS = {
     image: { ...EDIT_IMAGE, marginTopPx: 5, marginBottomPx: 10 },
     embeds: { mediaEnabled: true, genericEnabled: false },
     imageBackground: defaultImageBackground(),
-    mermaid: {
-      portraitMaxWidthPct: 55,
-      portraitAspectRatio: 0.8,
-      landscapeMinWidthPx: 450
-    },
+    mermaid: { ...DEFAULT_MERMAID },
     table: { ...EDIT_TABLE },
     codeBlock: {
       lineHeight: 1.62,
@@ -516,6 +518,7 @@ var DEFAULT_SETTINGS = {
       embedMarginBottomPx: 12,
       lastEmbedEndPx: 6,
       lastTableEndPx: 6,
+      mermaid: { ...DEFAULT_MERMAID, marginTopPx: 12, marginBottomPx: 12, lastEndPx: 6 },
       headings: READ_CALLOUT_HEADINGS,
       image: { ...READ_IMAGE },
       table: { ...READ_TABLE }
@@ -533,11 +536,7 @@ var DEFAULT_SETTINGS = {
     image: { ...READ_IMAGE, marginTopPx: 0, marginBottomPx: 10 },
     embeds: { mediaEnabled: true, genericEnabled: false },
     imageBackground: defaultImageBackground(),
-    mermaid: {
-      portraitMaxWidthPct: 55,
-      portraitAspectRatio: 0.8,
-      landscapeMinWidthPx: 450
-    },
+    mermaid: { ...DEFAULT_MERMAID },
     table: { ...READ_TABLE },
     codeBlock: {
       lineHeight: 1.35,
@@ -588,8 +587,8 @@ function lengthUnit(key) {
 function getNumberOptions(mode, path) {
   const key = path[path.length - 1] ?? "";
   const name = path.join(".");
-  if (name === "mermaid.portraitAspectRatio") return { unit: "", min: 0.05, max: 5, step: 0.05 };
-  if (name === "mermaid.landscapeMinWidthPx") return { unit: "px", min: 0, max: 4096, step: 10 };
+  if (/^(?:callout\.)?mermaid\.portraitAspectRatio$/.test(name)) return { unit: "", min: 0.05, max: 5, step: 0.05 };
+  if (/^(?:callout\.)?mermaid\.landscapeMinWidthPx$/.test(name)) return { unit: "px", min: 0, max: 4096, step: 10 };
   if (name === "table.fontSizePx" || name.endsWith(".table.fontSizePx")) {
     return { unit: "px", min: 1, max: 128, step: 0.5 };
   }
@@ -598,7 +597,7 @@ function getNumberOptions(mode, path) {
   if (!unit && /lineHeight/i.test(key)) return { unit: "ratio", min: 0.5, max: 3, step: 0.01 };
   const sourcePadding = mode === "edit" && (/^(body|blockquote)\.list/.test(name) || /^(blockquote\.)?headings\.h[1-6]\.(top|bottom)Em$/.test(name) || /^headingGap\.(body|callout|blockquote)\.emptyLineEm$/.test(name) || /^headingGap\.body\.(paragraph|list|quote|code|image)Em$/.test(name) || /^headingGap\.blockquote\.(paragraph|list|quote|code)Px$/.test(name));
   const marginSpacing = key === "paragraphSpacingEm" && (mode === "read" || path[0] === "callout") || /^spacing(Top|Bottom)Px$/.test(key) && (mode === "read" || path[0] !== "table");
-  const negative = !sourcePadding && (marginSpacing || /margin|offset|headingGap|list/i.test(name) || /^(topEm|bottomEm|bottomPx|leftPx)$/.test(key) || name === "callout.lastEmbedEndPx" || name === "callout.lastTableEndPx");
+  const negative = !sourcePadding && (marginSpacing || /margin|offset|headingGap|list/i.test(name) || /^(topEm|bottomEm|bottomPx|leftPx)$/.test(key) || name === "callout.lastEmbedEndPx" || name === "callout.lastTableEndPx" || name === "callout.mermaid.lastEndPx");
   if (unit === "em") return { unit, min: negative ? -5 : 0, max: 10, step: 0.01 };
   if (unit === "px") {
     const size = /radius|border|width|height|padding/i.test(name);
@@ -610,7 +609,7 @@ function toKebabCase(value) {
   return value.replace(/([a-z0-9])([A-Z])/g, "$1-$2").replace(/_/g, "-").toLowerCase();
 }
 function isInactiveNumericPath(mode, path) {
-  if (path === "mermaid.portraitAspectRatio" || /^blockquote\.headings\.h[1-6]\.bottomPx$/.test(path)) return true;
+  if (/^(?:callout\.)?mermaid\.portraitAspectRatio$/.test(path) || /^blockquote\.headings\.h[1-6]\.bottomPx$/.test(path)) return true;
   if (mode === "edit") {
     return path === "body.paragraphSpacingEm" || /^callout\.headings\.h[1-6]\.bottomPx$/.test(path) || path === "codeBlock.marginTopEm" || path === "codeBlock.marginBottomEm";
   }
@@ -775,6 +774,10 @@ function mergeSettings(candidate) {
   const source = typeof migrated === "object" && migrated !== null ? migrated : {};
   settings.language = normalizeLanguagePreference(source.language);
   for (const mode of MODE_KEYS) {
+    const saved = source[mode]?.callout?.mermaid;
+    if (!saved || typeof saved !== "object" || Array.isArray(saved) || Object.keys(saved).length === 0) {
+      Object.assign(settings[mode].callout.mermaid, settings[mode].mermaid);
+    }
     settings[mode].imageBackground = normalizeImageBackgroundSettings(
       source[mode]?.imageBackground,
       DEFAULT_SETTINGS[mode].imageBackground
@@ -1279,6 +1282,7 @@ var en = {
   "short.calloutBody": "Body & lists",
   "short.calloutHr": "Divider",
   "short.calloutEmbeds": "Embeds",
+  "short.calloutMermaid": "Mermaid",
   "short.calloutTable": "Tables",
   "short.imageSize": "Size & look",
   "body.group": "Body typography",
@@ -1388,6 +1392,13 @@ var en = {
   "callout.embedMarginBottomDesc": "Space below images or enabled embed cards inside Callouts.",
   "callout.lastEmbed": "Last embedded content bottom spacing",
   "callout.lastEmbedDesc": "Overrides inner bottom spacing when an image or enabled embed card is the last element in a Callout.",
+  "callout.mermaid": "Callout Mermaid diagrams",
+  "callout.mermaidMarginTop": "Inner top spacing",
+  "callout.mermaidMarginTopDesc": "Space above Mermaid diagrams inside Callouts. Preserves title bar spacing when the diagram is the first element.",
+  "callout.mermaidMarginBottom": "Inner bottom spacing",
+  "callout.mermaidMarginBottomDesc": "Space below Mermaid diagrams inside Callouts.",
+  "callout.lastMermaid": "Last Mermaid diagram bottom spacing",
+  "callout.lastMermaidDesc": "Overrides inner bottom spacing when a Mermaid diagram is the last element in a Callout.",
   "callout.table": "Callout tables",
   "callout.lastTable": "Last table bottom spacing",
   "callout.lastTableDesc": "Overrides table bottom spacing when a table is the last element in a Callout.",
@@ -1589,6 +1600,7 @@ var translations = {
   "short.calloutBody": "\u6B63\u6587\u4E0E\u5217\u8868",
   "short.calloutHr": "\u5206\u9694\u7EBF",
   "short.calloutEmbeds": "\u5D4C\u5165\u5F0F\u5185\u5BB9",
+  "short.calloutMermaid": "Mermaid",
   "short.calloutTable": "\u8868\u683C",
   "short.imageSize": "\u5C3A\u5BF8\u4E0E\u5916\u89C2",
   "body.group": "\u6B63\u6587\u6392\u7248",
@@ -1698,6 +1710,13 @@ var translations = {
   "callout.embedMarginBottomDesc": "Callout \u5185\u56FE\u7247\u6216\u5DF2\u542F\u7528\u7684\u5D4C\u5165\u5361\u7247\u4E0E\u4E0B\u65B9\u5185\u5BB9\u7684\u8DDD\u79BB\u3002",
   "callout.lastEmbed": "\u672B\u5C3E\u5D4C\u5165\u5F0F\u5185\u5BB9\u4E0B\u95F4\u8DDD",
   "callout.lastEmbedDesc": "\u56FE\u7247\u6216\u5DF2\u542F\u7528\u7684\u5D4C\u5165\u5361\u7247\u662F Callout \u6700\u540E\u4E00\u4E2A\u5143\u7D20\u65F6\uFF0C\u8986\u76D6\u300C\u5185\u90E8\u4E0B\u95F4\u8DDD\u300D\u3002",
+  "callout.mermaid": "Callout \u5185\u90E8 Mermaid \u56FE\u8868",
+  "callout.mermaidMarginTop": "\u5185\u90E8\u4E0A\u95F4\u8DDD",
+  "callout.mermaidMarginTopDesc": "Callout \u5185 Mermaid \u56FE\u8868\u4E0E\u4E0A\u65B9\u5185\u5BB9\u7684\u8DDD\u79BB\uFF1B\u4F5C\u4E3A\u9996\u4E2A\u5143\u7D20\u65F6\u4FDD\u7559\u6807\u9898\u680F\u8854\u63A5\u3002",
+  "callout.mermaidMarginBottom": "\u5185\u90E8\u4E0B\u95F4\u8DDD",
+  "callout.mermaidMarginBottomDesc": "Callout \u5185 Mermaid \u56FE\u8868\u4E0E\u4E0B\u65B9\u5185\u5BB9\u7684\u8DDD\u79BB\u3002",
+  "callout.lastMermaid": "\u672B\u5C3E Mermaid \u56FE\u8868\u4E0B\u95F4\u8DDD",
+  "callout.lastMermaidDesc": "Mermaid \u56FE\u8868\u662F Callout \u6700\u540E\u4E00\u4E2A\u5143\u7D20\u65F6\uFF0C\u8986\u76D6\u300C\u5185\u90E8\u4E0B\u95F4\u8DDD\u300D\u3002",
   "callout.table": "Callout \u5185\u90E8\u8868\u683C",
   "callout.lastTable": "\u672B\u5C3E\u8868\u683C\u4E0B\u95F4\u8DDD",
   "callout.lastTableDesc": "\u8868\u683C\u662F Callout \u6700\u540E\u4E00\u4E2A\u5143\u7D20\u65F6\uFF0C\u8986\u76D6\u300C\u8868\u683C\u4E0B\u95F4\u8DDD\u300D\u3002",
@@ -1899,6 +1918,7 @@ var translations2 = {
   "short.calloutBody": "\u5167\u6587\u8207\u6E05\u55AE",
   "short.calloutHr": "\u5206\u9694\u7DDA",
   "short.calloutEmbeds": "\u5D4C\u5165\u5F0F\u5167\u5BB9",
+  "short.calloutMermaid": "Mermaid",
   "short.calloutTable": "\u8868\u683C",
   "short.imageSize": "\u5C3A\u5BF8\u8207\u5916\u89C0",
   "body.group": "\u5167\u6587\u6392\u7248",
@@ -2008,6 +2028,13 @@ var translations2 = {
   "callout.embedMarginBottomDesc": "Callout \u5167\u5716\u7247\u6216\u5DF2\u555F\u7528\u7684\u5D4C\u5165\u5361\u7247\u8207\u4E0B\u65B9\u5167\u5BB9\u7684\u8DDD\u96E2\u3002",
   "callout.lastEmbed": "\u672B\u5C3E\u5D4C\u5165\u5F0F\u5167\u5BB9\u4E0B\u9593\u8DDD",
   "callout.lastEmbedDesc": "\u5716\u7247\u6216\u5DF2\u555F\u7528\u7684\u5D4C\u5165\u5361\u7247\u662F Callout \u6700\u5F8C\u4E00\u500B\u5143\u7D20\u6642\uFF0C\u8986\u5BEB\u300C\u5167\u90E8\u4E0B\u9593\u8DDD\u300D\u3002",
+  "callout.mermaid": "Callout \u5167\u90E8 Mermaid \u5716\u8868",
+  "callout.mermaidMarginTop": "\u5167\u90E8\u4E0A\u9593\u8DDD",
+  "callout.mermaidMarginTopDesc": "Callout \u5167 Mermaid \u5716\u8868\u8207\u4E0A\u65B9\u5167\u5BB9\u7684\u8DDD\u96E2\uFF1B\u4F5C\u70BA\u9996\u500B\u5143\u7D20\u6642\u4FDD\u7559\u6A19\u984C\u5217\u929C\u63A5\u3002",
+  "callout.mermaidMarginBottom": "\u5167\u90E8\u4E0B\u9593\u8DDD",
+  "callout.mermaidMarginBottomDesc": "Callout \u5167 Mermaid \u5716\u8868\u8207\u4E0B\u65B9\u5167\u5BB9\u7684\u8DDD\u96E2\u3002",
+  "callout.lastMermaid": "\u672B\u5C3E Mermaid \u5716\u8868\u4E0B\u9593\u8DDD",
+  "callout.lastMermaidDesc": "Mermaid \u5716\u8868\u662F Callout \u6700\u5F8C\u4E00\u500B\u5143\u7D20\u6642\uFF0C\u8986\u5BEB\u300C\u5167\u90E8\u4E0B\u9593\u8DDD\u300D\u3002",
   "callout.table": "Callout \u5167\u90E8\u8868\u683C",
   "callout.lastTable": "\u672B\u5C3E\u8868\u683C\u4E0B\u9593\u8DDD",
   "callout.lastTableDesc": "\u8868\u683C\u662F Callout \u6700\u5F8C\u4E00\u500B\u5143\u7D20\u6642\uFF0C\u8986\u5BEB\u300C\u8868\u683C\u4E0B\u9593\u8DDD\u300D\u3002",
@@ -2209,6 +2236,7 @@ var translations3 = {
   "short.calloutBody": "\u672C\u6587\u3068\u30EA\u30B9\u30C8",
   "short.calloutHr": "\u6C34\u5E73\u7DDA",
   "short.calloutEmbeds": "\u57CB\u3081\u8FBC\u307F",
+  "short.calloutMermaid": "Mermaid",
   "short.calloutTable": "\u8868",
   "short.imageSize": "\u30B5\u30A4\u30BA\u3068\u5916\u89B3",
   "body.group": "\u672C\u6587\u306E\u66F8\u5F0F",
@@ -2318,6 +2346,13 @@ var translations3 = {
   "callout.embedMarginBottomDesc": "Callout \u5185\u306E\u753B\u50CF\u3084\u6709\u52B9\u5316\u3057\u305F\u57CB\u3081\u8FBC\u307F\u30AB\u30FC\u30C9\u3068\u305D\u306E\u4E0B\u306E\u5185\u5BB9\u3068\u306E\u8DDD\u96E2\u3002",
   "callout.lastEmbed": "\u672B\u5C3E\u306E\u57CB\u3081\u8FBC\u307F\u30B3\u30F3\u30C6\u30F3\u30C4\u306E\u4E0B\u306E\u9593\u9694",
   "callout.lastEmbedDesc": "\u753B\u50CF\u307E\u305F\u306F\u6709\u52B9\u5316\u3055\u308C\u305F\u57CB\u3081\u8FBC\u307F\u30AB\u30FC\u30C9\u304C Callout \u306E\u6700\u5F8C\u306E\u8981\u7D20\u306E\u5834\u5408\u3001\u300C\u5185\u90E8\u306E\u4E0B\u306E\u9593\u9694\u300D\u3092\u4E0A\u66F8\u304D\u3057\u307E\u3059\u3002",
+  "callout.mermaid": "Callout \u5185\u306E Mermaid \u56F3",
+  "callout.mermaidMarginTop": "\u5185\u90E8\u306E\u4E0A\u306E\u9593\u9694",
+  "callout.mermaidMarginTopDesc": "Callout \u5185\u306E Mermaid \u56F3\u3068\u305D\u306E\u4E0A\u306E\u5185\u5BB9\u3068\u306E\u8DDD\u96E2\u3002\u5148\u982D\u8981\u7D20\u306E\u5834\u5408\u306F\u30BF\u30A4\u30C8\u30EB\u30D0\u30FC\u3068\u306E\u4F59\u767D\u3092\u7DAD\u6301\u3057\u307E\u3059\u3002",
+  "callout.mermaidMarginBottom": "\u5185\u90E8\u306E\u4E0B\u306E\u9593\u9694",
+  "callout.mermaidMarginBottomDesc": "Callout \u5185\u306E Mermaid \u56F3\u3068\u305D\u306E\u4E0B\u306E\u5185\u5BB9\u3068\u306E\u8DDD\u96E2\u3002",
+  "callout.lastMermaid": "\u672B\u5C3E\u306E Mermaid \u56F3\u306E\u4E0B\u306E\u9593\u9694",
+  "callout.lastMermaidDesc": "Mermaid \u56F3\u304C Callout \u306E\u6700\u5F8C\u306E\u8981\u7D20\u306E\u5834\u5408\u3001\u300C\u5185\u90E8\u306E\u4E0B\u306E\u9593\u9694\u300D\u3092\u4E0A\u66F8\u304D\u3057\u307E\u3059\u3002",
   "callout.table": "Callout \u5185\u306E\u8868",
   "callout.lastTable": "\u672B\u5C3E\u306E\u8868\u306E\u4E0B\u306E\u9593\u9694",
   "callout.lastTableDesc": "\u8868\u304C Callout \u306E\u6700\u5F8C\u306E\u8981\u7D20\u306E\u5834\u5408\u3001\u300C\u8868\u306E\u4E0B\u306E\u9593\u9694\u300D\u3092\u4E0A\u66F8\u304D\u3057\u307E\u3059\u3002",
@@ -2698,6 +2733,9 @@ function formatImportError(error, t) {
 }
 
 // src/mermaid.ts
+function resolveMermaidConfig(inCallout, modeSettings) {
+  return inCallout ? { enabled: modeSettings.modules.callouts, settings: modeSettings.callout.mermaid } : { enabled: modeSettings.modules.mermaid, settings: modeSettings.mermaid };
+}
 function isPositiveFiniteNumber(value) {
   return Number.isFinite(value) && value > 0;
 }
@@ -2944,6 +2982,7 @@ var SettingsCatalog = class {
     this.addNumber(hrCard, ["callout", "hrMarginTopEm"], this.t("callout.hrMarginTop"), this.t("callout.hrMarginTopDesc"));
     this.addNumber(hrCard, ["callout", "hrMarginBottomEm"], this.t("callout.hrMarginBottom"), this.t("callout.hrMarginBottomDesc"));
     this.renderCalloutEmbedFields(content);
+    this.renderCalloutMermaidFields(content);
     const calloutTableCard = this.renderTableFields(
       content,
       "table",
@@ -3022,6 +3061,33 @@ var SettingsCatalog = class {
     this.addNumber(card, [...prefix, "marginTopPx"], this.t("image.marginTop"), this.t(this.mode === "edit" ? "image.marginTopEditDesc" : "image.marginTopReadDesc"));
     this.addNumber(card, [...prefix, "marginBottomPx"], this.t("image.marginBottom"), this.t(this.mode === "edit" ? "image.marginBottomEditDesc" : "image.marginBottomReadDesc"));
   }
+  addMermaidSizingFields(card, prefix) {
+    this.addNumber(card, [...prefix, "portraitMaxWidthPct"], this.t("mermaid.portraitWidth"), this.t("mermaid.portraitWidthDesc"));
+    this.addNumber(card, [...prefix, "portraitAspectRatio"], this.t("mermaid.portraitRatio"), this.t("mermaid.portraitRatioDesc"));
+    this.addNumber(
+      card,
+      [...prefix, "landscapeMinWidthPx"],
+      this.t("mermaid.landscapeWidth"),
+      this.t("mermaid.landscapeWidthDesc"),
+      this.nativeMermaidZoom
+    );
+  }
+  renderCalloutMermaidFields(container) {
+    const card = this.addGroup(
+      container,
+      "mermaid",
+      this.t("callout.mermaid"),
+      {
+        shortLabel: this.t("short.calloutMermaid"),
+        infoBoxes: [this.t("mermaid.groupDesc")],
+        ...this.nativeMermaidZoom ? { footerInfoBoxes: [this.t("mermaid.landscapeWidthDisabledNotice")] } : {}
+      }
+    );
+    this.addMermaidSizingFields(card, ["callout", "mermaid"]);
+    this.addNumber(card, ["callout", "mermaid", "marginTopPx"], this.t("callout.mermaidMarginTop"), this.t("callout.mermaidMarginTopDesc"));
+    this.addNumber(card, ["callout", "mermaid", "marginBottomPx"], this.t("callout.mermaidMarginBottom"), this.t("callout.mermaidMarginBottomDesc"));
+    this.addNumber(card, ["callout", "mermaid", "lastEndPx"], this.t("callout.lastMermaid"), this.t("callout.lastMermaidDesc"));
+  }
   renderMermaidSection(container) {
     const content = container;
     const card = this.addGroup(
@@ -3033,15 +3099,7 @@ var SettingsCatalog = class {
         ...this.nativeMermaidZoom ? { footerInfoBoxes: [this.t("mermaid.landscapeWidthDisabledNotice")] } : {}
       }
     );
-    this.addNumber(card, ["mermaid", "portraitMaxWidthPct"], this.t("mermaid.portraitWidth"), this.t("mermaid.portraitWidthDesc"));
-    this.addNumber(card, ["mermaid", "portraitAspectRatio"], this.t("mermaid.portraitRatio"), this.t("mermaid.portraitRatioDesc"));
-    this.addNumber(
-      card,
-      ["mermaid", "landscapeMinWidthPx"],
-      this.t("mermaid.landscapeWidth"),
-      this.t("mermaid.landscapeWidthDesc"),
-      this.nativeMermaidZoom
-    );
+    this.addMermaidSizingFields(card, ["mermaid"]);
   }
   renderTableSection(container) {
     const content = container;
@@ -5901,7 +5959,7 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
   setNumber(mode, path, value) {
     if (this.getNumber(mode, path) === value) return;
     writeNestedNumber(this.settings[mode], path, value);
-    this.applyAndScheduleSave(path[0] === "mermaid" ? "all" : "layout");
+    this.applyAndScheduleSave(path[path.length - 1] === "portraitAspectRatio" ? "all" : "layout");
   }
   getEmbedEnabled(mode, key) {
     return this.settings[mode].embeds[key];
@@ -5956,7 +6014,7 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
   setModule(mode, module2, enabled) {
     if (this.settings[mode].modules[module2] === enabled) return;
     this.settings[mode].modules[module2] = enabled;
-    this.applyAndScheduleSave(module2 === "mermaid" ? "all" : "layout");
+    this.applyAndScheduleSave(module2 === "mermaid" || module2 === "callouts" ? "all" : "layout");
   }
   setLanguage(language) {
     this.settings.language = normalizeLanguagePreference(language);
@@ -5979,7 +6037,7 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
     } else {
       this.settings[mode][section] = structuredClone(defaults[mode][section]);
     }
-    this.applyAndScheduleSave(section === "mermaid" ? "all" : "layout");
+    this.applyAndScheduleSave(section === "mermaid" || section === "callout" ? "all" : "layout");
   }
   resetHeadingDecoration(mode) {
     const defaults = cloneDefaultSettings();
@@ -6146,19 +6204,21 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
     if (container === null || !container.classList.contains("mermaid")) {
       throw new Error("Mermaid SVG is missing its .mermaid parent container");
     }
-    if (container.closest(MERMAID_BYPASS_SELECTOR) !== null) {
+    const mode = container.closest(".markdown-source-view.mod-cm6") !== null ? "edit" : container.closest(".markdown-preview-view.markdown-rendered") !== null ? "read" : null;
+    if (mode === null || container.closest(MERMAID_BYPASS_SELECTOR) !== null) {
       container.classList.remove(MERMAID_PORTRAIT_CLASS);
       svg.style.removeProperty(MERMAID_NATURAL_WIDTH_PROPERTY);
       return;
     }
-    const mode = container.closest(".markdown-source-view.mod-cm6") !== null ? "edit" : container.closest(".markdown-preview-view.markdown-rendered") !== null ? "read" : null;
-    if (mode === null || !this.settings[mode].modules.mermaid) {
+    const inCallout = container.closest(".callout, .cm-callout") !== null;
+    const config = resolveMermaidConfig(inCallout, this.settings[mode]);
+    if (!config.enabled) {
       container.classList.remove(MERMAID_PORTRAIT_CLASS);
       svg.style.removeProperty(MERMAID_NATURAL_WIDTH_PROPERTY);
       return;
     }
     const dimensions = readMermaidNaturalDimensions(svg);
-    const portraitAspectRatio = this.settings[mode].mermaid.portraitAspectRatio;
+    const portraitAspectRatio = config.settings.portraitAspectRatio;
     if (dimensions === null || !isPositiveFiniteNumber(portraitAspectRatio)) {
       container.classList.remove(MERMAID_PORTRAIT_CLASS);
       svg.style.removeProperty(MERMAID_NATURAL_WIDTH_PROPERTY);

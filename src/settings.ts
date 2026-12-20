@@ -111,6 +111,7 @@ export interface CalloutSettings {
   lastTableEndPx: number;
   headings: Record<HeadingLevel, ContextHeadingSettings>;
   image: ImageSettings;
+  mermaid: CalloutMermaidSettings;
   table: TableSettings;
 }
 
@@ -144,6 +145,12 @@ export interface MermaidSettings {
   portraitMaxWidthPct: number;
   portraitAspectRatio: number;
   landscapeMinWidthPx: number;
+}
+
+export interface CalloutMermaidSettings extends MermaidSettings {
+  marginTopPx: number;
+  marginBottomPx: number;
+  lastEndPx: number;
 }
 
 export interface CodeBlockSettings {
@@ -363,6 +370,12 @@ const READ_BLOCKQUOTE_HEADINGS: Record<HeadingLevel, ContextHeadingSettings> = {
   h6: { lineHeight: 1.3328, topEm: 0.35, bottomEm: 0.14, bottomPx: 0 },
 };
 
+const DEFAULT_MERMAID: MermaidSettings = {
+  portraitMaxWidthPct: 55,
+  portraitAspectRatio: 0.8,
+  landscapeMinWidthPx: 450,
+};
+
 const ALL_MODULES: ModuleSettings = {
   body: true,
   headings: true,
@@ -431,6 +444,7 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
       embedMarginBottomPx: 12,
       lastEmbedEndPx: 6,
       lastTableEndPx: 6,
+      mermaid: { ...DEFAULT_MERMAID, marginTopPx: 12, marginBottomPx: 12, lastEndPx: 6 },
       headings: EDIT_CALLOUT_HEADINGS,
       image: { ...EDIT_IMAGE },
       table: { ...EDIT_TABLE, cellPaddingPx: 8 },
@@ -448,11 +462,7 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
     image: { ...EDIT_IMAGE, marginTopPx: 5, marginBottomPx: 10 },
     embeds: { mediaEnabled: true, genericEnabled: false },
     imageBackground: defaultImageBackground(),
-    mermaid: {
-      portraitMaxWidthPct: 55,
-      portraitAspectRatio: 0.8,
-      landscapeMinWidthPx: 450,
-    },
+    mermaid: { ...DEFAULT_MERMAID },
     table: { ...EDIT_TABLE },
     codeBlock: {
       lineHeight: 1.62,
@@ -548,6 +558,7 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
       embedMarginBottomPx: 12,
       lastEmbedEndPx: 6,
       lastTableEndPx: 6,
+      mermaid: { ...DEFAULT_MERMAID, marginTopPx: 12, marginBottomPx: 12, lastEndPx: 6 },
       headings: READ_CALLOUT_HEADINGS,
       image: { ...READ_IMAGE },
       table: { ...READ_TABLE },
@@ -565,11 +576,7 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
     image: { ...READ_IMAGE, marginTopPx: 0, marginBottomPx: 10 },
     embeds: { mediaEnabled: true, genericEnabled: false },
     imageBackground: defaultImageBackground(),
-    mermaid: {
-      portraitMaxWidthPct: 55,
-      portraitAspectRatio: 0.8,
-      landscapeMinWidthPx: 450,
-    },
+    mermaid: { ...DEFAULT_MERMAID },
     table: { ...READ_TABLE },
     codeBlock: {
       lineHeight: 1.35,
@@ -629,8 +636,8 @@ function lengthUnit(key: string): "em" | "px" | "%" | "" {
 export function getNumberOptions(mode: ModeKey, path: readonly string[]): Required<NumberOptions> {
   const key = path[path.length - 1] ?? "";
   const name = path.join(".");
-  if (name === "mermaid.portraitAspectRatio") return { unit: "", min: 0.05, max: 5, step: 0.05 };
-  if (name === "mermaid.landscapeMinWidthPx") return { unit: "px", min: 0, max: 4096, step: 10 };
+  if (/^(?:callout\.)?mermaid\.portraitAspectRatio$/.test(name)) return { unit: "", min: 0.05, max: 5, step: 0.05 };
+  if (/^(?:callout\.)?mermaid\.landscapeMinWidthPx$/.test(name)) return { unit: "px", min: 0, max: 4096, step: 10 };
   if (name === "table.fontSizePx" || name.endsWith(".table.fontSizePx")) {
     return { unit: "px", min: 1, max: 128, step: 0.5 };
   }
@@ -650,7 +657,7 @@ export function getNumberOptions(mode: ModeKey, path: readonly string[]): Requir
     || (/^spacing(Top|Bottom)Px$/.test(key) && (mode === "read" || path[0] !== "table"));
   const negative = !sourcePadding
     && (marginSpacing || /margin|offset|headingGap|list/i.test(name) || /^(topEm|bottomEm|bottomPx|leftPx)$/.test(key)
-      || name === "callout.lastEmbedEndPx" || name === "callout.lastTableEndPx");
+      || name === "callout.lastEmbedEndPx" || name === "callout.lastTableEndPx" || name === "callout.mermaid.lastEndPx");
   if (unit === "em") return { unit, min: negative ? -5 : 0, max: 10, step: 0.01 };
   if (unit === "px") {
     const size = /radius|border|width|height|padding/i.test(name);
@@ -664,7 +671,7 @@ export function toKebabCase(value: string): string {
 }
 
 export function isInactiveNumericPath(mode: ModeKey, path: string): boolean {
-  if (path === "mermaid.portraitAspectRatio" || /^blockquote\.headings\.h[1-6]\.bottomPx$/.test(path)) return true;
+  if (/^(?:callout\.)?mermaid\.portraitAspectRatio$/.test(path) || /^blockquote\.headings\.h[1-6]\.bottomPx$/.test(path)) return true;
   if (mode === "edit") {
     return path === "body.paragraphSpacingEm" || /^callout\.headings\.h[1-6]\.bottomPx$/.test(path)
       || path === "codeBlock.marginTopEm" || path === "codeBlock.marginBottomEm";
@@ -868,6 +875,11 @@ export function mergeSettings(candidate: unknown): RefinedLayoutSettings {
   const source = (typeof migrated === "object" && migrated !== null ? migrated : {}) as Partial<RefinedLayoutSettings>;
   settings.language = normalizeLanguagePreference(source.language);
   for (const mode of MODE_KEYS) {
+    // Older Callouts used the body diagram sizes. Seed them once, after validation.
+    const saved = source[mode]?.callout?.mermaid;
+    if (!saved || typeof saved !== "object" || Array.isArray(saved) || Object.keys(saved).length === 0) {
+      Object.assign(settings[mode].callout.mermaid, settings[mode].mermaid);
+    }
     settings[mode].imageBackground = normalizeImageBackgroundSettings(
       source[mode]?.imageBackground, DEFAULT_SETTINGS[mode].imageBackground,
     );

@@ -43,6 +43,11 @@ test("exported settings round-trip without changing mode-specific values", () =>
   saved.edit.body.lineHeight = 1.23;
   saved.read.callout.lastTableEndPx = -5;
   saved.read.image.maxWidthPct = 73;
+  saved.edit.mermaid.portraitAspectRatio = 1.2;
+  saved.read.mermaid.portraitAspectRatio = 1.4;
+  saved.edit.callout.mermaid.portraitAspectRatio = 0.65;
+  saved.read.callout.mermaid.portraitAspectRatio = 0.95;
+  saved.read.callout.mermaid.lastEndPx = -3.5;
   assert.deepEqual(importSettings(saved), saved);
 });
 
@@ -140,7 +145,49 @@ for (const [action, load] of [["load", mergeSettings], ["import", importSettings
     assert.deepEqual(load(saved), saved);
   });
 
+  test(`${action}: partial Callout Mermaid settings use their own defaults for missing or invalid fields`, () => {
+    const mermaid = { portraitMaxWidthPct: 83, portraitAspectRatio: 1.2, landscapeMinWidthPx: 700 };
+    const result = load({ schemaVersion: 3,
+      edit: { mermaid, callout: { mermaid: { portraitAspectRatio: 0.55, marginTopPx: -7 } } },
+      read: { mermaid, callout: { mermaid: { portraitMaxWidthPct: 78, landscapeMinWidthPx: 4097, lastEndPx: -65 } } },
+    });
+    assert.deepEqual(result.edit.callout.mermaid, { ...DEFAULT_SETTINGS.edit.callout.mermaid, portraitAspectRatio: 0.55, marginTopPx: -7 });
+    assert.deepEqual(result.read.callout.mermaid, { ...DEFAULT_SETTINGS.read.callout.mermaid, portraitMaxWidthPct: 78 });
+  });
+
+  test(`${action}: Callout Mermaid accepts both limits and rejects values outside them`, () => {
+    const ranges = {
+      portraitMaxWidthPct: [10, 100], portraitAspectRatio: [0.05, 5], landscapeMinWidthPx: [0, 4096],
+      marginTopPx: [-64, 256], marginBottomPx: [-64, 256], lastEndPx: [-64, 256],
+    };
+    for (const mode of modes) {
+      for (const [key, [min, max]] of Object.entries(ranges)) {
+        for (const value of [min, max, min - 0.01, max + 0.01]) {
+          const result = load({ schemaVersion: 3, [mode]: { callout: { mermaid: { [key]: value } } } });
+          const expected = value < min || value > max ? DEFAULT_SETTINGS[mode].callout.mermaid[key] : value;
+          assert.equal(result[mode].callout.mermaid[key], expected, `${mode}.${key}: ${value}`);
+        }
+      }
+    }
+  });
+
   for (const schemaVersion of [1, 2, 3]) {
+    test(`${action} schema ${schemaVersion}: Callouts inherit validated Mermaid dimensions once per mode`, () => {
+      const mermaid = { portraitMaxWidthPct: 72, portraitAspectRatio: 1.1, landscapeMinWidthPx: 680 };
+      const spacing = { marginTopPx: 12, marginBottomPx: 12, lastEndPx: 6 };
+      for (const callout of [undefined, {}, { lastTableEndPx: 0 }, ...[null, [], {}, "invalid"].map(value => ({ mermaid: value }))]) {
+        const result = load({ schemaVersion, edit: { mermaid, callout },
+          read: { mermaid: { portraitMaxWidthPct: 101, portraitAspectRatio: 0, landscapeMinWidthPx: 900 }, callout },
+        });
+        assert.deepEqual(result.edit.callout.mermaid, { ...mermaid, ...spacing });
+        assert.deepEqual(result.read.callout.mermaid, {
+          portraitMaxWidthPct: 55, portraitAspectRatio: 0.8, landscapeMinWidthPx: 900, ...spacing,
+        });
+        result.edit.mermaid.portraitMaxWidthPct = 65;
+        assert.equal(load(result).edit.callout.mermaid.portraitMaxWidthPct, 72);
+      }
+    });
+
     test(`${action} schema ${schemaVersion}: Callout end gaps, nested margins and dividers migrate per side`, () => {
       const pairs = [
         [["lastEmbedEndPx", "lastTableEndPx"], [

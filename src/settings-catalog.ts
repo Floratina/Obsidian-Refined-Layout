@@ -352,6 +352,7 @@ export class SettingsCatalog {
     this.addNumber(hrCard, ["callout", "hrMarginBottomEm"], this.t("callout.hrMarginBottom"), this.t("callout.hrMarginBottomDesc"));
 
     this.renderCalloutEmbedFields(content);
+    this.renderCalloutMermaidFields(content);
     const calloutTableCard = this.renderTableFields(
       content,
       "table",
@@ -443,6 +444,35 @@ export class SettingsCatalog {
     this.addNumber(card, [...prefix, "marginBottomPx"], this.t("image.marginBottom"), this.t(this.mode === "edit" ? "image.marginBottomEditDesc" : "image.marginBottomReadDesc"));
   }
 
+  private addMermaidSizingFields(card: SettingsField[], prefix: string[]): void {
+    this.addNumber(card, [...prefix, "portraitMaxWidthPct"], this.t("mermaid.portraitWidth"), this.t("mermaid.portraitWidthDesc"));
+    this.addNumber(card, [...prefix, "portraitAspectRatio"], this.t("mermaid.portraitRatio"), this.t("mermaid.portraitRatioDesc"));
+    this.addNumber(
+      card,
+      [...prefix, "landscapeMinWidthPx"],
+      this.t("mermaid.landscapeWidth"),
+      this.t("mermaid.landscapeWidthDesc"),
+      this.nativeMermaidZoom,
+    );
+  }
+
+  private renderCalloutMermaidFields(container: SettingsFieldGroup[]): void {
+    const card = this.addGroup(
+      container,
+      "mermaid",
+      this.t("callout.mermaid"),
+      {
+        shortLabel: this.t("short.calloutMermaid"),
+        infoBoxes: [this.t("mermaid.groupDesc")],
+        ...(this.nativeMermaidZoom ? { footerInfoBoxes: [this.t("mermaid.landscapeWidthDisabledNotice")] } : {}),
+      },
+    );
+    this.addMermaidSizingFields(card, ["callout", "mermaid"]);
+    this.addNumber(card, ["callout", "mermaid", "marginTopPx"], this.t("callout.mermaidMarginTop"), this.t("callout.mermaidMarginTopDesc"));
+    this.addNumber(card, ["callout", "mermaid", "marginBottomPx"], this.t("callout.mermaidMarginBottom"), this.t("callout.mermaidMarginBottomDesc"));
+    this.addNumber(card, ["callout", "mermaid", "lastEndPx"], this.t("callout.lastMermaid"), this.t("callout.lastMermaidDesc"));
+  }
+
   private renderMermaidSection(container: SettingsFieldGroup[]): void {
     const content = container;
     const card = this.addGroup(
@@ -454,15 +484,7 @@ export class SettingsCatalog {
         ...(this.nativeMermaidZoom ? { footerInfoBoxes: [this.t("mermaid.landscapeWidthDisabledNotice")] } : {}),
       },
     );
-    this.addNumber(card, ["mermaid", "portraitMaxWidthPct"], this.t("mermaid.portraitWidth"), this.t("mermaid.portraitWidthDesc"));
-    this.addNumber(card, ["mermaid", "portraitAspectRatio"], this.t("mermaid.portraitRatio"), this.t("mermaid.portraitRatioDesc"));
-    this.addNumber(
-      card,
-      ["mermaid", "landscapeMinWidthPx"],
-      this.t("mermaid.landscapeWidth"),
-      this.t("mermaid.landscapeWidthDesc"),
-      this.nativeMermaidZoom,
-    );
+    this.addMermaidSizingFields(card, ["mermaid"]);
   }
 
   private renderTableSection(container: SettingsFieldGroup[]): void {

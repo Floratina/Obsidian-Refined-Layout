@@ -7,8 +7,21 @@ const result = await build({
   entryPoints: [fileURLToPath(new URL("../../src/mermaid.ts", import.meta.url))],
   bundle: true, platform: "node", format: "esm", write: false,
 });
-const { isPortraitMermaid, readMermaidNaturalDimensions, parsePositiveDimensionAttribute } =
+const { isPortraitMermaid, readMermaidNaturalDimensions, parsePositiveDimensionAttribute, resolveMermaidConfig } =
   await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
+
+test("body and Callout diagrams use independent thresholds and module switches", () => {
+  const mermaid = { portraitAspectRatio: 0.6 };
+  const callout = { mermaid: { portraitAspectRatio: 1.1 } };
+  for (const bodyEnabled of [true, false]) {
+    for (const calloutEnabled of [true, false]) {
+      const modules = { mermaid: bodyEnabled, callouts: calloutEnabled };
+      const mode = { modules, mermaid, callout };
+      assert.deepEqual(resolveMermaidConfig(false, mode), { enabled: bodyEnabled, settings: mermaid });
+      assert.deepEqual(resolveMermaidConfig(true, mode), { enabled: calloutEnabled, settings: callout.mermaid });
+    }
+  }
+});
 
 test("portrait includes the exact width/height threshold", () => {
   assert.equal(isPortraitMermaid(276, 1251, 0.75), true);
