@@ -463,7 +463,7 @@ function markFrame(element: HTMLElement, kind: EmbedKind | null): boolean {
 
 export class VideoEmbedClassifier {
   private readonly observers = new Map<Document, MutationObserver>();
-  private measureFrame: { win: Window; id: number } | null = null;
+  private readonly measureFrames = new Map<Document, { win: Window; id: number }>();
 
   constructor(private readonly requestMeasure?: () => void) {}
 
@@ -566,21 +566,26 @@ export class VideoEmbedClassifier {
       const active = mediaNode && mediaWrapper(wrapper, mediaNode, !!wrapper.closest(EDIT_VIEW));
       if (attribute(wrapper, WRAPPER, active ? "media" : null) && wrapper.closest(EDIT_VIEW)) measure = true;
     }
-    if (measure && this.requestMeasure && this.measureFrame === null) {
+    if (measure && this.requestMeasure && !this.measureFrames.has(doc)) {
       const win = doc.defaultView ?? window;
       const id = win.requestAnimationFrame(() => {
-        this.measureFrame = null;
+        this.measureFrames.delete(doc);
         this.requestMeasure?.();
       });
-      this.measureFrame = { win, id };
+      this.measureFrames.set(doc, { win, id });
     }
   }
 
-  private cancelMeasure(): void {
-    if (!this.measureFrame) return;
-    const { win, id } = this.measureFrame;
-    win.cancelAnimationFrame(id);
-    this.measureFrame = null;
+  private cancelMeasure(doc?: Document): void {
+    if (doc) {
+      const frame = this.measureFrames.get(doc);
+      if (!frame) return;
+      frame.win.cancelAnimationFrame(frame.id);
+      this.measureFrames.delete(doc);
+      return;
+    }
+    for (const frame of this.measureFrames.values()) frame.win.cancelAnimationFrame(frame.id);
+    this.measureFrames.clear();
   }
 
   stop(): void {
@@ -589,7 +594,7 @@ export class VideoEmbedClassifier {
   }
 
   detachDocument(doc: Document): void {
-    if (this.measureFrame?.win === doc.defaultView) this.cancelMeasure();
+    this.cancelMeasure(doc);
     const observer = this.observers.get(doc);
     if (!observer) return;
     observer.disconnect();

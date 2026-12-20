@@ -208,7 +208,7 @@ function themeOf(doc: Document): ImageTheme {
 export class ImageBackgroundController {
   private readonly observers = new Map<Document, MutationObserver>();
   private readonly cache = new Map<string, Measurement>();
-  private measureFrame: { win: Window; id: number } | null = null;
+  private readonly measureFrames = new Map<Document, { win: Window; id: number }>();
 
   constructor(
     private readonly app: App,
@@ -387,13 +387,14 @@ export class ImageBackgroundController {
       img.removeAttribute(ATTRIBUTE);
       img.style.removeProperty(COLOR);
     }
-    if (this.requestMeasure && this.measureFrame === null && img.closest(EDIT_VIEW) && !img.closest(".lightbox")) {
-      const win = img.ownerDocument.defaultView ?? window;
+    const doc = img.ownerDocument;
+    if (this.requestMeasure && !this.measureFrames.has(doc) && img.closest(EDIT_VIEW) && !img.closest(".lightbox")) {
+      const win = doc.defaultView ?? window;
       const id = win.requestAnimationFrame(() => {
-        this.measureFrame = null;
+        this.measureFrames.delete(doc);
         this.requestMeasure?.();
       });
-      this.measureFrame = { win, id };
+      this.measureFrames.set(doc, { win, id });
     }
   }
 
@@ -443,15 +444,20 @@ export class ImageBackgroundController {
     this.refresh(doc);
   }
 
-  private cancelMeasure(): void {
-    if (!this.measureFrame) return;
-    const { win, id } = this.measureFrame;
-    win.cancelAnimationFrame(id);
-    this.measureFrame = null;
+  private cancelMeasure(doc?: Document): void {
+    if (doc) {
+      const frame = this.measureFrames.get(doc);
+      if (!frame) return;
+      frame.win.cancelAnimationFrame(frame.id);
+      this.measureFrames.delete(doc);
+      return;
+    }
+    for (const frame of this.measureFrames.values()) frame.win.cancelAnimationFrame(frame.id);
+    this.measureFrames.clear();
   }
 
   detachDocument(doc: Document): void {
-    if (this.measureFrame?.win === doc.defaultView) this.cancelMeasure();
+    this.cancelMeasure(doc);
     this.observers.get(doc)?.disconnect();
     this.observers.delete(doc);
     doc.removeEventListener("load", this.onLoad, true);

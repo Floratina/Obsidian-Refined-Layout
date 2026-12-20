@@ -967,7 +967,7 @@ var ImageBackgroundController = class {
     this.requestMeasure = requestMeasure;
     this.observers = /* @__PURE__ */ new Map();
     this.cache = /* @__PURE__ */ new Map();
-    this.measureFrame = null;
+    this.measureFrames = /* @__PURE__ */ new Map();
     this.onLoad = (event) => {
       const target = event.target;
       if (this.isManagedImage(target)) this.update(target);
@@ -1137,13 +1137,14 @@ var ImageBackgroundController = class {
       img.removeAttribute(ATTRIBUTE);
       img.style.removeProperty(COLOR);
     }
-    if (this.requestMeasure && this.measureFrame === null && img.closest(EDIT_VIEW) && !img.closest(".lightbox")) {
-      const win = img.ownerDocument.defaultView ?? window;
+    const doc = img.ownerDocument;
+    if (this.requestMeasure && !this.measureFrames.has(doc) && img.closest(EDIT_VIEW) && !img.closest(".lightbox")) {
+      const win = doc.defaultView ?? window;
       const id = win.requestAnimationFrame(() => {
-        this.measureFrame = null;
+        this.measureFrames.delete(doc);
         this.requestMeasure?.();
       });
-      this.measureFrame = { win, id };
+      this.measureFrames.set(doc, { win, id });
     }
   }
   start() {
@@ -1184,14 +1185,19 @@ var ImageBackgroundController = class {
     doc.addEventListener("load", this.onLoad, true);
     this.refresh(doc);
   }
-  cancelMeasure() {
-    if (!this.measureFrame) return;
-    const { win, id } = this.measureFrame;
-    win.cancelAnimationFrame(id);
-    this.measureFrame = null;
+  cancelMeasure(doc) {
+    if (doc) {
+      const frame = this.measureFrames.get(doc);
+      if (!frame) return;
+      frame.win.cancelAnimationFrame(frame.id);
+      this.measureFrames.delete(doc);
+      return;
+    }
+    for (const frame of this.measureFrames.values()) frame.win.cancelAnimationFrame(frame.id);
+    this.measureFrames.clear();
   }
   detachDocument(doc) {
-    if (this.measureFrame?.win === doc.defaultView) this.cancelMeasure();
+    this.cancelMeasure(doc);
     this.observers.get(doc)?.disconnect();
     this.observers.delete(doc);
     doc.removeEventListener("load", this.onLoad, true);
@@ -5626,7 +5632,7 @@ var VideoEmbedClassifier = class {
   constructor(requestMeasure) {
     this.requestMeasure = requestMeasure;
     this.observers = /* @__PURE__ */ new Map();
-    this.measureFrame = null;
+    this.measureFrames = /* @__PURE__ */ new Map();
   }
   start() {
     this.attachDocument(document);
@@ -5724,27 +5730,32 @@ var VideoEmbedClassifier = class {
       const active = mediaNode && mediaWrapper(wrapper, mediaNode, !!wrapper.closest(EDIT_VIEW2));
       if (attribute(wrapper, WRAPPER, active ? "media" : null) && wrapper.closest(EDIT_VIEW2)) measure = true;
     }
-    if (measure && this.requestMeasure && this.measureFrame === null) {
+    if (measure && this.requestMeasure && !this.measureFrames.has(doc)) {
       const win = doc.defaultView ?? window;
       const id = win.requestAnimationFrame(() => {
-        this.measureFrame = null;
+        this.measureFrames.delete(doc);
         this.requestMeasure?.();
       });
-      this.measureFrame = { win, id };
+      this.measureFrames.set(doc, { win, id });
     }
   }
-  cancelMeasure() {
-    if (!this.measureFrame) return;
-    const { win, id } = this.measureFrame;
-    win.cancelAnimationFrame(id);
-    this.measureFrame = null;
+  cancelMeasure(doc) {
+    if (doc) {
+      const frame = this.measureFrames.get(doc);
+      if (!frame) return;
+      frame.win.cancelAnimationFrame(frame.id);
+      this.measureFrames.delete(doc);
+      return;
+    }
+    for (const frame of this.measureFrames.values()) frame.win.cancelAnimationFrame(frame.id);
+    this.measureFrames.clear();
   }
   stop() {
     for (const doc of this.observers.keys()) this.detachDocument(doc);
     this.cancelMeasure();
   }
   detachDocument(doc) {
-    if (this.measureFrame?.win === doc.defaultView) this.cancelMeasure();
+    this.cancelMeasure(doc);
     const observer = this.observers.get(doc);
     if (!observer) return;
     observer.disconnect();
