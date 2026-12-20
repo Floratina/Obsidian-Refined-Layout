@@ -304,10 +304,12 @@ const result = await build({
             this.extraButton = button; callback?.(button); return this;
           }
           addButton(callback) {
+            const buttonEl = makeElement({ tagName: "BUTTON" }, this.controlEl.ownerDocument);
             const button = {
+              buttonEl,
               setButtonText(value) { this.label = value; return this; },
               setTooltip(value) { this.tooltip = value; return this; },
-              setWarning() { this.warning = true; return this; },
+              setWarning() { this.warning = true; buttonEl.addClass("mod-warning"); return this; },
               setDestructive() { this.destructive = true; return this; },
               setCta() { this.cta = true; return this; },
               onClick(fn) { this.click = fn; return this; },

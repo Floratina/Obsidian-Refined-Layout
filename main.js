@@ -619,14 +619,15 @@ function isInactiveNumericPath(mode, path) {
 function collectActiveCssVariables(settings) {
   const variables = /* @__PURE__ */ new Map();
   function collect(mode, source, prefix) {
-    for (const [key, value] of Object.entries(source)) {
+    const entries = Object.entries(source);
+    for (const [key, value] of entries) {
       if (key === "modules" || key === "imageBackground" || key === "imageBackgroundOverrides") continue;
       const path = prefix + key;
       if (typeof value === "number") {
         if (!isInactiveNumericPath(mode, path)) {
           variables.set(`--rl-${mode}-${toKebabCase(path).replace(/\./g, "-")}`, `${value}${lengthUnit(key)}`);
         }
-      } else if (value && typeof value === "object") {
+      } else if (value !== null && typeof value === "object") {
         collect(mode, value, `${path}.`);
       }
     }
@@ -1065,7 +1066,7 @@ var ImageBackgroundController = class {
     if (cached) return cached;
     let result;
     try {
-      const canvas = img.ownerDocument.createElement("canvas");
+      const canvas = img.ownerDocument.defaultView?.createEl?.("canvas") ?? createEl("canvas");
       const scale = Math.min(1, 96 / Math.max(naturalWidth, naturalHeight));
       const w = canvas.width = Math.max(1, Math.round(naturalWidth * scale));
       const h = canvas.height = Math.max(1, Math.round(naturalHeight * scale));
@@ -1137,10 +1138,12 @@ var ImageBackgroundController = class {
       img.style.removeProperty(COLOR);
     }
     if (this.requestMeasure && this.measureFrame === null && img.closest(EDIT_VIEW) && !img.closest(".lightbox")) {
-      this.measureFrame = requestAnimationFrame(() => {
+      const win = img.ownerDocument.defaultView ?? window;
+      const id = win.requestAnimationFrame(() => {
         this.measureFrame = null;
         this.requestMeasure?.();
       });
+      this.measureFrame = { win, id };
     }
   }
   start() {
@@ -1181,7 +1184,14 @@ var ImageBackgroundController = class {
     doc.addEventListener("load", this.onLoad, true);
     this.refresh(doc);
   }
+  cancelMeasure() {
+    if (!this.measureFrame) return;
+    const { win, id } = this.measureFrame;
+    win.cancelAnimationFrame(id);
+    this.measureFrame = null;
+  }
   detachDocument(doc) {
+    if (this.measureFrame?.win === doc.defaultView) this.cancelMeasure();
     this.observers.get(doc)?.disconnect();
     this.observers.delete(doc);
     doc.removeEventListener("load", this.onLoad, true);
@@ -1192,8 +1202,7 @@ var ImageBackgroundController = class {
   }
   stop() {
     for (const doc of this.observers.keys()) this.detachDocument(doc);
-    if (this.measureFrame !== null) cancelAnimationFrame(this.measureFrame);
-    this.measureFrame = null;
+    this.cancelMeasure();
     this.cache.clear();
   }
 };
@@ -3214,21 +3223,7 @@ function setNodeAttribute(el, name, value) {
   }
 }
 function createDomElement(parent, tag, options) {
-  const anyParent = parent;
-  if (typeof anyParent.createEl === "function") {
-    return anyParent.createEl(tag, options);
-  }
-  const doc = parent.ownerDocument;
-  const el = doc.createElement(tag);
-  if (options?.cls) el.className = options.cls;
-  if (options?.text !== void 0) el.textContent = options.text;
-  if (options?.attr) {
-    for (const [k, v] of Object.entries(options.attr)) {
-      el.setAttribute(k, v);
-    }
-  }
-  parent.appendChild(el);
-  return el;
+  return parent.createEl(tag, options);
 }
 function createLabelStack(parent, label) {
   const stack = createDomElement(parent, "span", { cls: "rl-label-stack" });
@@ -3411,8 +3406,10 @@ function createSegmentedControl(options) {
           syncButtons();
           applyThumb(true);
           const targetBtn = buttons.get(nextVal);
-          setNodeAttribute(targetBtn, "data-focus-visible", "true");
-          targetBtn?.focus();
+          if (targetBtn) {
+            setNodeAttribute(targetBtn, "data-focus-visible", "true");
+            targetBtn.focus();
+          }
           onChange(nextVal);
         }
         return;
@@ -3441,12 +3438,9 @@ function createSegmentedControl(options) {
     for (const btn of buttons.values()) observer.observe(btn);
     cleanups.push(() => observer.disconnect());
   }
-  const fontSet = doc?.fonts;
-  if (fontSet?.ready && typeof fontSet.ready.then === "function") {
-    void fontSet.ready.then(() => {
-      if (!destroyed) scheduleMeasure(false);
-    });
-  }
+  void doc?.fonts?.ready?.then(() => {
+    if (!destroyed) scheduleMeasure(false);
+  });
   return {
     el: root,
     setValue(next, opts) {
@@ -3750,12 +3744,9 @@ function createTabsControl(options) {
     resizeObserver.observe(list);
   }
   renderItems(options.items, options.value);
-  const fontSet = doc?.fonts;
-  if (fontSet?.ready && typeof fontSet.ready.then === "function") {
-    void fontSet.ready.then(() => {
-      if (!destroyed) scheduleMeasure(false);
-    });
-  }
+  void doc?.fonts?.ready?.then(() => {
+    if (!destroyed) scheduleMeasure(false);
+  });
   return {
     el: shell,
     listEl: list,
@@ -3854,8 +3845,7 @@ function findAncestorByClass(start, className) {
 var VERIFIED_ICON_PATH = "M8.6 22.5L6.7 19.3L3.1 18.5L3.45 14.8L1 12L3.45 9.2L3.1 5.5L6.7 4.7L8.6 1.5L12 2.95L15.4 1.5L17.3 4.7L20.9 5.5L20.55 9.2L23 12L20.55 14.8L20.9 18.5L17.3 19.3L15.4 22.5L12 21.05L8.6 22.5ZM10.95 15.55L16.6 9.9L15.2 8.45L10.95 12.7L8.8 10.6L7.4 12L10.95 15.55Z";
 function renderVerifiedTitle(setting, text) {
   const nameEl = setting.nameEl;
-  const doc = nameEl?.ownerDocument;
-  if (!nameEl || !doc || typeof doc.createElement !== "function" || typeof doc.createElementNS !== "function") {
+  if (!nameEl || typeof nameEl.createSpan !== "function" || typeof nameEl.createSvg !== "function") {
     setting.setName(text);
     return;
   }
@@ -3864,31 +3854,28 @@ function renderVerifiedTitle(setting, text) {
   } else {
     nameEl.textContent = "";
   }
-  const wrapper = doc.createElement("span");
-  wrapper.className = "rl-update-notes-title";
-  const iconWrap = doc.createElement("span");
-  iconWrap.className = "rl-update-notes-verified-icon";
-  iconWrap.setAttribute("aria-hidden", "true");
-  const svg = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("width", "18");
-  svg.setAttribute("height", "18");
-  svg.setAttribute("fill", "currentColor");
-  svg.setAttribute("aria-hidden", "true");
-  const path = doc.createElementNS("http://www.w3.org/2000/svg", "path");
-  path.setAttribute("d", VERIFIED_ICON_PATH);
-  svg.appendChild(path);
-  iconWrap.appendChild(svg);
-  const label = doc.createElement("span");
-  label.className = "rl-update-notes-title-text";
-  label.textContent = text;
-  wrapper.appendChild(iconWrap);
-  wrapper.appendChild(label);
-  nameEl.appendChild(wrapper);
+  const wrapper = nameEl.createSpan({ cls: "rl-update-notes-title" });
+  const iconWrap = wrapper.createSpan({
+    cls: "rl-update-notes-verified-icon",
+    attr: { "aria-hidden": "true" }
+  });
+  const svg = iconWrap.createSvg("svg", {
+    attr: {
+      viewBox: "0 0 24 24",
+      width: "18",
+      height: "18",
+      fill: "currentColor",
+      "aria-hidden": "true"
+    }
+  });
+  svg.createSvg("path", { attr: { d: VERIFIED_ICON_PATH } });
+  wrapper.createSpan({
+    cls: "rl-update-notes-title-text",
+    text
+  });
 }
 function renderTitleWithBadge(nameEl, text, badgeText, fallback) {
-  const doc = nameEl?.ownerDocument;
-  if (!nameEl || !doc || typeof doc.createElement !== "function") {
+  if (!nameEl || typeof nameEl.createSpan !== "function") {
     fallback?.();
     return;
   }
@@ -3897,17 +3884,15 @@ function renderTitleWithBadge(nameEl, text, badgeText, fallback) {
   } else {
     nameEl.textContent = "";
   }
-  const wrapper = doc.createElement("span");
-  wrapper.className = "rl-settings-title-with-badge";
-  const label = doc.createElement("span");
-  label.className = "rl-settings-title-text";
-  label.textContent = text;
-  const badge = doc.createElement("span");
-  badge.className = "rl-badge rl-badge-sm";
-  badge.textContent = badgeText;
-  wrapper.appendChild(label);
-  wrapper.appendChild(badge);
-  nameEl.appendChild(wrapper);
+  const wrapper = nameEl.createSpan({ cls: "rl-settings-title-with-badge" });
+  wrapper.createSpan({
+    cls: "rl-settings-title-text",
+    text
+  });
+  wrapper.createSpan({
+    cls: "rl-badge rl-badge-sm",
+    text: badgeText
+  });
 }
 function setElementHidden(el, hidden) {
   if (!el) return;
@@ -5001,7 +4986,11 @@ var RefinedLayoutSettingTab = class extends import_obsidian5.PluginSettingTab {
   }
 };
 function setDestructiveButton(button) {
-  return (0, import_obsidian5.requireApiVersion)("1.13.0") ? button.setDestructive().setCta() : button.setWarning();
+  if ((0, import_obsidian5.requireApiVersion)("1.13.0")) {
+    return button.setDestructive().setCta();
+  }
+  button.buttonEl?.addClass("mod-warning");
+  return button;
 }
 var ResetAllModal = class extends import_obsidian5.Modal {
   constructor(app, t, onConfirm) {
@@ -5251,8 +5240,7 @@ var TableTypography = class {
     }
     for (const br of table.querySelectorAll("br")) {
       if (br.parentElement?.classList.contains(BLANK_CLASS) || !this.isRenderedContent(table, br) || !followsBreak(br)) continue;
-      const blank = br.ownerDocument.createElement("span");
-      blank.className = BLANK_CLASS;
+      const blank = br.ownerDocument.defaultView?.createSpan?.({ cls: BLANK_CLASS }) ?? createSpan({ cls: BLANK_CLASS });
       br.replaceWith(blank);
       blank.appendChild(br);
     }
@@ -5693,7 +5681,7 @@ var VideoEmbedClassifier = class {
         }
       }
       for (const block of blocks) collect(block);
-      if (targets.size) this.update(targets);
+      if (targets.size) this.update(doc, targets);
     });
     observer.observe(doc.body, {
       childList: true,
@@ -5711,9 +5699,9 @@ var VideoEmbedClassifier = class {
       for (const attached of this.observers.keys()) this.refresh(attached);
       return;
     }
-    if (this.observers.has(doc)) this.update(doc.querySelectorAll(TARGETS));
+    if (this.observers.has(doc)) this.update(doc, doc.querySelectorAll(TARGETS));
   }
-  update(targets) {
+  update(doc, targets) {
     let measure = false;
     const wrappers = /* @__PURE__ */ new Set();
     for (const element of targets) {
@@ -5737,18 +5725,26 @@ var VideoEmbedClassifier = class {
       if (attribute(wrapper, WRAPPER, active ? "media" : null) && wrapper.closest(EDIT_VIEW2)) measure = true;
     }
     if (measure && this.requestMeasure && this.measureFrame === null) {
-      this.measureFrame = requestAnimationFrame(() => {
+      const win = doc.defaultView ?? window;
+      const id = win.requestAnimationFrame(() => {
         this.measureFrame = null;
         this.requestMeasure?.();
       });
+      this.measureFrame = { win, id };
     }
+  }
+  cancelMeasure() {
+    if (!this.measureFrame) return;
+    const { win, id } = this.measureFrame;
+    win.cancelAnimationFrame(id);
+    this.measureFrame = null;
   }
   stop() {
     for (const doc of this.observers.keys()) this.detachDocument(doc);
-    if (this.measureFrame !== null) cancelAnimationFrame(this.measureFrame);
-    this.measureFrame = null;
+    this.cancelMeasure();
   }
   detachDocument(doc) {
+    if (this.measureFrame?.win === doc.defaultView) this.cancelMeasure();
     const observer = this.observers.get(doc);
     if (!observer) return;
     observer.disconnect();
@@ -5823,7 +5819,7 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
       this.lastSeenUpdateNotesId = data.lastSeenUpdateNotesId;
     }
     this.registerEditorExtension(this.blankLineNavigation.extension);
-    if (globalThis.document?.body) this.attachDocument(document);
+    if (typeof window !== "undefined" && window.document?.body) this.attachDocument(window.document);
     this.app.workspace.iterateAllLeaves?.((leaf) => {
       const doc = leaf.view?.containerEl?.ownerDocument;
       if (doc?.body) this.attachDocument(doc);
@@ -5997,10 +5993,10 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
     const win = doc.defaultView ?? window;
     const blob = new Blob([JSON.stringify(this.settings, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
-    const anchor = typeof doc.createElement === "function" ? doc.createElement("a") : createEl("a");
+    const anchor = doc.body.createEl?.("a") ?? createEl("a");
     anchor.href = url;
     anchor.download = "refined-layout-settings.json";
-    doc.body.appendChild(anchor);
+    if (anchor.parentElement !== doc.body) doc.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
     win.setTimeout(() => URL.revokeObjectURL(url), 0);

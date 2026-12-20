@@ -208,7 +208,7 @@ function themeOf(doc: Document): ImageTheme {
 export class ImageBackgroundController {
   private readonly observers = new Map<Document, MutationObserver>();
   private readonly cache = new Map<string, Measurement>();
-  private measureFrame: number | null = null;
+  private measureFrame: { win: Window; id: number } | null = null;
 
   constructor(
     private readonly app: App,
@@ -324,7 +324,7 @@ export class ImageBackgroundController {
     if (cached) return cached;
     let result: Measurement;
     try {
-      const canvas = img.ownerDocument.createElement("canvas");
+      const canvas = img.ownerDocument.defaultView?.createEl?.("canvas") ?? createEl("canvas");
       const scale = Math.min(1, 96 / Math.max(naturalWidth, naturalHeight));
       const w = canvas.width = Math.max(1, Math.round(naturalWidth * scale));
       const h = canvas.height = Math.max(1, Math.round(naturalHeight * scale));
@@ -388,10 +388,12 @@ export class ImageBackgroundController {
       img.style.removeProperty(COLOR);
     }
     if (this.requestMeasure && this.measureFrame === null && img.closest(EDIT_VIEW) && !img.closest(".lightbox")) {
-      this.measureFrame = requestAnimationFrame(() => {
+      const win = img.ownerDocument.defaultView ?? window;
+      const id = win.requestAnimationFrame(() => {
         this.measureFrame = null;
         this.requestMeasure?.();
       });
+      this.measureFrame = { win, id };
     }
   }
 
@@ -441,7 +443,15 @@ export class ImageBackgroundController {
     this.refresh(doc);
   }
 
+  private cancelMeasure(): void {
+    if (!this.measureFrame) return;
+    const { win, id } = this.measureFrame;
+    win.cancelAnimationFrame(id);
+    this.measureFrame = null;
+  }
+
   detachDocument(doc: Document): void {
+    if (this.measureFrame?.win === doc.defaultView) this.cancelMeasure();
     this.observers.get(doc)?.disconnect();
     this.observers.delete(doc);
     doc.removeEventListener("load", this.onLoad, true);
@@ -453,8 +463,7 @@ export class ImageBackgroundController {
 
   stop(): void {
     for (const doc of this.observers.keys()) this.detachDocument(doc);
-    if (this.measureFrame !== null) cancelAnimationFrame(this.measureFrame);
-    this.measureFrame = null;
+    this.cancelMeasure();
     this.cache.clear();
   }
 }

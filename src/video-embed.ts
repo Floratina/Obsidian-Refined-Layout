@@ -463,7 +463,7 @@ function markFrame(element: HTMLElement, kind: EmbedKind | null): boolean {
 
 export class VideoEmbedClassifier {
   private readonly observers = new Map<Document, MutationObserver>();
-  private measureFrame: number | null = null;
+  private measureFrame: { win: Window; id: number } | null = null;
 
   constructor(private readonly requestMeasure?: () => void) {}
 
@@ -525,7 +525,7 @@ export class VideoEmbedClassifier {
         }
       }
       for (const block of blocks) collect(block);
-      if (targets.size) this.update(targets);
+      if (targets.size) this.update(doc, targets);
     });
     observer.observe(doc.body, {
       childList: true, subtree: true, characterData: true, attributes: true, attributeOldValue: true,
@@ -540,10 +540,10 @@ export class VideoEmbedClassifier {
       for (const attached of this.observers.keys()) this.refresh(attached);
       return;
     }
-    if (this.observers.has(doc)) this.update(doc.querySelectorAll<HTMLElement>(TARGETS));
+    if (this.observers.has(doc)) this.update(doc, doc.querySelectorAll<HTMLElement>(TARGETS));
   }
 
-  private update(targets: Iterable<HTMLElement>): void {
+  private update(doc: Document, targets: Iterable<HTMLElement>): void {
     let measure = false;
     const wrappers = new Set<HTMLElement>();
     for (const element of targets) {
@@ -567,20 +567,29 @@ export class VideoEmbedClassifier {
       if (attribute(wrapper, WRAPPER, active ? "media" : null) && wrapper.closest(EDIT_VIEW)) measure = true;
     }
     if (measure && this.requestMeasure && this.measureFrame === null) {
-      this.measureFrame = requestAnimationFrame(() => {
+      const win = doc.defaultView ?? window;
+      const id = win.requestAnimationFrame(() => {
         this.measureFrame = null;
         this.requestMeasure?.();
       });
+      this.measureFrame = { win, id };
     }
+  }
+
+  private cancelMeasure(): void {
+    if (!this.measureFrame) return;
+    const { win, id } = this.measureFrame;
+    win.cancelAnimationFrame(id);
+    this.measureFrame = null;
   }
 
   stop(): void {
     for (const doc of this.observers.keys()) this.detachDocument(doc);
-    if (this.measureFrame !== null) cancelAnimationFrame(this.measureFrame);
-    this.measureFrame = null;
+    this.cancelMeasure();
   }
 
   detachDocument(doc: Document): void {
+    if (this.measureFrame?.win === doc.defaultView) this.cancelMeasure();
     const observer = this.observers.get(doc);
     if (!observer) return;
     observer.disconnect();

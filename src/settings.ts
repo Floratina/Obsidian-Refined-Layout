@@ -678,14 +678,15 @@ export function isInactiveNumericPath(mode: ModeKey, path: string): boolean {
 export function collectActiveCssVariables(settings: RefinedLayoutSettings): Map<string, string> {
   const variables = new Map<string, string>();
   function collect(mode: ModeKey, source: object, prefix: string): void {
-    for (const [key, value] of Object.entries(source)) {
+    const entries: [string, unknown][] = Object.entries(source);
+    for (const [key, value] of entries) {
       if (key === "modules" || key === "imageBackground" || key === "imageBackgroundOverrides") continue;
       const path = prefix + key;
       if (typeof value === "number") {
         if (!isInactiveNumericPath(mode, path)) {
           variables.set(`--rl-${mode}-${toKebabCase(path).replace(/\./g, "-")}`, `${value}${lengthUnit(key)}`);
         }
-      } else if (value && typeof value === "object") {
+      } else if (value !== null && typeof value === "object") {
         collect(mode, value, `${path}.`);
       }
     }

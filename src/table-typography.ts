@@ -46,7 +46,7 @@ export class TableTypography {
         for (const node of record.addedNodes) {
           if (node.nodeType !== Node.ELEMENT_NODE) continue;
           const element = node as Element;
-          if (element.matches("table")) tables.add(element as HTMLTableElement);
+          if (element.matches("table")) tables.add(element);
           for (const nested of element.querySelectorAll("table")) tables.add(nested);
         }
       }
@@ -109,8 +109,8 @@ export class TableTypography {
       // Keep the original BR for restoring the native layout.
       // CSS's br + br selector ignores intervening text nodes, so it cannot
       // distinguish a blank line from ordinary text between two line breaks.
-      const blank = br.ownerDocument.createElement("span");
-      blank.className = BLANK_CLASS;
+      const blank = br.ownerDocument.defaultView?.createSpan?.({ cls: BLANK_CLASS })
+        ?? createSpan({ cls: BLANK_CLASS });
       br.replaceWith(blank);
       blank.appendChild(br);
     }

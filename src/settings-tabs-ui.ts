@@ -174,26 +174,7 @@ function createDomElement<K extends keyof HTMLElementTagNameMap>(
     attr?: Record<string, string>;
   },
 ): HTMLElementTagNameMap[K] {
-  const anyParent = parent as unknown as {
-    createEl?: (
-      tagName: string,
-      opts?: { cls?: string; text?: string; attr?: Record<string, string> },
-    ) => HTMLElementTagNameMap[K];
-  };
-  if (typeof anyParent.createEl === "function") {
-    return anyParent.createEl(tag, options);
-  }
-  const doc = parent.ownerDocument;
-  const el = doc.createElement(tag);
-  if (options?.cls) el.className = options.cls;
-  if (options?.text !== undefined) el.textContent = options.text;
-  if (options?.attr) {
-    for (const [k, v] of Object.entries(options.attr)) {
-      el.setAttribute(k, v);
-    }
-  }
-  parent.appendChild(el);
-  return el;
+  return parent.createEl(tag, options);
 }
 
 function createLabelStack(parent: HTMLElement, label: string): { labelEl: HTMLElement; ghostEl: HTMLElement } {
@@ -398,8 +379,10 @@ export function createSegmentedControl<T extends string>(
           syncButtons();
           applyThumb(true);
           const targetBtn = buttons.get(nextVal);
-          setNodeAttribute(targetBtn as HTMLElement, "data-focus-visible", "true");
-          targetBtn?.focus();
+          if (targetBtn) {
+            setNodeAttribute(targetBtn, "data-focus-visible", "true");
+            targetBtn.focus();
+          }
           onChange(nextVal);
         }
         return;
@@ -432,12 +415,9 @@ export function createSegmentedControl<T extends string>(
     cleanups.push(() => observer.disconnect());
   }
 
-  const fontSet = (doc as Document & { fonts?: { ready?: Promise<unknown> } })?.fonts;
-  if (fontSet?.ready && typeof fontSet.ready.then === "function") {
-    void fontSet.ready.then(() => {
-      if (!destroyed) scheduleMeasure(false);
-    });
-  }
+  void doc?.fonts?.ready?.then(() => {
+    if (!destroyed) scheduleMeasure(false);
+  });
 
   return {
     el: root,
@@ -775,12 +755,9 @@ export function createTabsControl<T extends string>(
 
   renderItems(options.items, options.value);
 
-  const fontSet = (doc as Document & { fonts?: { ready?: Promise<unknown> } })?.fonts;
-  if (fontSet?.ready && typeof fontSet.ready.then === "function") {
-    void fontSet.ready.then(() => {
-      if (!destroyed) scheduleMeasure(false);
-    });
-  }
+  void doc?.fonts?.ready?.then(() => {
+    if (!destroyed) scheduleMeasure(false);
+  });
 
   return {
     el: shell,

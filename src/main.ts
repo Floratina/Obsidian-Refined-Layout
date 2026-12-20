@@ -107,7 +107,7 @@ export default class RefinedLayoutPlugin extends Plugin {
       this.lastSeenUpdateNotesId = data.lastSeenUpdateNotesId;
     }
     this.registerEditorExtension(this.blankLineNavigation.extension);
-    if (globalThis.document?.body) this.attachDocument(document);
+    if (typeof window !== "undefined" && window.document?.body) this.attachDocument(window.document);
     this.app.workspace.iterateAllLeaves?.(leaf => {
       const doc = leaf.view?.containerEl?.ownerDocument;
       if (doc?.body) this.attachDocument(doc);
@@ -305,10 +305,10 @@ export default class RefinedLayoutPlugin extends Plugin {
     const win = doc.defaultView ?? window;
     const blob = new Blob([JSON.stringify(this.settings, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
-    const anchor = typeof doc.createElement === "function" ? doc.createElement("a") : createEl("a");
+    const anchor = doc.body.createEl?.("a") ?? createEl("a");
     anchor.href = url;
     anchor.download = "refined-layout-settings.json";
-    doc.body.appendChild(anchor);
+    if (anchor.parentElement !== doc.body) doc.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
     win.setTimeout(() => URL.revokeObjectURL(url), 0);
