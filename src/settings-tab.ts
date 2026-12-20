@@ -113,12 +113,10 @@ function renderVerifiedTitle(
   text: string,
 ): void {
   const nameEl = setting.nameEl;
-  const doc = nameEl?.ownerDocument;
   if (
     !nameEl
-    || !doc
-    || typeof doc.createElement !== "function"
-    || typeof doc.createElementNS !== "function"
+    || typeof nameEl.createSpan !== "function"
+    || typeof nameEl.createSvg !== "function"
   ) {
     setting.setName(text);
     return;
@@ -130,32 +128,27 @@ function renderVerifiedTitle(
     nameEl.textContent = "";
   }
 
-  const wrapper = doc.createElement("span");
-  wrapper.className = "rl-update-notes-title";
+  const wrapper = nameEl.createSpan({ cls: "rl-update-notes-title" });
+  const iconWrap = wrapper.createSpan({
+    cls: "rl-update-notes-verified-icon",
+    attr: { "aria-hidden": "true" },
+  });
 
-  const iconWrap = doc.createElement("span");
-  iconWrap.className = "rl-update-notes-verified-icon";
-  iconWrap.setAttribute("aria-hidden", "true");
+  const svg = iconWrap.createSvg("svg", {
+    attr: {
+      viewBox: "0 0 24 24",
+      width: "18",
+      height: "18",
+      fill: "currentColor",
+      "aria-hidden": "true",
+    },
+  });
+  svg.createSvg("path", { attr: { d: VERIFIED_ICON_PATH } });
 
-  const svg = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("width", "18");
-  svg.setAttribute("height", "18");
-  svg.setAttribute("fill", "currentColor");
-  svg.setAttribute("aria-hidden", "true");
-
-  const path = doc.createElementNS("http://www.w3.org/2000/svg", "path");
-  path.setAttribute("d", VERIFIED_ICON_PATH);
-  svg.appendChild(path);
-  iconWrap.appendChild(svg);
-
-  const label = doc.createElement("span");
-  label.className = "rl-update-notes-title-text";
-  label.textContent = text;
-
-  wrapper.appendChild(iconWrap);
-  wrapper.appendChild(label);
-  nameEl.appendChild(wrapper);
+  wrapper.createSpan({
+    cls: "rl-update-notes-title-text",
+    text,
+  });
 }
 
 function renderTitleWithBadge(
@@ -164,8 +157,7 @@ function renderTitleWithBadge(
   badgeText: string,
   fallback?: () => void,
 ): void {
-  const doc = nameEl?.ownerDocument;
-  if (!nameEl || !doc || typeof doc.createElement !== "function") {
+  if (!nameEl || typeof nameEl.createSpan !== "function") {
     fallback?.();
     return;
   }
@@ -176,20 +168,15 @@ function renderTitleWithBadge(
     nameEl.textContent = "";
   }
 
-  const wrapper = doc.createElement("span");
-  wrapper.className = "rl-settings-title-with-badge";
-
-  const label = doc.createElement("span");
-  label.className = "rl-settings-title-text";
-  label.textContent = text;
-
-  const badge = doc.createElement("span");
-  badge.className = "rl-badge rl-badge-sm";
-  badge.textContent = badgeText;
-
-  wrapper.appendChild(label);
-  wrapper.appendChild(badge);
-  nameEl.appendChild(wrapper);
+  const wrapper = nameEl.createSpan({ cls: "rl-settings-title-with-badge" });
+  wrapper.createSpan({
+    cls: "rl-settings-title-text",
+    text,
+  });
+  wrapper.createSpan({
+    cls: "rl-badge rl-badge-sm",
+    text: badgeText,
+  });
 }
 
 function setElementHidden(el: HTMLElement | null | undefined, hidden: boolean): void {
@@ -822,7 +809,7 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
   }
 
   getSettingDefinitions(): SettingDefinitionItem[] {
-    return this.buildDefinitions() as SettingDefinitionItem[];
+    return this.buildDefinitions();
   }
 
   private buildLegacyDefinitions(): LegacyItem[] {
@@ -1489,9 +1476,11 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
 }
 
 function setDestructiveButton(button: ButtonComponent): ButtonComponent {
-  return requireApiVersion("1.13.0")
-    ? button.setDestructive().setCta()
-    : button.setWarning();
+  if (requireApiVersion("1.13.0")) {
+    return button.setDestructive().setCta();
+  }
+  button.buttonEl?.addClass("mod-warning");
+  return button;
 }
 
 class ResetAllModal extends Modal {

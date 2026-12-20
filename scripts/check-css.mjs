@@ -240,6 +240,10 @@ const requiredMermaidRules = [
   "--rl-read-mermaid-portrait-max-width-pct",
   "--rl-edit-mermaid-landscape-min-width-px",
   "--rl-read-mermaid-landscape-min-width-px",
+  "--rl-edit-callout-mermaid-portrait-max-width-pct",
+  "--rl-read-callout-mermaid-portrait-max-width-pct",
+  "--rl-edit-callout-mermaid-landscape-min-width-px",
+  "--rl-read-callout-mermaid-landscape-min-width-px",
   ".markdown-source-view.mod-cm6 .mermaid",
   ".markdown-preview-view.markdown-rendered .mermaid",
   "> svg:not(.pele)",
@@ -247,6 +251,8 @@ const requiredMermaidRules = [
   "height: auto;",
   "width: min(var(--rl-mermaid-natural-width), var(--rl-edit-mermaid-portrait-max-width-pct))",
   "width: min(var(--rl-mermaid-natural-width), var(--rl-read-mermaid-portrait-max-width-pct))",
+  "width: min(var(--rl-mermaid-natural-width), var(--rl-edit-callout-mermaid-portrait-max-width-pct))",
+  "width: min(var(--rl-mermaid-natural-width), var(--rl-read-callout-mermaid-portrait-max-width-pct))",
 ];
 for (const rule of requiredMermaidRules) {
   if (!css.includes(rule)) {
@@ -310,7 +316,7 @@ function propertiesFor(variable) {
 
 const translate = key => en[key];
 const tabs = getSettingsTabs(translate);
-const jsOnly = new Set(["mermaid.portraitAspectRatio"]);
+const jsOnly = new Set(["mermaid.portraitAspectRatio", "callout.mermaid.portraitAspectRatio"]);
 for (const mode of MODE_KEYS) {
   const catalog = new SettingsCatalog(translate, mode);
   for (const tab of tabs) {
@@ -337,7 +343,7 @@ for (const mode of MODE_KEYS) {
     }
   }
   for (const suffix of ["nested-margin-top-px", "nested-margin-bottom-px", "hr-margin-top-em", "hr-margin-bottom-em",
-    "last-embed-end-px", "last-table-end-px"]) {
+    "last-embed-end-px", "mermaid-margin-top-px", "mermaid-margin-bottom-px", "mermaid-last-end-px", "last-table-end-px"]) {
     const variable = `--rl-${mode}-callout-${suffix}`;
     if (!references.has(variable)) failures.push(`Callout 间距缺少变量引用：${variable}`);
   }
@@ -346,7 +352,11 @@ for (const mode of MODE_KEYS) {
 const signed = ["paragraph", "list", "quote", "code", "table", "image", "video", "callout"]
   .map(key => ["edit", `headingGap.callout.${key}Px`, /^margin/]);
 for (const mode of MODE_KEYS) {
-  signed.push([mode, "headingDecoration.leftPx", /^left$/], [mode, "callout.lastTableEndPx", /^margin/]);
+  signed.push(
+    [mode, "headingDecoration.leftPx", /^left$/],
+    [mode, "callout.mermaid.lastEndPx", /^margin/],
+    [mode, "callout.lastTableEndPx", /^margin/],
+  );
 }
 signed.push(["read", "headings.h1.topEm", /^margin/], ["edit", "headingGap.body.tableEm", /^margin/]);
 for (const [mode, key, property] of signed) {

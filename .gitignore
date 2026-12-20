@@ -3,3 +3,5 @@ reference/
 data.json
 npm-debug.log*
 .DS_Store
+
+/.local/

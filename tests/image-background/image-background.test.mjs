@@ -213,13 +213,15 @@ function imageFixture() {
     querySelectorAll: selector => selector === "img" ? images.filter(img => img.isConnected) : [],
     body: { classList: { contains: name => name === "theme-dark" } },
     canvases: 0,
-    createElement(tag) {
-      if (tag !== "canvas") throw new Error(`Unexpected element ${tag}`);
-      this.canvases++;
-      return { getContext: () => ({
-        drawImage() {},
-        getImageData: () => ({ data: new Uint8ClampedArray([...clear, ...black]) }),
-      }) };
+    defaultView: {
+      createEl(tag) {
+        if (tag !== "canvas") throw new Error(`Unexpected element ${tag}`);
+        doc.canvases++;
+        return { getContext: () => ({
+          drawImage() {},
+          getImageData: () => ({ data: new Uint8ClampedArray([...clear, ...black]) }),
+        }) };
+      },
     },
   };
   const app = { workspace: { getLeavesOfType: () => [] } };

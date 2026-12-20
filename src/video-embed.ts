@@ -463,7 +463,7 @@ function markFrame(element: HTMLElement, kind: EmbedKind | null): boolean {
 
 export class VideoEmbedClassifier {
   private readonly observers = new Map<Document, MutationObserver>();
-  private measureFrame: number | null = null;
+  private readonly measureFrames = new Map<Document, { win: Window; id: number }>();
 
   constructor(private readonly requestMeasure?: () => void) {}
 
@@ -525,7 +525,7 @@ export class VideoEmbedClassifier {
         }
       }
       for (const block of blocks) collect(block);
-      if (targets.size) this.update(targets);
+      if (targets.size) this.update(doc, targets);
     });
     observer.observe(doc.body, {
       childList: true, subtree: true, characterData: true, attributes: true, attributeOldValue: true,
@@ -540,10 +540,10 @@ export class VideoEmbedClassifier {
       for (const attached of this.observers.keys()) this.refresh(attached);
       return;
     }
-    if (this.observers.has(doc)) this.update(doc.querySelectorAll<HTMLElement>(TARGETS));
+    if (this.observers.has(doc)) this.update(doc, doc.querySelectorAll<HTMLElement>(TARGETS));
   }
 
-  private update(targets: Iterable<HTMLElement>): void {
+  private update(doc: Document, targets: Iterable<HTMLElement>): void {
     let measure = false;
     const wrappers = new Set<HTMLElement>();
     for (const element of targets) {
@@ -566,21 +566,35 @@ export class VideoEmbedClassifier {
       const active = mediaNode && mediaWrapper(wrapper, mediaNode, !!wrapper.closest(EDIT_VIEW));
       if (attribute(wrapper, WRAPPER, active ? "media" : null) && wrapper.closest(EDIT_VIEW)) measure = true;
     }
-    if (measure && this.requestMeasure && this.measureFrame === null) {
-      this.measureFrame = requestAnimationFrame(() => {
-        this.measureFrame = null;
+    if (measure && this.requestMeasure && !this.measureFrames.has(doc)) {
+      const win = doc.defaultView ?? window;
+      const id = win.requestAnimationFrame(() => {
+        this.measureFrames.delete(doc);
         this.requestMeasure?.();
       });
+      this.measureFrames.set(doc, { win, id });
     }
+  }
+
+  private cancelMeasure(doc?: Document): void {
+    if (doc) {
+      const frame = this.measureFrames.get(doc);
+      if (!frame) return;
+      frame.win.cancelAnimationFrame(frame.id);
+      this.measureFrames.delete(doc);
+      return;
+    }
+    for (const frame of this.measureFrames.values()) frame.win.cancelAnimationFrame(frame.id);
+    this.measureFrames.clear();
   }
 
   stop(): void {
     for (const doc of this.observers.keys()) this.detachDocument(doc);
-    if (this.measureFrame !== null) cancelAnimationFrame(this.measureFrame);
-    this.measureFrame = null;
+    this.cancelMeasure();
   }
 
   detachDocument(doc: Document): void {
+    this.cancelMeasure(doc);
     const observer = this.observers.get(doc);
     if (!observer) return;
     observer.disconnect();

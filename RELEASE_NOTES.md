@@ -2,6 +2,25 @@
 
 **English** | [简体中文](RELEASE_NOTES_zh-CN.md) | [繁體中文](RELEASE_NOTES_zh-TW.md) | [日本語](RELEASE_NOTES_ja.md)
 
+## 1.2.1
+
+#### Callout Mermaid diagram layout settings
+
+- Added a dedicated **Callout Mermaid diagrams** group under the Callout section, allowing Live Preview Mode and Reading view to independently configure **Portrait maximum width**, **Portrait aspect ratio threshold**, and **Landscape minimum width** for Mermaid diagrams inside Callouts (on Obsidian 1.15+, **Landscape minimum width** is automatically disabled just like the body setting).
+- Added **Inner top spacing** (preserving title bar spacing when the diagram is the first element), **Inner bottom spacing**, and **Last Mermaid diagram bottom spacing** (overriding inner bottom spacing when a Mermaid diagram is the last element in a Callout).
+- On upgrade from earlier versions, Callout Mermaid width and aspect ratio settings automatically inherit your saved body Mermaid values, while vertical margins and last-element bottom spacing use the new defaults.
+
+#### Fixes and improvements
+
+- Fixed an extra bottom margin on the last paragraph inside blockquotes in Reading view.
+- Isolated embedded media re-measurement scheduling across pop-out windows to prevent cross-window interference and improved cleanup on window close.
+- Improved TypeScript compatibility to align with Obsidian plugin review guidelines and simplified redundant CSS selectors without changing layout behavior.
+- Updated the English and Simplified Chinese READMEs with comparison screenshots, layout comparison docs, changelog links, and a contributing guide.
+
+#### Breaking changes
+
+- **Updated default layout values:** Adjusted default typography and spacing values across Live Preview Mode and Reading view (including heading top margins, list and blockquote spacing, Callout padding/margins and heading line height, body and Callout embedded content widths/margins, table font size and line height, and default Callout Mermaid portrait width and aspect ratio threshold). New installations and setting resets use the new defaults directly; upgrades preserve saved valid layout settings and use the new defaults to fill in missing or invalid fields.
+
 ## 1.2.0
 
 #### Unified embedded content layout

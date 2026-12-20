@@ -5,7 +5,7 @@ import { ImageContextMenu } from "./image-context-menu";
 import { getTranslator } from "./i18n";
 import { normalizeLanguagePreference } from "./i18n/language";
 import { formatImportError } from "./i18n/import-error";
-import { isPortraitMermaid, isPositiveFiniteNumber, readMermaidNaturalDimensions } from "./mermaid";
+import { isPortraitMermaid, isPositiveFiniteNumber, readMermaidNaturalDimensions, resolveMermaidConfig } from "./mermaid";
 import {
   cloneDefaultSettings,
   collectActiveCssVariables,
@@ -107,7 +107,7 @@ export default class RefinedLayoutPlugin extends Plugin {
       this.lastSeenUpdateNotesId = data.lastSeenUpdateNotesId;
     }
     this.registerEditorExtension(this.blankLineNavigation.extension);
-    if (globalThis.document?.body) this.attachDocument(document);
+    if (typeof window !== "undefined" && window.document?.body) this.attachDocument(window.document);
     this.app.workspace.iterateAllLeaves?.(leaf => {
       const doc = leaf.view?.containerEl?.ownerDocument;
       if (doc?.body) this.attachDocument(doc);
@@ -187,7 +187,7 @@ export default class RefinedLayoutPlugin extends Plugin {
   setNumber(mode: ModeKey, path: string[], value: number): void {
     if (this.getNumber(mode, path) === value) return;
     writeNestedNumber(this.settings[mode], path, value);
-    this.applyAndScheduleSave(path[0] === "mermaid" ? "all" : "layout");
+    this.applyAndScheduleSave(path[path.length - 1] === "portraitAspectRatio" ? "all" : "layout");
   }
 
   getEmbedEnabled(mode: ModeKey, key: keyof EmbedSettings): boolean {
@@ -252,7 +252,7 @@ export default class RefinedLayoutPlugin extends Plugin {
   setModule(mode: ModeKey, module: ModuleKey, enabled: boolean): void {
     if (this.settings[mode].modules[module] === enabled) return;
     this.settings[mode].modules[module] = enabled;
-    this.applyAndScheduleSave(module === "mermaid" ? "all" : "layout");
+    this.applyAndScheduleSave(module === "mermaid" || module === "callouts" ? "all" : "layout");
   }
 
   setLanguage(language: string): void {
@@ -277,7 +277,7 @@ export default class RefinedLayoutPlugin extends Plugin {
     } else {
       this.settings[mode][section] = structuredClone(defaults[mode][section]) as never;
     }
-    this.applyAndScheduleSave(section === "mermaid" ? "all" : "layout");
+    this.applyAndScheduleSave(section === "mermaid" || section === "callout" ? "all" : "layout");
   }
 
   resetHeadingDecoration(mode: ModeKey): void {
@@ -305,10 +305,10 @@ export default class RefinedLayoutPlugin extends Plugin {
     const win = doc.defaultView ?? window;
     const blob = new Blob([JSON.stringify(this.settings, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
-    const anchor = typeof doc.createElement === "function" ? doc.createElement("a") : createEl("a");
+    const anchor = doc.body.createEl?.("a") ?? createEl("a");
     anchor.href = url;
     anchor.download = "refined-layout-settings.json";
-    doc.body.appendChild(anchor);
+    if (anchor.parentElement !== doc.body) doc.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
     win.setTimeout(() => URL.revokeObjectURL(url), 0);
@@ -463,25 +463,27 @@ export default class RefinedLayoutPlugin extends Plugin {
       throw new Error("Mermaid SVG is missing its .mermaid parent container");
     }
 
-    if (container.closest(MERMAID_BYPASS_SELECTOR) !== null) {
-      container.classList.remove(MERMAID_PORTRAIT_CLASS);
-      svg.style.removeProperty(MERMAID_NATURAL_WIDTH_PROPERTY);
-      return;
-    }
-
     const mode: ModeKey | null = container.closest(".markdown-source-view.mod-cm6") !== null
       ? "edit"
       : container.closest(".markdown-preview-view.markdown-rendered") !== null
         ? "read"
         : null;
-    if (mode === null || !this.settings[mode].modules.mermaid) {
+    if (mode === null || container.closest(MERMAID_BYPASS_SELECTOR) !== null) {
+      container.classList.remove(MERMAID_PORTRAIT_CLASS);
+      svg.style.removeProperty(MERMAID_NATURAL_WIDTH_PROPERTY);
+      return;
+    }
+
+    const inCallout = container.closest(".callout, .cm-callout") !== null;
+    const config = resolveMermaidConfig(inCallout, this.settings[mode]);
+    if (!config.enabled) {
       container.classList.remove(MERMAID_PORTRAIT_CLASS);
       svg.style.removeProperty(MERMAID_NATURAL_WIDTH_PROPERTY);
       return;
     }
 
     const dimensions = readMermaidNaturalDimensions(svg);
-    const portraitAspectRatio = this.settings[mode].mermaid.portraitAspectRatio;
+    const portraitAspectRatio = config.settings.portraitAspectRatio;
     if (dimensions === null || !isPositiveFiniteNumber(portraitAspectRatio)) {
       container.classList.remove(MERMAID_PORTRAIT_CLASS);
       svg.style.removeProperty(MERMAID_NATURAL_WIDTH_PROPERTY);

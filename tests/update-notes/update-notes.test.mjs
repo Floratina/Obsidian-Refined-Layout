@@ -51,8 +51,13 @@ const result = await build({
             empty() { this.children = []; },
             createEl(childTag, opts = {}) {
               const child = makeMockNode(childTag, opts.cls ?? "", this.ownerDocument);
+              if (opts.text !== undefined) child.textContent = String(opts.text);
+              if (opts.attr) {
+                for (const [k, v] of Object.entries(opts.attr)) child.setAttribute(k, v);
+              }
               return this.appendChild(child);
             },
+            createSvg(childTag, opts = {}) { return this.createEl(childTag, opts); },
             createDiv(opts = {}) { return this.createEl("div", opts); },
             createSpan(opts = {}) { return this.createEl("span", opts); },
             closest(selector) {
