@@ -1105,7 +1105,7 @@ for (const mode of ["edit", "read"]) {
     for (const item of items) assert.equal(renderField(item).disabled, true);
     current.modules.callouts = true;
     renderField(getModuleRow(page)).extraButton.click();
-    assert.deepEqual([current.callout.nestedMarginTopPx, current.callout.nestedMarginBottomPx], mode === "edit" ? [4, 2] : [10, 9]);
+    assert.deepEqual([current.callout.nestedMarginTopPx, current.callout.nestedMarginBottomPx], mode === "edit" ? [4, 4] : [10, 9]);
     assert.deepEqual(plugin.settings[otherMode], otherBefore);
   });
 
@@ -1145,7 +1145,7 @@ for (const mode of ["edit", "read"]) {
     current.modules.callouts = true;
     renderField(getModuleRow(page)).extraButton.click();
     assert.equal(current.callout.hrMarginTopEm, 0.55);
-    assert.equal(current.callout.hrMarginBottomEm, 0.6);
+    assert.equal(current.callout.hrMarginBottomEm, mode === "edit" ? 0.6 : 0.5);
     assert.deepEqual(plugin.settings[otherMode], otherBefore);
   });
 
@@ -1275,10 +1275,10 @@ for (const mode of ["edit", "read"]) {
     renderField(getModuleRow(calloutPage)).extraButton.click();
     assert.deepEqual(current.callout.image, defaults[mode].callout.image);
     assert.deepEqual(current.callout.mermaid, defaults[mode].callout.mermaid);
-    assert.equal(current.callout.embedMarginTopPx, 12);
-    assert.equal(current.callout.embedMarginBottomPx, 12);
-    assert.equal(current.callout.lastEmbedEndPx, 6);
-    assert.equal(current.callout.lastTableEndPx, 6);
+    assert.equal(current.callout.embedMarginTopPx, defaults[mode].callout.embedMarginTopPx);
+    assert.equal(current.callout.embedMarginBottomPx, defaults[mode].callout.embedMarginBottomPx);
+    assert.equal(current.callout.lastEmbedEndPx, defaults[mode].callout.lastEmbedEndPx);
+    assert.equal(current.callout.lastTableEndPx, defaults[mode].callout.lastTableEndPx);
     assert.deepEqual(plugin.settings[otherMode], otherBefore);
   });
 }

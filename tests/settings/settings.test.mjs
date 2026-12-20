@@ -59,6 +59,38 @@ test("invalid JSON, roots and unsupported schemas fail with distinct import erro
   }
 });
 
+test("fresh install keeps independent Callout Mermaid defaults without overwriting saved user values", () => {
+  for (const empty of [null, undefined, {}]) {
+    const fresh = mergeSettings(empty);
+    assert.deepEqual(fresh, DEFAULT_SETTINGS);
+    assert.equal(fresh.edit.callout.mermaid.portraitMaxWidthPct, 80);
+    assert.equal(fresh.edit.callout.mermaid.portraitAspectRatio, 0.92);
+    assert.equal(fresh.edit.mermaid.portraitMaxWidthPct, 55);
+    assert.equal(fresh.read.callout.mermaid.portraitMaxWidthPct, 80);
+    assert.equal(fresh.read.callout.mermaid.portraitAspectRatio, 0.92);
+    assert.equal(fresh.read.mermaid.portraitMaxWidthPct, 55);
+  }
+  const legacySaved = structuredClone(DEFAULT_SETTINGS);
+  legacySaved.edit.headings.h3.topEm = 0.4;
+  legacySaved.edit.table.fontSizePx = 16;
+  legacySaved.read.body.listBlockEndEm = 0;
+  legacySaved.read.image.maxWidthPct = 85;
+  legacySaved.read.headingGap.body.quoteEm = 0;
+  assert.deepEqual(mergeSettings(legacySaved), legacySaved);
+
+  for (const malformedBodyMermaid of [{ portraitMaxWidthPct: 101 }, { unknown: true }]) {
+    const result = mergeSettings({ schemaVersion: 3, read: { mermaid: malformedBodyMermaid } });
+    assert.deepEqual(result.read.callout.mermaid, DEFAULT_SETTINGS.read.callout.mermaid);
+  }
+  const partialBodyMermaid = mergeSettings({ schemaVersion: 3, read: { mermaid: { portraitMaxWidthPct: 72 } } });
+  assert.deepEqual(partialBodyMermaid.read.callout.mermaid, {
+    ...DEFAULT_SETTINGS.read.callout.mermaid,
+    portraitMaxWidthPct: 72,
+    portraitAspectRatio: DEFAULT_SETTINGS.read.mermaid.portraitAspectRatio,
+    landscapeMinWidthPx: DEFAULT_SETTINGS.read.mermaid.landscapeMinWidthPx,
+  });
+});
+
 for (const [action, load] of [["load", mergeSettings], ["import", importSettings]]) {
   test(`${action}: schema 1 separates heading gaps by context and fills missing features`, () => {
     const body = { emptyLineEm: 1, paragraphEm: 2, listEm: 3, quoteEm: 4, codeEm: 5, tableEm: 6, imageEm: 7, calloutEm: 8 };
@@ -71,7 +103,7 @@ for (const [action, load] of [["load", mergeSettings], ["import", importSettings
     assert.equal(edit.headingGap.callout.listPx, -5);
     assert.equal(read.headingGap.callout.listPx, 6);
     assert.equal(read.headingGap.callout.tablePx, 8);
-    assert.equal(edit.callout.image.maxWidthPct, DEFAULT_SETTINGS.edit.image.maxWidthPct);
+    assert.equal(edit.callout.image.maxWidthPct, DEFAULT_SETTINGS.edit.callout.image.maxWidthPct);
     assert.equal(read.image.marginBottomPx, DEFAULT_SETTINGS.read.image.marginBottomPx);
     assert.equal(edit.modules.mermaid, true);
     assert.deepEqual(edit.mermaid, DEFAULT_SETTINGS.edit.mermaid);
@@ -181,7 +213,9 @@ for (const [action, load] of [["load", mergeSettings], ["import", importSettings
         });
         assert.deepEqual(result.edit.callout.mermaid, { ...mermaid, ...spacing });
         assert.deepEqual(result.read.callout.mermaid, {
-          portraitMaxWidthPct: 55, portraitAspectRatio: 0.8, landscapeMinWidthPx: 900, ...spacing,
+          portraitMaxWidthPct: DEFAULT_SETTINGS.read.mermaid.portraitMaxWidthPct,
+          portraitAspectRatio: DEFAULT_SETTINGS.read.mermaid.portraitAspectRatio,
+          landscapeMinWidthPx: 900, ...spacing,
         });
         result.edit.mermaid.portraitMaxWidthPct = 65;
         assert.equal(load(result).edit.callout.mermaid.portraitMaxWidthPct, 72);
@@ -191,14 +225,14 @@ for (const [action, load] of [["load", mergeSettings], ["import", importSettings
     test(`${action} schema ${schemaVersion}: Callout end gaps, nested margins and dividers migrate per side`, () => {
       const pairs = [
         [["lastEmbedEndPx", "lastTableEndPx"], [
-          [{}, [6, 6]], [{ table: { spacingBottomPx: 12 } }, [6, 12]], [{ table: { spacingBottomPx: -5 } }, [6, -5]],
+          [{}, [6, 6], [0, 6]], [{ table: { spacingBottomPx: 12 } }, [6, 12], [0, 12]], [{ table: { spacingBottomPx: -5 } }, [6, -5], [0, -5]],
           [{ table: { spacingBottomPx: 12 }, lastEmbedEndPx: 14, lastTableEndPx: 0 }, [14, 0]],
           [{ table: { spacingBottomPx: 12 }, lastEmbedEndPx: -2, lastTableEndPx: -4 }, [-2, -4]],
-          [{ table: { spacingBottomPx: 0 }, lastEmbedEndPx: NaN, lastTableEndPx: Infinity }, [6, 0]],
-          [{ table: { spacingBottomPx: NaN }, lastTableEndPx: "7" }, [6, 6]],
+          [{ table: { spacingBottomPx: 0 }, lastEmbedEndPx: NaN, lastTableEndPx: Infinity }, [6, 0], [0, 0]],
+          [{ table: { spacingBottomPx: NaN }, lastTableEndPx: "7" }, [6, 6], [0, 6]],
         ]],
         [["nestedMarginTopPx", "nestedMarginBottomPx"], [
-          [{}, [4, 2], [10, 9]], [{ marginTopPx: 13, marginBottomPx: -4 }, [13, -4]],
+          [{}, [4, 4], [10, 9]], [{ marginTopPx: 13, marginBottomPx: -4 }, [13, -4]],
           [{ marginTopPx: 0, marginBottomPx: 21.5 }, [0, 21.5]],
           [{ marginTopPx: 13, marginBottomPx: -4, nestedMarginTopPx: NaN, nestedMarginBottomPx: Infinity }, [13, -4]],
           [{ marginTopPx: 0, marginBottomPx: 21.5, nestedMarginTopPx: "7", nestedMarginBottomPx: -Infinity }, [0, 21.5]],
@@ -208,12 +242,12 @@ for (const [action, load] of [["load", mergeSettings], ["import", importSettings
           [{ nestedMarginTopPx: 7.5, nestedMarginBottomPx: -2 }, [7.5, -2]],
         ]],
         [["hrMarginTopEm", "hrMarginBottomEm"], [
-          [{}, [0.55, 0.6]], [{ hrMarginTopEm: 0, hrMarginBottomEm: -0.25 }, [0, -0.25]],
+          [{}, [0.55, 0.6], [0.55, 0.5]], [{ hrMarginTopEm: 0, hrMarginBottomEm: -0.25 }, [0, -0.25]],
           [{ hrMarginTopEm: -0.25, hrMarginBottomEm: 0 }, [-0.25, 0]],
-          [{ hrMarginTopEm: NaN, hrMarginBottomEm: Infinity }, [0.55, 0.6]],
-          [{ hrMarginTopEm: "1", hrMarginBottomEm: "0" }, [0.55, 0.6]],
+          [{ hrMarginTopEm: NaN, hrMarginBottomEm: Infinity }, [0.55, 0.6], [0.55, 0.5]],
+          [{ hrMarginTopEm: "1", hrMarginBottomEm: "0" }, [0.55, 0.6], [0.55, 0.5]],
           [{ hrMarginTopEm: "2", hrMarginBottomEm: 1.25 }, [0.55, 1.25]],
-          [{ hrMarginTopEm: 1.5, hrMarginBottomEm: NaN }, [1.5, 0.6]],
+          [{ hrMarginTopEm: 1.5, hrMarginBottomEm: NaN }, [1.5, 0.6], [1.5, 0.5]],
         ]],
       ];
       for (const [keys, cases] of pairs) {
@@ -234,12 +268,12 @@ for (const [action, load] of [["load", mergeSettings], ["import", importSettings
     test(`${action} schema ${schemaVersion}: migrate embed gaps and discard obsolete card settings`, () => {
       const obsolete = { video: { maxWidthPct: 68 }, audio: { radiusPx: 9 }, generic: { borderPx: 3 } };
       const table = { innerBorderPx: 4, outerBorderPx: 6 };
-      for (const [gap, top, bottom] of [
-        [{}, 12, 12], [{ embedGapPx: 0 }, 0, 0], [{ embedGapPx: 23.5 }, 23.5, 23.5],
-        [{ embedGapPx: 12, embedMarginTopPx: 0 }, 0, 12], [{ embedGapPx: 12, embedMarginBottomPx: -3 }, 12, -3],
-        [{ embedGapPx: 12, embedMarginTopPx: -2, embedMarginBottomPx: 0 }, -2, 0],
-        [{ embedGapPx: 12, embedMarginTopPx: NaN, embedMarginBottomPx: "5" }, 12, 12],
-        [{ embedGapPx: Infinity }, 12, 12], [{ embedMarginTopPx: 25.5, embedMarginBottomPx: -3 }, 25.5, -3],
+      for (const [gap, editExpected, readExpected = editExpected] of [
+        [{}, [12, 12], [10, 10]], [{ embedGapPx: 0 }, [0, 0]], [{ embedGapPx: 23.5 }, [23.5, 23.5]],
+        [{ embedGapPx: 12, embedMarginTopPx: 0 }, [0, 12]], [{ embedGapPx: 12, embedMarginBottomPx: -3 }, [12, -3]],
+        [{ embedGapPx: 12, embedMarginTopPx: -2, embedMarginBottomPx: 0 }, [-2, 0]],
+        [{ embedGapPx: 12, embedMarginTopPx: NaN, embedMarginBottomPx: "5" }, [12, 12]],
+        [{ embedGapPx: Infinity }, [12, 12], [10, 10]], [{ embedMarginTopPx: 25.5, embedMarginBottomPx: -3 }, [25.5, -3]],
       ]) {
         const saved = { schemaVersion };
         for (const mode of modes) {
@@ -256,7 +290,7 @@ for (const [action, load] of [["load", mergeSettings], ["import", importSettings
           const current = result[mode];
           assert.equal(current.modules.images, false);
           assert.deepEqual(current.embeds, saved[mode].embeds);
-          assert.deepEqual([current.callout.embedMarginTopPx, current.callout.embedMarginBottomPx], [top, bottom]);
+          assert.deepEqual([current.callout.embedMarginTopPx, current.callout.embedMarginBottomPx], mode === "edit" ? editExpected : readExpected);
           assert.equal("embedGapPx" in current.callout, false);
           for (const [section, original] of [[current, saved[mode]], [current.callout, saved[mode].callout]]) {
             const expected = { ...original.image };
