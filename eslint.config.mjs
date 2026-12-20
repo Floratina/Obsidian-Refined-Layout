@@ -4,7 +4,7 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: ["main.js", "node_modules/**", "reference/**"],
+    ignores: ["main.js", "node_modules/**", "reference/**", ".local/**"],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
