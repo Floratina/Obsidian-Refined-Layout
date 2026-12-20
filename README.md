@@ -1,6 +1,6 @@
 # Refined Layout
 
-**English** | [简体中文](README_zh-CN.md)
+**English** | [简体中文](README_zh-CN.md) · [Changelog](RELEASE_NOTES.md)
 
 Refined Layout brings cleaner typography and spacing to your Obsidian notes, letting you adjust layout parameters directly in Obsidian Settings without writing or maintaining CSS snippets. You can configure independent module switches and values for Live Preview (Editing view) and Reading view, with changes taking effect immediately. The plugin supports both desktop and mobile and requires Obsidian `1.12.7` or later.
 
@@ -184,6 +184,8 @@ npm run check
 For more details on build options, browser regression tests, and the release workflow, see [DEVELOPMENT.md](DEVELOPMENT.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Feedback and License
+
+For version history and changes, see the [Changelog](RELEASE_NOTES.md) or [GitHub Releases](https://github.com/Floratina/Obsidian-Refined-Layout/releases).
 
 Bug reports and suggestions are welcome via [GitHub Issues](https://github.com/Floratina/Obsidian-Refined-Layout/issues). When reporting a visual or layout issue, please include:
 

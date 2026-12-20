@@ -1,6 +1,6 @@
 # Refined Layout
 
-[English](README.md) | **简体中文**
+[English](README.md) | **简体中文** · [更新日志](RELEASE_NOTES_zh-CN.md)
 
 Refined Layout 能够为您带来更加美观的 Obsidian 笔记排版，让您直接在 Obsidian 设置中调整笔记的布局与排版参数，而无需手动编写和维护 CSS 代码片段。您可以分别为实时预览（编辑模式）与阅读模式配置独立的模块开关和数值，修改后立即生效。插件支持桌面端与移动端，要求 Obsidian `1.12.7` 及以上版本。
 
@@ -184,6 +184,8 @@ npm run check
 更多关于构建选项、浏览器回归测试与发布流程的说明，请参阅[开发与发布构建](DEVELOPMENT.md)和[贡献指南](CONTRIBUTING.md)。
 
 ## 反馈与许可
+
+各版本的详细变更记录可查阅[更新日志](RELEASE_NOTES_zh-CN.md)或 [GitHub Releases](https://github.com/Floratina/Obsidian-Refined-Layout/releases)。
 
 欢迎通过 [GitHub Issues](https://github.com/Floratina/Obsidian-Refined-Layout/issues) 反馈问题或提出建议。反馈显示问题时，请尽量提供：
 
