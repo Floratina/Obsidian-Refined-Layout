@@ -1819,11 +1819,11 @@ body.refined-layout-enabled table[data-rl-table-typography] .rl-table-blank-line
 }
 
 body.refined-layout-enabled.rl-edit-tables .markdown-source-view.mod-cm6 .cm-content table:not(.callout *):not(blockquote *):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
-body.refined-layout-enabled.rl-read-tables .markdown-rendered table:not(.callout *):not(.el-blockquote *):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
+body.refined-layout-enabled.rl-read-tables .markdown-preview-view.markdown-rendered table:not(.callout *):not(.el-blockquote *):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
 body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout, .callout-content) table:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
-body.refined-layout-enabled.rl-read-callouts .markdown-rendered :is(.callout, .callout-content) table:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
+body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered :is(.callout, .callout-content) table:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
 body.refined-layout-enabled.rl-edit-blockquotes .markdown-source-view.mod-cm6 blockquote table:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
-body.refined-layout-enabled.rl-read-blockquotes .markdown-rendered .el-blockquote table:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-read-blockquotes .markdown-preview-view.markdown-rendered .el-blockquote table:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   overflow: hidden !important;
   border-collapse: separate !important;
   border-spacing: 0 !important;
@@ -1834,7 +1834,7 @@ body.refined-layout-enabled.rl-edit-tables .markdown-source-view.mod-cm6 .cm-con
   border-radius: var(--rl-edit-table-radius-px) !important;
 }
 
-body.refined-layout-enabled.rl-read-tables .markdown-rendered table:not(.callout *):not(.el-blockquote *):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-read-tables .markdown-preview-view.markdown-rendered table:not(.callout *):not(.el-blockquote *):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   border: var(--rl-read-table-outer-border-px) solid var(--background-modifier-border) !important;
   border-radius: var(--rl-read-table-radius-px) !important;
 }
@@ -1846,7 +1846,7 @@ body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.
   border-radius: var(--rl-edit-callout-table-radius-px) !important;
 }
 
-body.refined-layout-enabled.rl-read-callouts .markdown-rendered :is(.callout, .callout-content) table:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered :is(.callout, .callout-content) table:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   margin-top: var(--rl-read-callout-table-spacing-top-px) !important;
   margin-bottom: var(--rl-read-callout-table-spacing-bottom-px) !important;
   border: var(--rl-read-callout-table-outer-border-px) solid var(--background-modifier-border) !important;
@@ -1871,7 +1871,7 @@ body.refined-layout-enabled.rl-edit-blockquotes .markdown-source-view.mod-cm6 bl
   border-radius: var(--rl-edit-blockquote-table-radius-px) !important;
 }
 
-body.refined-layout-enabled.rl-read-blockquotes .markdown-rendered .el-blockquote table:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-read-blockquotes .markdown-preview-view.markdown-rendered .el-blockquote table:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   margin-top: var(--rl-read-blockquote-table-spacing-top-px) !important;
   margin-bottom: var(--rl-read-blockquote-table-spacing-bottom-px) !important;
   border: var(--rl-read-blockquote-table-outer-border-px) solid var(--background-modifier-border) !important;
@@ -1885,7 +1885,7 @@ body.refined-layout-enabled.rl-edit-tables .markdown-source-view.mod-cm6 .cm-con
   border-left: var(--rl-edit-table-inner-border-px) solid var(--background-modifier-border) !important;
 }
 
-body.refined-layout-enabled.rl-read-tables .markdown-rendered table:not(.callout *):not(.el-blockquote *):not(:where(.block-language-dataviewjs *)) :is(th, td):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-read-tables .markdown-preview-view.markdown-rendered table:not(.callout *):not(.el-blockquote *):not(:where(.block-language-dataviewjs *)) :is(th, td):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   padding: var(--rl-read-table-cell-padding-px) !important;
   border-right: var(--rl-read-table-inner-border-px) solid var(--background-modifier-border) !important;
   border-bottom: var(--rl-read-table-inner-border-px) solid var(--background-modifier-border) !important;
@@ -1899,7 +1899,7 @@ body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.
   border-left: var(--rl-edit-callout-table-inner-border-px) solid var(--background-modifier-border) !important;
 }
 
-body.refined-layout-enabled.rl-read-callouts .markdown-rendered :is(.callout, .callout-content) table:not(:where(.block-language-dataviewjs *)) :is(th, td):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered :is(.callout, .callout-content) table:not(:where(.block-language-dataviewjs *)) :is(th, td):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   padding: var(--rl-read-callout-table-cell-padding-px) !important;
   border-right: var(--rl-read-callout-table-inner-border-px) solid var(--background-modifier-border) !important;
   border-bottom: var(--rl-read-callout-table-inner-border-px) solid var(--background-modifier-border) !important;
@@ -1913,7 +1913,7 @@ body.refined-layout-enabled.rl-edit-blockquotes .markdown-source-view.mod-cm6 bl
   border-left: var(--rl-edit-blockquote-table-inner-border-px) solid var(--background-modifier-border) !important;
 }
 
-body.refined-layout-enabled.rl-read-blockquotes .markdown-rendered .el-blockquote table:not(:where(.block-language-dataviewjs *)) :is(th, td):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-read-blockquotes .markdown-preview-view.markdown-rendered .el-blockquote table:not(:where(.block-language-dataviewjs *)) :is(th, td):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   padding: var(--rl-read-blockquote-table-cell-padding-px) !important;
   border-right: var(--rl-read-blockquote-table-inner-border-px) solid var(--background-modifier-border) !important;
   border-bottom: var(--rl-read-blockquote-table-inner-border-px) solid var(--background-modifier-border) !important;
@@ -1923,18 +1923,18 @@ body.refined-layout-enabled.rl-read-blockquotes .markdown-rendered .el-blockquot
 /* All enabled table contexts share the same edge cleanup behavior. */
 :is(
   body.refined-layout-enabled.rl-edit-tables .markdown-source-view.mod-cm6 .cm-content table:not(.callout *):not(blockquote *),
-  body.refined-layout-enabled.rl-read-tables .markdown-rendered table:not(.callout *):not(.el-blockquote *):not(:where(.block-language-dataviewjs *)),
+  body.refined-layout-enabled.rl-read-tables .markdown-preview-view.markdown-rendered table:not(.callout *):not(.el-blockquote *):not(:where(.block-language-dataviewjs *)),
   body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout, .callout-content) table,
-  body.refined-layout-enabled.rl-read-callouts .markdown-rendered :is(.callout, .callout-content) table:not(:where(.block-language-dataviewjs *)),
+  body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered :is(.callout, .callout-content) table:not(:where(.block-language-dataviewjs *)),
   body.refined-layout-enabled.rl-edit-blockquotes .markdown-source-view.mod-cm6 blockquote table,
-  body.refined-layout-enabled.rl-read-blockquotes .markdown-rendered .el-blockquote table:not(:where(.block-language-dataviewjs *))
+  body.refined-layout-enabled.rl-read-blockquotes .markdown-preview-view.markdown-rendered .el-blockquote table:not(:where(.block-language-dataviewjs *))
 ) :is(td, th):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   border-top: none !important;
 }
 
 :is(
   body.refined-layout-enabled.rl-edit-tables .markdown-source-view.mod-cm6 .cm-content table:not(.callout *):not(blockquote *),
-  body.refined-layout-enabled.rl-read-tables .markdown-rendered table:not(.callout *):not(.el-blockquote *):not(:where(.block-language-dataviewjs *))
+  body.refined-layout-enabled.rl-read-tables .markdown-preview-view.markdown-rendered table:not(.callout *):not(.el-blockquote *):not(:where(.block-language-dataviewjs *))
 ) th:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   border-radius: 0 !important;
 }
@@ -1944,7 +1944,7 @@ body.refined-layout-enabled.rl-read-blockquotes .markdown-rendered .el-blockquot
    outer radius and the final data row radius intact. */
 :is(
   body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout, .callout-content) table,
-  body.refined-layout-enabled.rl-read-callouts .markdown-rendered :is(.callout, .callout-content) table:not(:where(.block-language-dataviewjs *))
+  body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered :is(.callout, .callout-content) table:not(:where(.block-language-dataviewjs *))
 ) :is(thead > tr:first-child, tbody > tr:first-child) > :is(th, td):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   border-bottom-left-radius: 0 !important;
   border-bottom-right-radius: 0 !important;
@@ -1954,29 +1954,29 @@ body.refined-layout-enabled.rl-read-blockquotes .markdown-rendered .el-blockquot
    preserving the table's two outer top corners. */
 :is(
   body.refined-layout-enabled.rl-edit-tables .markdown-source-view.mod-cm6 .cm-content table:not(.callout *):not(blockquote *),
-  body.refined-layout-enabled.rl-read-tables .markdown-rendered table:not(.callout *):not(.el-blockquote *):not(:where(.block-language-dataviewjs *))
+  body.refined-layout-enabled.rl-read-tables .markdown-preview-view.markdown-rendered table:not(.callout *):not(.el-blockquote *):not(:where(.block-language-dataviewjs *))
 ) :is(thead, tbody) > tr:first-child > :is(th, td):last-child:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
 :is(
   body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout, .callout-content) table,
-  body.refined-layout-enabled.rl-read-callouts .markdown-rendered :is(.callout, .callout-content) table:not(:where(.block-language-dataviewjs *))
+  body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered :is(.callout, .callout-content) table:not(:where(.block-language-dataviewjs *))
 ) :is(thead > tr:first-child, tbody:only-child > tr:first-child) > :is(th, td):first-child:not(:last-child):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   border-top-right-radius: 0 !important;
 }
 
 :is(
   body.refined-layout-enabled.rl-edit-tables .markdown-source-view.mod-cm6 .cm-content table:not(.callout *):not(blockquote *),
-  body.refined-layout-enabled.rl-read-tables .markdown-rendered table:not(.callout *):not(.el-blockquote *):not(:where(.block-language-dataviewjs *))
+  body.refined-layout-enabled.rl-read-tables .markdown-preview-view.markdown-rendered table:not(.callout *):not(.el-blockquote *):not(:where(.block-language-dataviewjs *))
 ) :is(thead, tbody) > tr:first-child > :is(th, td):first-child:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
 :is(
   body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout, .callout-content) table,
-  body.refined-layout-enabled.rl-read-callouts .markdown-rendered :is(.callout, .callout-content) table:not(:where(.block-language-dataviewjs *))
+  body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered :is(.callout, .callout-content) table:not(:where(.block-language-dataviewjs *))
 ) :is(thead > tr:first-child, tbody:only-child > tr:first-child) > :is(th, td):last-child:not(:first-child):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   border-top-left-radius: 0 !important;
 }
 
 :is(
   body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout, .callout-content) table,
-  body.refined-layout-enabled.rl-read-callouts .markdown-rendered :is(.callout, .callout-content) table:not(:where(.block-language-dataviewjs *))
+  body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered :is(.callout, .callout-content) table:not(:where(.block-language-dataviewjs *))
 ) :is(thead > tr:first-child, tbody:only-child > tr:first-child) > :is(th, td):not(:first-child):not(:last-child):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   border-top-left-radius: 0 !important;
   border-top-right-radius: 0 !important;
@@ -1984,22 +1984,22 @@ body.refined-layout-enabled.rl-read-blockquotes .markdown-rendered .el-blockquot
 
 :is(
   body.refined-layout-enabled.rl-edit-tables .markdown-source-view.mod-cm6 .cm-content table:not(.callout *):not(blockquote *),
-  body.refined-layout-enabled.rl-read-tables .markdown-rendered table:not(.callout *):not(.el-blockquote *):not(:where(.block-language-dataviewjs *)),
+  body.refined-layout-enabled.rl-read-tables .markdown-preview-view.markdown-rendered table:not(.callout *):not(.el-blockquote *):not(:where(.block-language-dataviewjs *)),
   body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout, .callout-content) table,
-  body.refined-layout-enabled.rl-read-callouts .markdown-rendered :is(.callout, .callout-content) table:not(:where(.block-language-dataviewjs *)),
+  body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered :is(.callout, .callout-content) table:not(:where(.block-language-dataviewjs *)),
   body.refined-layout-enabled.rl-edit-blockquotes .markdown-source-view.mod-cm6 blockquote table,
-  body.refined-layout-enabled.rl-read-blockquotes .markdown-rendered .el-blockquote table:not(:where(.block-language-dataviewjs *))
+  body.refined-layout-enabled.rl-read-blockquotes .markdown-preview-view.markdown-rendered .el-blockquote table:not(:where(.block-language-dataviewjs *))
 ) :is(th, td):first-child:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   border-left: none !important;
 }
 
 :is(
   body.refined-layout-enabled.rl-edit-tables .markdown-source-view.mod-cm6 .cm-content table:not(.callout *):not(blockquote *),
-  body.refined-layout-enabled.rl-read-tables .markdown-rendered table:not(.callout *):not(.el-blockquote *):not(:where(.block-language-dataviewjs *)),
+  body.refined-layout-enabled.rl-read-tables .markdown-preview-view.markdown-rendered table:not(.callout *):not(.el-blockquote *):not(:where(.block-language-dataviewjs *)),
   body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout, .callout-content) table,
-  body.refined-layout-enabled.rl-read-callouts .markdown-rendered :is(.callout, .callout-content) table:not(:where(.block-language-dataviewjs *)),
+  body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered :is(.callout, .callout-content) table:not(:where(.block-language-dataviewjs *)),
   body.refined-layout-enabled.rl-edit-blockquotes .markdown-source-view.mod-cm6 blockquote table,
-  body.refined-layout-enabled.rl-read-blockquotes .markdown-rendered .el-blockquote table:not(:where(.block-language-dataviewjs *))
+  body.refined-layout-enabled.rl-read-blockquotes .markdown-preview-view.markdown-rendered .el-blockquote table:not(:where(.block-language-dataviewjs *))
 ) :is(th, td):last-child:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   border-right: none !important;
   border-left: none !important;
@@ -2007,19 +2007,19 @@ body.refined-layout-enabled.rl-read-blockquotes .markdown-rendered .el-blockquot
 
 :is(
   body.refined-layout-enabled.rl-edit-tables .markdown-source-view.mod-cm6 .cm-content table:not(.callout *):not(blockquote *),
-  body.refined-layout-enabled.rl-read-tables .markdown-rendered table:not(.callout *):not(.el-blockquote *):not(:where(.block-language-dataviewjs *)),
+  body.refined-layout-enabled.rl-read-tables .markdown-preview-view.markdown-rendered table:not(.callout *):not(.el-blockquote *):not(:where(.block-language-dataviewjs *)),
   body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout, .callout-content) table,
-  body.refined-layout-enabled.rl-read-callouts .markdown-rendered :is(.callout, .callout-content) table:not(:where(.block-language-dataviewjs *)),
+  body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered :is(.callout, .callout-content) table:not(:where(.block-language-dataviewjs *)),
   body.refined-layout-enabled.rl-edit-blockquotes .markdown-source-view.mod-cm6 blockquote table,
-  body.refined-layout-enabled.rl-read-blockquotes .markdown-rendered .el-blockquote table:not(:where(.block-language-dataviewjs *))
+  body.refined-layout-enabled.rl-read-blockquotes .markdown-preview-view.markdown-rendered .el-blockquote table:not(:where(.block-language-dataviewjs *))
 ) tbody tr:last-child :is(th, td):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
 :is(
   body.refined-layout-enabled.rl-edit-tables .markdown-source-view.mod-cm6 .cm-content table:not(.callout *):not(blockquote *),
-  body.refined-layout-enabled.rl-read-tables .markdown-rendered table:not(.callout *):not(.el-blockquote *):not(:where(.block-language-dataviewjs *)),
+  body.refined-layout-enabled.rl-read-tables .markdown-preview-view.markdown-rendered table:not(.callout *):not(.el-blockquote *):not(:where(.block-language-dataviewjs *)),
   body.refined-layout-enabled.rl-edit-callouts .markdown-source-view.mod-cm6 :is(.callout, .callout-content) table,
-  body.refined-layout-enabled.rl-read-callouts .markdown-rendered :is(.callout, .callout-content) table:not(:where(.block-language-dataviewjs *)),
+  body.refined-layout-enabled.rl-read-callouts .markdown-preview-view.markdown-rendered :is(.callout, .callout-content) table:not(:where(.block-language-dataviewjs *)),
   body.refined-layout-enabled.rl-edit-blockquotes .markdown-source-view.mod-cm6 blockquote table,
-  body.refined-layout-enabled.rl-read-blockquotes .markdown-rendered .el-blockquote table:not(:where(.block-language-dataviewjs *))
+  body.refined-layout-enabled.rl-read-blockquotes .markdown-preview-view.markdown-rendered .el-blockquote table:not(:where(.block-language-dataviewjs *))
 ) thead:only-child tr :is(th, td):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   border-bottom: none !important;
 }
@@ -2029,7 +2029,7 @@ body.refined-layout-enabled.rl-edit-tables .markdown-source-view.mod-cm6 .cm-emb
   padding-bottom: var(--rl-edit-table-spacing-bottom-px) !important;
 }
 
-body.refined-layout-enabled.rl-read-tables .markdown-rendered .el-table > table:not(.callout *):not(.el-blockquote *):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-read-tables .markdown-preview-view.markdown-rendered .el-table > table:not(.callout *):not(.el-blockquote *):not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   margin-top: var(--rl-read-table-spacing-top-px) !important;
   margin-bottom: var(--rl-read-table-spacing-bottom-px) !important;
 }
@@ -2236,7 +2236,7 @@ body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .markdown-pr
   margin-top: var(--rl-read-heading-gap-body-code-em) !important;
 }
 
-body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .markdown-preview-section > :is(.el-h1, .el-h2, .el-h3, .el-h4, .el-h5, .el-h6) + .el-table:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-read-heading-gaps .markdown-preview-view.markdown-rendered .markdown-preview-section > :is(.el-h1, .el-h2, .el-h3, .el-h4, .el-h5, .el-h6) + .el-table:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   margin-top: var(--rl-read-heading-gap-body-table-em) !important;
 }
 
@@ -2281,7 +2281,7 @@ body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .callout-con
   margin-top: var(--rl-read-heading-gap-callout-code-px) !important;
 }
 
-body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .callout-content > :is(h1, h2, h3, h4, h5, h6) + table:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-read-heading-gaps .markdown-preview-view.markdown-rendered .callout-content > :is(h1, h2, h3, h4, h5, h6) + table:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   margin-top: var(--rl-read-heading-gap-callout-table-px) !important;
 }
 
@@ -2319,10 +2319,10 @@ body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .el-blockquo
   margin-top: var(--rl-read-heading-gap-blockquote-code-px) !important;
 }
 
-body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .el-blockquote > :is(h1, h2, h3, h4, h5, h6) + table:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
-body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .el-blockquote > :is(h1, h2, h3, h4, h5, h6) + :is(.table-wrapper, .el-table) > table:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
-body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .el-blockquote > blockquote > :is(h1, h2, h3, h4, h5, h6) + table:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
-body.refined-layout-enabled.rl-read-heading-gaps .markdown-rendered .el-blockquote > blockquote > :is(h1, h2, h3, h4, h5, h6) + :is(.table-wrapper, .el-table) > table:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
+body.refined-layout-enabled.rl-read-heading-gaps .markdown-preview-view.markdown-rendered .el-blockquote > :is(h1, h2, h3, h4, h5, h6) + table:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
+body.refined-layout-enabled.rl-read-heading-gaps .markdown-preview-view.markdown-rendered .el-blockquote > :is(h1, h2, h3, h4, h5, h6) + :is(.table-wrapper, .el-table) > table:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
+body.refined-layout-enabled.rl-read-heading-gaps .markdown-preview-view.markdown-rendered .el-blockquote > blockquote > :is(h1, h2, h3, h4, h5, h6) + table:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),
+body.refined-layout-enabled.rl-read-heading-gaps .markdown-preview-view.markdown-rendered .el-blockquote > blockquote > :is(h1, h2, h3, h4, h5, h6) + :is(.table-wrapper, .el-table) > table:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)) {
   margin-top: var(--rl-read-heading-gap-blockquote-table-px) !important;
 }
 
@@ -3459,4 +3459,54 @@ body.refined-layout-enabled.rl-read-code-blocks .markdown-rendered code[class*="
 
 .modal.rl-image-bg-modal .rl-image-bg-modal-footer {
   border-top: 1px solid var(--background-modifier-border);
+}
+
+@media (max-width: 480px) {
+  .modal.rl-image-bg-modal .rl-image-bg-preview-stage {
+    min-height: 110px;
+    max-height: 168px;
+    padding: 12px;
+  }
+
+  .modal.rl-image-bg-modal .rl-image-bg-preview-img {
+    max-height: 140px;
+  }
+
+  .modal.rl-image-bg-modal .rl-image-bg-swatches-row {
+    flex-wrap: wrap;
+  }
+}
+
+.modal-container.rl-image-bg-keyboard-container {
+  --rl-modal-keyboard-top: 12px;
+  --rl-modal-keyboard-inset: 0px;
+
+  box-sizing: border-box !important;
+  align-items: flex-start !important;
+  padding-top: var(--rl-modal-keyboard-top) !important;
+  padding-bottom: var(--rl-modal-keyboard-inset) !important;
+}
+
+.modal.rl-image-bg-modal.rl-image-bg-keyboard-open {
+  --rl-modal-max-height: 80vh;
+
+  display: flex !important;
+  flex-direction: column !important;
+  max-height: var(--rl-modal-max-height) !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  overflow: hidden !important;
+}
+
+.modal.rl-image-bg-modal.rl-image-bg-keyboard-open .modal-header,
+.modal.rl-image-bg-modal.rl-image-bg-keyboard-open .modal-title {
+  flex-shrink: 0;
+}
+
+.modal.rl-image-bg-modal.rl-image-bg-keyboard-open .modal-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 12px;
 }

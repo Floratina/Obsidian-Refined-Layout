@@ -1,8 +1,10 @@
 /* Refined Layout - generated file */
 "use strict";
+var __create = Object.create;
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
+var __getProtoOf = Object.getPrototypeOf;
 var __hasOwnProp = Object.prototype.hasOwnProperty;
 var __export = (target, all) => {
   for (var name in all)
@@ -16,6 +18,14 @@ var __copyProps = (to, from, except, desc) => {
   }
   return to;
 };
+var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+  // If the importer is in node compatibility mode or this is not an ESM
+  // file that has been converted to a CommonJS file using a Babel-
+  // compatible transform (i.e. "__esModule" has not been set), then set
+  // "default" to the CommonJS "module.exports" for node compatibility.
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+  mod
+));
 var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
 // src/main.ts
@@ -25,6 +35,68 @@ __export(main_exports, {
 });
 module.exports = __toCommonJS(main_exports);
 var import_obsidian7 = require("obsidian");
+var Obsidian2 = __toESM(require("obsidian"), 1);
+
+// src/settings-export.ts
+var BASENAME = "refined-layout-settings";
+var FILENAME = `${BASENAME}.json`;
+var MIME = "application/json";
+async function shareSettings(win, json) {
+  const nav = win.navigator;
+  if (!nav?.share || !nav.canShare || !win.File) return;
+  let files;
+  try {
+    files = [new win.File([json], FILENAME, { type: MIME })];
+    if (!nav.canShare({ files })) return;
+  } catch {
+    return;
+  }
+  try {
+    await nav.share({ files, title: FILENAME });
+    return "shared";
+  } catch (error) {
+    if (error && typeof error === "object" && "name" in error && error.name === "AbortError") return "cancelled";
+    return;
+  }
+}
+async function saveToVault(vault, json) {
+  let path = FILENAME;
+  for (let suffix = 2; vault.getAbstractFileByPath(path) || await vault.adapter?.exists?.(path); suffix++) {
+    path = `${BASENAME}-${suffix}.json`;
+  }
+  await vault.create(path, json);
+  return { status: "saved-to-vault", path };
+}
+async function exportSettingsFile(settings, vault, mobile, doc) {
+  try {
+    const json = JSON.stringify(settings, null, 2);
+    const win = doc.defaultView ?? window;
+    if (mobile) {
+      const status = await shareSettings(win, json);
+      if (status) return { status };
+      return await saveToVault(vault, json);
+    }
+    const blob = new win.Blob([json], { type: MIME });
+    const url = win.URL.createObjectURL(blob);
+    try {
+      const anchor = doc.body.createEl?.("a") ?? createEl("a");
+      try {
+        anchor.href = url;
+        anchor.download = FILENAME;
+        if (anchor.parentElement !== doc.body) doc.body.appendChild(anchor);
+        anchor.click();
+      } finally {
+        anchor.remove();
+      }
+    } finally {
+      win.setTimeout(() => win.URL.revokeObjectURL(url), 1e3);
+    }
+    return { status: "downloaded" };
+  } catch (error) {
+    console.error("[Refined Layout] Failed to export settings.", error);
+    return { status: "failed" };
+  }
+}
 
 // src/blank-line-navigation.ts
 var import_state = require("@codemirror/state");
@@ -931,10 +1003,16 @@ function parseImageHashHint(rawSrc) {
   if (!rawSrc) return null;
   const start = rawSrc.indexOf("#");
   if (start < 0) return null;
-  const hash = rawSrc.slice(start).toLowerCase();
-  if (hash === "#no-bg") return "off";
-  if (hash === "#light-bg") return "neutral-light-gray";
-  return null;
+  let hint = null;
+  for (const token of rawSrc.slice(start + 1).toLowerCase().split("#")) {
+    if (token === "no-bg") hint = "off";
+    else if (token === "light-bg") hint = "neutral-light-gray";
+    else if (token === "invert" && !hint) hint = "invert-dark";
+  }
+  return hint;
+}
+function isImageHashHintActive(hint, theme) {
+  return hint !== null && (hint !== "invert-dark" || theme === "dark");
 }
 function normalizeExternalImageUrl(rawSrc) {
   if (!/^https?:\/\//i.test(rawSrc)) return null;
@@ -965,8 +1043,9 @@ function resolveEffectiveImageBackground(params) {
   const { theme, moduleEnabled, settings, override, hashHint, analysisStatus, analysis } = params;
   if (!moduleEnabled) return NONE;
   if (override) return override.preset === "off" ? NONE : { state: "override", color: resolveSlotColor(override) };
-  if (hashHint === "off") return NONE;
-  if (hashHint === "neutral-light-gray") return { state: "override", color: NEUTRAL_LIGHT_GRAY_HEX };
+  if (isImageHashHintActive(hashHint, theme)) {
+    return hashHint === "neutral-light-gray" ? { state: "override", color: NEUTRAL_LIGHT_GRAY_HEX } : NONE;
+  }
   const slot = settings[theme];
   if (!settings.enabled || slot.preset === "off") return NONE;
   if (analysisStatus === "cors-blocked") {
@@ -1154,7 +1233,7 @@ var ImageBackgroundController = class {
     let effective = NONE;
     if (context?.moduleEnabled) {
       const { override, hashHint, settings, theme } = context;
-      const detect = !override && !hashHint && settings.enabled && settings[theme].preset !== "off";
+      const detect = !override && settings.enabled && settings[theme].preset !== "off" && !isImageHashHintActive(hashHint, theme);
       effective = resolveEffectiveImageBackground(detect ? { ...context, ...this.analyze(img) } : { ...context, analysisStatus: "pending" });
     }
     const state = effective.state === "none" || !effective.color ? null : effective.state;
@@ -1484,8 +1563,10 @@ var en = {
   "imageBg.statusDisabled": "Current: Automatic backdrop is disabled for this view or theme",
   "imageBg.statusCors": "Current: Cross-origin image (using fallback setting)",
   "imageBg.statusCorsOff": "Current: Cross-origin image (fallback is off)",
+  "imageBg.statusCorsOpaque": "Current: Cross-origin image (opaque format; fallback skipped)",
   "imageBg.statusOverride": "Current: Custom per-image override active",
   "imageBg.statusHashHint": "Current: Link tag hint active (#no-bg / #light-bg)",
+  "imageBg.statusInvert": "Current: Native dark-mode inversion (#invert) active; automatic backdrop skipped",
   "actions.save": "Save",
   "mermaid.group": "Responsive diagram widths",
   "mermaid.groupDesc": "Classify portrait and regular/landscape diagrams using the original diagram aspect ratio (viewBox on legacy Mermaid, or original width/height attributes on Obsidian 1.15+).",
@@ -1556,6 +1637,8 @@ var en = {
   "gap.contextCallout": "Spacing for a Callout immediately after a heading in {context}.",
   "unit.ratio": "\xD7",
   "notice.exported": "Refined Layout: Settings exported.",
+  "notice.exportedToVault": "Refined Layout: Settings saved to vault: {path}.",
+  "notice.exportFailed": "Refined Layout: Could not export settings.",
   "notice.imported": "Refined Layout: Settings imported.",
   "notice.resetAll": "Refined Layout: Settings for both views have been reset.",
   "notice.readFailed": "Refined Layout: Could not read the settings file.",
@@ -1802,8 +1885,10 @@ var translations = {
   "imageBg.statusDisabled": "\u5F53\u524D\u72B6\u6001\uFF1A\u5F53\u524D\u6A21\u5F0F\u6216\u4E3B\u9898\u672A\u542F\u7528\u81EA\u52A8\u57AB\u5E95",
   "imageBg.statusCors": "\u5F53\u524D\u72B6\u6001\uFF1A\u8DE8\u57DF\u5916\u94FE\u56FE\u7247\uFF08\u6B63\u6309\u56DE\u9000\u9009\u9879\u5904\u7406\uFF09",
   "imageBg.statusCorsOff": "\u5F53\u524D\u72B6\u6001\uFF1A\u8DE8\u57DF\u5916\u94FE\u56FE\u7247\uFF08\u56DE\u9000\u80CC\u666F\u5DF2\u5173\u95ED\uFF09",
+  "imageBg.statusCorsOpaque": "\u5F53\u524D\u72B6\u6001\uFF1A\u8DE8\u57DF\u5916\u94FE\u56FE\u7247\uFF08\u4E0D\u900F\u660E\u683C\u5F0F\uFF0C\u5DF2\u8DF3\u8FC7\u56DE\u9000\u57AB\u5E95\uFF09",
   "imageBg.statusOverride": "\u5F53\u524D\u72B6\u6001\uFF1A\u5DF2\u542F\u7528\u5355\u56FE\u81EA\u5B9A\u4E49\u80CC\u666F",
   "imageBg.statusHashHint": "\u5F53\u524D\u72B6\u6001\uFF1A\u53D7\u94FE\u63A5\u672B\u5C3E\u6807\u8BB0\u63A7\u5236\uFF08#no-bg / #light-bg\uFF09",
+  "imageBg.statusInvert": "\u5F53\u524D\u72B6\u6001\uFF1A\u6DF1\u8272\u6A21\u5F0F\u4E0B\u5DF2\u542F\u7528\u539F\u751F\u53CD\u8272\uFF08#invert\uFF09\uFF0C\u5DF2\u8DF3\u8FC7\u81EA\u52A8\u57AB\u5E95",
   "actions.save": "\u786E\u5B9A",
   "mermaid.group": "\u56FE\u8868\u81EA\u9002\u5E94\u4E0E\u5BBD\u5EA6\u89C4\u5219",
   "mermaid.groupDesc": "\u6309\u56FE\u8868\u539F\u59CB\u5BBD\u9AD8\u6BD4\u533A\u5206\u7EB5\u5411\u56FE\u548C\u666E\u901A/\u6A2A\u5411\u56FE\uFF08\u65E7\u7248\u8BFB\u53D6 viewBox\uFF0CObsidian 1.15+ \u8BFB\u53D6\u539F\u59CB\u5BBD\u9AD8\u5C5E\u6027\uFF09\u3002",
@@ -1874,6 +1959,8 @@ var translations = {
   "gap.contextCallout": "{context} \u5185\u6807\u9898\u540E\u7D27\u90BB Callout \u65F6\u7684\u95F4\u8DDD\u3002",
   "unit.ratio": "\u500D",
   "notice.exported": "Refined Layout\uFF1A\u914D\u7F6E\u5DF2\u5BFC\u51FA\u3002",
+  "notice.exportedToVault": "Refined Layout\uFF1A\u914D\u7F6E\u5DF2\u4FDD\u5B58\u5230\u5E93\u4E2D\uFF1A{path}\u3002",
+  "notice.exportFailed": "Refined Layout\uFF1A\u65E0\u6CD5\u5BFC\u51FA\u914D\u7F6E\u6587\u4EF6\u3002",
   "notice.imported": "Refined Layout\uFF1A\u914D\u7F6E\u5DF2\u5BFC\u5165\u3002",
   "notice.resetAll": "Refined Layout\uFF1A\u7F16\u8F91\u548C\u9605\u8BFB\u4E24\u5957\u914D\u7F6E\u5DF2\u6062\u590D\u9ED8\u8BA4\u503C\u3002",
   "notice.readFailed": "Refined Layout\uFF1A\u65E0\u6CD5\u8BFB\u53D6\u914D\u7F6E\u6587\u4EF6\u3002",
@@ -2120,8 +2207,10 @@ var translations2 = {
   "imageBg.statusDisabled": "\u76EE\u524D\u72C0\u614B\uFF1A\u76EE\u524D\u6A21\u5F0F\u6216\u4E3B\u984C\u672A\u555F\u7528\u81EA\u52D5\u588A\u5E95",
   "imageBg.statusCors": "\u76EE\u524D\u72C0\u614B\uFF1A\u8DE8\u7DB2\u57DF\u5916\u9023\u5716\u7247\uFF08\u4F9D\u56DE\u9000\u8A2D\u5B9A\u8655\u7406\u4E2D\uFF09",
   "imageBg.statusCorsOff": "\u76EE\u524D\u72C0\u614B\uFF1A\u8DE8\u7DB2\u57DF\u5916\u9023\u5716\u7247\uFF08\u56DE\u9000\u80CC\u666F\u5DF2\u95DC\u9589\uFF09",
+  "imageBg.statusCorsOpaque": "\u76EE\u524D\u72C0\u614B\uFF1A\u8DE8\u7DB2\u57DF\u5916\u9023\u5716\u7247\uFF08\u4E0D\u900F\u660E\u683C\u5F0F\uFF0C\u5DF2\u7565\u904E\u56DE\u9000\u588A\u5E95\uFF09",
   "imageBg.statusOverride": "\u76EE\u524D\u72C0\u614B\uFF1A\u5DF2\u555F\u7528\u55AE\u5716\u81EA\u8A02\u80CC\u666F",
   "imageBg.statusHashHint": "\u76EE\u524D\u72C0\u614B\uFF1A\u53D7\u9023\u7D50\u672B\u5C3E\u6A19\u8A18\u63A7\u5236\uFF08#no-bg / #light-bg\uFF09",
+  "imageBg.statusInvert": "\u76EE\u524D\u72C0\u614B\uFF1A\u6DF1\u8272\u6A21\u5F0F\u4E0B\u5DF2\u555F\u7528\u539F\u751F\u53CD\u8272\uFF08#invert\uFF09\uFF0C\u5DF2\u7565\u904E\u81EA\u52D5\u588A\u5E95",
   "actions.save": "\u78BA\u5B9A",
   "mermaid.group": "\u5716\u8868\u81EA\u9069\u61C9\u8207\u5BEC\u5EA6\u898F\u5247",
   "mermaid.groupDesc": "\u4F9D\u5716\u8868\u539F\u59CB\u5BEC\u9AD8\u6BD4\u5340\u5206\u76F4\u5411\u5716\u8207\u4E00\u822C\uFF0F\u6A6B\u5411\u5716\uFF08\u820A\u7248\u8B80\u53D6 viewBox\uFF0CObsidian 1.15+ \u8B80\u53D6\u539F\u59CB\u5BEC\u9AD8\u5C6C\u6027\uFF09\u3002",
@@ -2192,6 +2281,8 @@ var translations2 = {
   "gap.contextCallout": "{context}\u5167\u6A19\u984C\u5F8C\u7DCA\u9130 Callout \u6642\u7684\u9593\u8DDD\u3002",
   "unit.ratio": "\u500D",
   "notice.exported": "Refined Layout\uFF1A\u8A2D\u5B9A\u5DF2\u532F\u51FA\u3002",
+  "notice.exportedToVault": "Refined Layout\uFF1A\u8A2D\u5B9A\u5DF2\u5132\u5B58\u81F3\u4FDD\u7BA1\u5EAB\uFF1A{path}\u3002",
+  "notice.exportFailed": "Refined Layout\uFF1A\u7121\u6CD5\u532F\u51FA\u8A2D\u5B9A\u6A94\u3002",
   "notice.imported": "Refined Layout\uFF1A\u8A2D\u5B9A\u5DF2\u532F\u5165\u3002",
   "notice.resetAll": "Refined Layout\uFF1A\u7DE8\u8F2F\u8207\u95B1\u8B80\u5169\u5957\u8A2D\u5B9A\u5DF2\u9084\u539F\u70BA\u9810\u8A2D\u503C\u3002",
   "notice.readFailed": "Refined Layout\uFF1A\u7121\u6CD5\u8B80\u53D6\u8A2D\u5B9A\u6A94\u3002",
@@ -2438,8 +2529,10 @@ var translations3 = {
   "imageBg.statusDisabled": "\u73FE\u5728\u306E\u72B6\u614B\uFF1A\u3053\u306E\u30D3\u30E5\u30FC\u307E\u305F\u306F\u30C6\u30FC\u30DE\u3067\u306F\u81EA\u52D5\u80CC\u666F\u304C\u7121\u52B9",
   "imageBg.statusCors": "\u73FE\u5728\u306E\u72B6\u614B\uFF1A\u5916\u90E8\u753B\u50CF\uFF08CORS \u30D5\u30A9\u30FC\u30EB\u30D0\u30C3\u30AF\u8A2D\u5B9A\u3092\u9069\u7528\u4E2D\uFF09",
   "imageBg.statusCorsOff": "\u73FE\u5728\u306E\u72B6\u614B\uFF1A\u5916\u90E8\u753B\u50CF\uFF08CORS \u30D5\u30A9\u30FC\u30EB\u30D0\u30C3\u30AF\u306F\u7121\u52B9\uFF09",
+  "imageBg.statusCorsOpaque": "\u73FE\u5728\u306E\u72B6\u614B\uFF1A\u5916\u90E8\u753B\u50CF\uFF08\u4E0D\u900F\u904E\u5F62\u5F0F\u306E\u305F\u3081\u30D5\u30A9\u30FC\u30EB\u30D0\u30C3\u30AF\u3092\u30B9\u30AD\u30C3\u30D7\u4E2D\uFF09",
   "imageBg.statusOverride": "\u73FE\u5728\u306E\u72B6\u614B\uFF1A\u753B\u50CF\u3054\u3068\u306E\u500B\u5225\u80CC\u666F\u3092\u9069\u7528\u4E2D",
   "imageBg.statusHashHint": "\u73FE\u5728\u306E\u72B6\u614B\uFF1A\u30EA\u30F3\u30AF\u672B\u5C3E\u306E\u6307\u5B9A\uFF08#no-bg / #light-bg\uFF09\u3067\u5236\u5FA1\u4E2D",
+  "imageBg.statusInvert": "\u73FE\u5728\u306E\u72B6\u614B\uFF1A\u30C0\u30FC\u30AF\u30E2\u30FC\u30C9\u306E\u6A19\u6E96\u53CD\u8EE2\uFF08#invert\uFF09\u304C\u6709\u52B9\u306A\u305F\u3081\u3001\u81EA\u52D5\u80CC\u666F\u3092\u30B9\u30AD\u30C3\u30D7\u4E2D",
   "actions.save": "\u4FDD\u5B58",
   "mermaid.group": "\u56F3\u306E\u5E45\u306E\u81EA\u52D5\u8ABF\u6574",
   "mermaid.groupDesc": "\u56F3\u306E\u5143\u306E\u7E26\u6A2A\u6BD4\u306B\u57FA\u3065\u3044\u3066\u3001\u7E26\u9577\u306E\u56F3\u3068\u901A\u5E38\u30FB\u6A2A\u9577\u306E\u56F3\u3092\u533A\u5225\u3057\u307E\u3059\uFF08\u5F93\u6765\u7248\u306F viewBox\u3001Obsidian 1.15+ \u306F\u5143\u306E\u5E45\u30FB\u9AD8\u3055\u5C5E\u6027\u3092\u53C2\u7167\uFF09\u3002",
@@ -2510,6 +2603,8 @@ var translations3 = {
   "gap.contextCallout": "{context}\u5185\u306E\u898B\u51FA\u3057\u306E\u76F4\u5F8C\u306B Callout \u304C\u7D9A\u304F\u5834\u5408\u306E\u9593\u9694\u3002",
   "unit.ratio": "\u500D",
   "notice.exported": "Refined Layout\uFF1A\u8A2D\u5B9A\u3092\u30A8\u30AF\u30B9\u30DD\u30FC\u30C8\u3057\u307E\u3057\u305F\u3002",
+  "notice.exportedToVault": "Refined Layout\uFF1A\u8A2D\u5B9A\u3092\u4FDD\u7BA1\u5EAB\u306B\u4FDD\u5B58\u3057\u307E\u3057\u305F\uFF1A{path}\u3002",
+  "notice.exportFailed": "Refined Layout\uFF1A\u8A2D\u5B9A\u30D5\u30A1\u30A4\u30EB\u3092\u30A8\u30AF\u30B9\u30DD\u30FC\u30C8\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
   "notice.imported": "Refined Layout\uFF1A\u8A2D\u5B9A\u3092\u30A4\u30F3\u30DD\u30FC\u30C8\u3057\u307E\u3057\u305F\u3002",
   "notice.resetAll": "Refined Layout\uFF1A\u4E21\u30D3\u30E5\u30FC\u306E\u8A2D\u5B9A\u3092\u521D\u671F\u5024\u306B\u623B\u3057\u307E\u3057\u305F\u3002",
   "notice.readFailed": "Refined Layout\uFF1A\u8A2D\u5B9A\u30D5\u30A1\u30A4\u30EB\u3092\u8AAD\u307F\u53D6\u308C\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
@@ -2564,7 +2659,181 @@ function getTranslator(preference = "auto") {
 }
 
 // src/image-background-modal.ts
+var Obsidian = __toESM(require("obsidian"), 1);
 var import_obsidian2 = require("obsidian");
+
+// src/modal-keyboard-avoidance.ts
+var KEYBOARD_THRESHOLD = 80;
+var WIDTH_THRESHOLD = 40;
+var INSET = "--rl-modal-keyboard-inset";
+var TOP_INSET = "--rl-modal-keyboard-top";
+var MAX_HEIGHT = "--rl-modal-max-height";
+var CONTAINER_CLASS = "rl-image-bg-keyboard-container";
+var OPEN_CLASS = "rl-image-bg-keyboard-open";
+function computeModalKeyboardLayout({
+  baselineHeight,
+  innerHeight,
+  visualViewport,
+  allowFallback = false,
+  verticalMarginPx = 24
+}) {
+  const viewportHeight = visualViewport?.height ?? innerHeight;
+  const offsetTop = visualViewport?.offsetTop ?? 0;
+  const overlayInset = Math.max(0, Math.round(innerHeight - viewportHeight - offsetTop));
+  const overlay = overlayInset >= KEYBOARD_THRESHOLD;
+  const visibleHeight = Math.round(overlay ? viewportHeight : Math.min(innerHeight, viewportHeight));
+  let keyboardInsetPx = overlay ? overlayInset : 0;
+  let availableHeight = visibleHeight;
+  const fallback = !overlay && baselineHeight - visibleHeight < KEYBOARD_THRESHOLD;
+  if (fallback) {
+    if (!allowFallback) return null;
+    keyboardInsetPx = Math.round(Math.min(Math.max(visibleHeight * 0.44, 220), Math.max(220, visibleHeight - 220)));
+    availableHeight -= keyboardInsetPx;
+  }
+  return {
+    keyboardInsetPx,
+    topInsetPx: Math.round(verticalMarginPx / 2) + Math.max(0, Math.round(offsetTop)),
+    maxHeightPx: Math.max(180, Math.round(availableHeight - verticalMarginPx)),
+    fallback
+  };
+}
+function computeModalScrollTop(scrollTop, viewport, target) {
+  const margin = Math.min(12, Math.max(0, (viewport.bottom - viewport.top - (target.bottom - target.top)) / 2));
+  const above = target.top - viewport.top - margin;
+  const below = target.bottom - viewport.bottom + margin;
+  return Math.max(0, scrollTop + (above < 0 ? above : Math.max(0, below)));
+}
+function attachModalKeyboardAvoidance({
+  mobile,
+  modalEl,
+  scrollEl,
+  inputs,
+  verticalMarginPx
+}) {
+  if (!mobile) return () => {
+  };
+  const win = modalEl.ownerDocument.defaultView;
+  const container = modalEl.closest(".modal-container") ?? modalEl.parentElement;
+  if (!win || !container) return () => {
+  };
+  const fields = inputs ?? Array.from(modalEl.querySelectorAll('input[type="text"], input:not([type]), textarea'));
+  const viewport = win.visualViewport;
+  let baselineWidth = win.innerWidth;
+  let baselineHeight = win.innerHeight;
+  let focused = null;
+  let open = false;
+  let allowFallback = false;
+  let fallbackTimer;
+  let blurTimer;
+  let frame;
+  const reset = () => {
+    container.classList.remove(CONTAINER_CLASS);
+    container.style.removeProperty(INSET);
+    container.style.removeProperty(TOP_INSET);
+    modalEl.classList.remove(OPEN_CLASS);
+    modalEl.style.removeProperty(MAX_HEIGHT);
+    open = false;
+  };
+  const reveal = () => {
+    frame = void 0;
+    if (!focused) return;
+    const bounds = scrollEl.getBoundingClientRect();
+    const row = focused.closest(".setting-item") ?? focused;
+    let target = row.getBoundingClientRect();
+    if (target.height > bounds.height) target = focused.getBoundingClientRect();
+    const next = computeModalScrollTop(scrollEl.scrollTop, bounds, target);
+    if (next !== scrollEl.scrollTop) scrollEl.scrollTop = next;
+  };
+  const update = () => {
+    const { innerWidth, innerHeight } = win;
+    if (Math.abs(innerWidth - baselineWidth) >= WIDTH_THRESHOLD || !focused && !open) {
+      win.clearTimeout(fallbackTimer);
+      allowFallback = false;
+      baselineWidth = innerWidth;
+      baselineHeight = innerHeight;
+      if (!focused && !open) return;
+    }
+    const layout = computeModalKeyboardLayout({
+      baselineHeight,
+      innerHeight,
+      visualViewport: win.visualViewport,
+      allowFallback,
+      verticalMarginPx
+    });
+    if (layout) {
+      if (!layout.fallback) {
+        win.clearTimeout(fallbackTimer);
+        allowFallback = false;
+      }
+      container.classList.add(CONTAINER_CLASS);
+      container.style.setProperty(INSET, `${layout.keyboardInsetPx}px`);
+      container.style.setProperty(TOP_INSET, `${layout.topInsetPx}px`);
+      modalEl.classList.add(OPEN_CLASS);
+      modalEl.style.setProperty(MAX_HEIGHT, `${layout.maxHeightPx}px`);
+      open = true;
+    } else if (open) {
+      reset();
+    }
+    if (focused && frame === void 0) frame = win.requestAnimationFrame(reveal);
+  };
+  const focus = (field) => {
+    win.clearTimeout(blurTimer);
+    win.clearTimeout(fallbackTimer);
+    focused = field;
+    fallbackTimer = win.setTimeout(() => {
+      allowFallback = true;
+      update();
+    }, 220);
+    update();
+  };
+  const onFocus = (event) => focus(event.currentTarget);
+  const onBlur = () => {
+    win.clearTimeout(fallbackTimer);
+    win.clearTimeout(blurTimer);
+    blurTimer = win.setTimeout(() => {
+      focused = null;
+      allowFallback = false;
+      update();
+    }, 120);
+  };
+  for (const field of fields) {
+    field.addEventListener("focus", onFocus);
+    field.addEventListener("blur", onBlur);
+    if (field === modalEl.ownerDocument.activeElement) focus(field);
+  }
+  win.addEventListener("resize", update);
+  viewport?.addEventListener("resize", update);
+  viewport?.addEventListener("scroll", update);
+  return () => {
+    win.clearTimeout(fallbackTimer);
+    win.clearTimeout(blurTimer);
+    if (frame !== void 0) win.cancelAnimationFrame(frame);
+    win.removeEventListener("resize", update);
+    viewport?.removeEventListener("resize", update);
+    viewport?.removeEventListener("scroll", update);
+    for (const field of fields) {
+      field.removeEventListener("focus", onFocus);
+      field.removeEventListener("blur", onBlur);
+    }
+    reset();
+  };
+}
+
+// src/image-background-modal.ts
+function resolveImageBackgroundStatusKey(info, moduleEnabled, bgSettings) {
+  if (!moduleEnabled) return "imageBg.statusDisabled";
+  if (info.override !== null) return "imageBg.statusOverride";
+  if (isImageHashHintActive(info.hashHint, info.theme)) {
+    return info.hashHint === "invert-dark" ? "imageBg.statusInvert" : "imageBg.statusHashHint";
+  }
+  if (!bgSettings.enabled || bgSettings[info.theme].preset === "off") return "imageBg.statusDisabled";
+  if (info.analysisStatus === "pending") return "imageBg.statusPending";
+  if (info.analysisStatus === "cors-blocked") {
+    if (bgSettings.corsFallback.preset === "off") return "imageBg.statusCorsOff";
+    return info.effective.state === "cors" ? "imageBg.statusCors" : "imageBg.statusCorsOpaque";
+  }
+  return info.effective.state === "detected" ? "imageBg.statusAutoDetected" : "imageBg.statusAutoNone";
+}
 var SWATCH_COLORS = ["#dcdfe4", "#f2f3f5", "#cbd1da", "#eae4d9", "#2b2f36"];
 var ImageBackgroundOverrideModal = class extends import_obsidian2.Modal {
   constructor(app, plugin, img) {
@@ -2593,7 +2862,9 @@ var ImageBackgroundOverrideModal = class extends import_obsidian2.Modal {
       attr: { src: info.previewSrc, alt: info.label }
     });
     const bgSettings = this.plugin.getImageBackground(info.mode);
-    const statusText = info.override !== null ? t("imageBg.statusOverride") : info.hashHint !== null ? t("imageBg.statusHashHint") : !this.plugin.settings[info.mode].modules.images || !bgSettings.enabled || bgSettings[info.theme].preset === "off" ? t("imageBg.statusDisabled") : info.analysisStatus === "pending" ? t("imageBg.statusPending") : info.analysisStatus === "cors-blocked" ? t(bgSettings.corsFallback.preset === "off" ? "imageBg.statusCorsOff" : "imageBg.statusCors") : info.effective.state === "detected" ? t("imageBg.statusAutoDetected") : t("imageBg.statusAutoNone");
+    const statusText = t(
+      resolveImageBackgroundStatusKey(info, this.plugin.settings[info.mode].modules.images, bgSettings)
+    );
     previewSection.createDiv({ cls: "rl-image-bg-status", text: statusText });
     const updatePreview = () => {
       const effective = selectedPreset === "auto" ? resolveEffectiveImageBackground({
@@ -2698,8 +2969,17 @@ var ImageBackgroundOverrideModal = class extends import_obsidian2.Modal {
       }
       this.close();
     }));
+    const isMobile = (Obsidian.Platform?.isMobile ?? false) || this.modalEl.ownerDocument.body.classList.contains("is-mobile");
+    this.detachKeyboardAvoidance = attachModalKeyboardAvoidance({
+      mobile: isMobile,
+      modalEl: this.modalEl,
+      scrollEl: this.contentEl,
+      inputs: hexInputEl ? [hexInputEl] : void 0
+    });
   }
   onClose() {
+    this.detachKeyboardAvoidance?.();
+    this.detachKeyboardAvoidance = void 0;
     this.contentEl.empty();
   }
 };
@@ -5257,6 +5537,20 @@ function followsBreak(node) {
   const previous = previousContent(node);
   return previous?.nodeType === Node.ELEMENT_NODE && previous.matches(`br, span.${BLANK_CLASS}`);
 }
+function ownWrite(record, writes) {
+  if (!writes.size || record.type !== "childList") return false;
+  const { addedNodes, removedNodes, target } = record;
+  const child = writes.get(target);
+  if (child && addedNodes.length + removedNodes.length === 1) {
+    return (child.wrapping ? addedNodes : removedNodes)[0] === child.br;
+  }
+  if (addedNodes.length !== 1 || removedNodes.length !== 1) return false;
+  const added = addedNodes[0];
+  const removed = removedNodes[0];
+  const wrap = writes.get(added);
+  const unwrap2 = writes.get(removed);
+  return wrap?.wrapping === true && wrap.br === removed || unwrap2?.wrapping === false && unwrap2.br === added;
+}
 function unwrap(element) {
   element.replaceWith(...Array.from(element.childNodes));
 }
@@ -5270,41 +5564,56 @@ var TableTypography = class {
   }
   attachDocument(doc) {
     if (this.observers.has(doc)) return;
+    const writes = /* @__PURE__ */ new Map();
     const observer = new MutationObserver((records) => {
-      const tables = /* @__PURE__ */ new Set();
+      const dirty = /* @__PURE__ */ new Map();
       for (const record of records) {
-        const target = record.type === "characterData" ? record.target.parentElement : record.target;
-        const table = target?.closest("table");
-        if (table) tables.add(table);
-        if (record.type !== "childList") continue;
+        if (ownWrite(record, writes)) continue;
         for (const node of record.addedNodes) {
           if (node.nodeType !== Node.ELEMENT_NODE) continue;
           const element = node;
-          if (element.matches("table")) tables.add(element);
-          for (const nested of element.querySelectorAll("table")) tables.add(nested);
+          if (element.matches("table")) dirty.set(element, null);
+          if (element.childElementCount) {
+            for (const nested of element.querySelectorAll("table")) dirty.set(nested, null);
+          }
         }
+        const target = record.type === "characterData" ? record.target.parentElement : record.target;
+        const table = target?.closest("table");
+        if (!target || !table || dirty.get(table) === null) continue;
+        const editor = target.closest(".cm-editor");
+        if (editor && table.contains(editor)) continue;
+        const cell = target.closest("th, td");
+        if (!cell || !table.contains(cell)) {
+          dirty.set(table, null);
+          continue;
+        }
+        const cells = dirty.get(table) ?? /* @__PURE__ */ new Set();
+        cells.add(cell);
+        dirty.set(table, cells);
       }
-      for (const table of tables) {
-        if (table.isConnected) this.updateTable(table);
+      writes.clear();
+      for (const [table, cells] of dirty) {
+        if (doc.body.contains(table)) this.updateTable(table, writes, cells);
       }
     });
     observer.observe(doc.body, { childList: true, subtree: true, characterData: true });
-    this.observers.set(doc, observer);
-    this.refresh(doc);
+    this.observers.set(doc, { observer, writes });
+    for (const table of doc.querySelectorAll("table")) this.updateTable(table, writes, null);
   }
   refresh(doc) {
     if (!doc) {
       for (const attached of this.observers.keys()) this.refresh(attached);
       return;
     }
-    if (!this.observers.has(doc)) return;
-    for (const table of doc.querySelectorAll("table")) this.updateTable(table);
+    const state = this.observers.get(doc);
+    if (!state) return;
+    for (const table of doc.querySelectorAll("table")) this.updateTable(table, state.writes);
   }
   stop() {
     for (const doc of this.observers.keys()) this.detachDocument(doc);
   }
   detachDocument(doc) {
-    const observer = this.observers.get(doc);
+    const observer = this.observers.get(doc)?.observer;
     if (!observer) return;
     observer.disconnect();
     this.observers.delete(doc);
@@ -5313,24 +5622,37 @@ var TableTypography = class {
     }
     for (const blank of doc.querySelectorAll(`span.${BLANK_CLASS}`)) unwrap(blank);
   }
-  updateTable(table) {
+  // undefined: settings refresh; null: new or restructured table; set: local edits.
+  updateTable(table, writes, cells) {
     const mode = table.closest(".markdown-source-view.mod-cm6") ? "edit" : table.closest(".markdown-preview-view.markdown-rendered") ? "read" : null;
     const context = table.closest(".callout, .cm-callout") ? "callout" : table.closest("blockquote, .el-blockquote") ? "blockquote" : null;
     const module2 = context === "callout" ? "callouts" : context === "blockquote" ? "blockquotes" : "tables";
     const enabled = mode !== null && !table.closest(EXCLUDED3) && this.getSettings()[mode].modules[module2];
-    const blanks = Array.from(table.querySelectorAll(`span.${BLANK_CLASS}`)).filter((blank) => blank.closest("table") === table);
-    if (!enabled) {
-      table.removeAttribute(TABLE_ATTRIBUTE);
-      for (const blank of blanks) unwrap(blank);
+    const expected = enabled ? `${mode}-${context ? `${context}-table` : "table"}` : null;
+    if (table.getAttribute(TABLE_ATTRIBUTE) !== expected) {
+      if (expected === null) table.removeAttribute(TABLE_ATTRIBUTE);
+      else table.setAttribute(TABLE_ATTRIBUTE, expected);
+    } else if (cells === void 0) {
+      return;
+    } else if (cells) {
+      for (const cell of cells) this.updateContent(table, cell, enabled, writes);
       return;
     }
-    table.setAttribute(TABLE_ATTRIBUTE, `${mode}-${context ? `${context}-table` : "table"}`);
-    for (const blank of blanks) {
-      if (!followsBreak(blank) || !this.isRenderedContent(table, blank)) unwrap(blank);
+    this.updateContent(table, table, enabled, writes);
+  }
+  updateContent(table, root, enabled, writes) {
+    for (const blank of root.querySelectorAll(`span.${BLANK_CLASS}`)) {
+      if (blank.closest("table") !== table) continue;
+      if (enabled && followsBreak(blank) && this.isRenderedContent(table, blank)) continue;
+      const br = blank.firstChild;
+      if (br && br === blank.lastChild && br.nodeName === "BR") writes.set(blank, { br, wrapping: false });
+      unwrap(blank);
     }
-    for (const br of table.querySelectorAll("br")) {
+    if (!enabled) return;
+    for (const br of root.querySelectorAll("br")) {
       if (br.parentElement?.classList.contains(BLANK_CLASS) || !this.isRenderedContent(table, br) || !followsBreak(br)) continue;
       const blank = br.ownerDocument.defaultView?.createSpan?.({ cls: BLANK_CLASS }) ?? createSpan({ cls: BLANK_CLASS });
+      writes.set(blank, { br, wrapping: true });
       br.replaceWith(blank);
       blank.appendChild(br);
     }
@@ -6083,19 +6405,23 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
     this.applyAndScheduleSave("all");
     new import_obsidian7.Notice(getTranslator(language)("notice.resetAll"));
   }
-  exportSettings(ownerDoc) {
-    const doc = ownerDoc ?? document;
-    const win = doc.defaultView ?? window;
-    const blob = new Blob([JSON.stringify(this.settings, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const anchor = doc.body.createEl?.("a") ?? createEl("a");
-    anchor.href = url;
-    anchor.download = "refined-layout-settings.json";
-    if (anchor.parentElement !== doc.body) doc.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    win.setTimeout(() => URL.revokeObjectURL(url), 0);
-    new import_obsidian7.Notice(getTranslator(this.settings.language)("notice.exported"));
+  async exportSettings(ownerDoc) {
+    const { Platform: Platform2 } = Obsidian2;
+    const result = await exportSettingsFile(this.settings, this.app.vault, Platform2?.isMobile ?? false, ownerDoc ?? document);
+    const t = getTranslator(this.settings.language);
+    switch (result.status) {
+      case "cancelled":
+        return;
+      case "saved-to-vault":
+        new import_obsidian7.Notice(t("notice.exportedToVault", { path: result.path }));
+        return;
+      case "failed":
+        new import_obsidian7.Notice(t("notice.exportFailed"));
+        return;
+      case "downloaded":
+      case "shared":
+        new import_obsidian7.Notice(t("notice.exported"));
+    }
   }
   async importSettings(file) {
     let json;

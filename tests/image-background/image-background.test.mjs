@@ -7,6 +7,7 @@ const bundle = await build({
   stdin: {
     contents: `export * from "./src/settings";
       export * from "./src/image-background";
+      export { resolveImageBackgroundStatusKey } from "./src/image-background-modal";
       export { ImageContextMenu } from "./src/image-context-menu";
       export { default as LayoutPlugin } from "./src/main";`,
     resolveDir: fileURLToPath(new URL("../../", import.meta.url)),
@@ -19,6 +20,7 @@ const bundle = await build({
     setup(builder) {
       builder.onResolve({ filter: /^obsidian$/ }, () => ({ path: "obsidian", namespace: "host" }));
       builder.onLoad({ filter: /.*/, namespace: "host" }, () => ({ contents: `
+        export const Platform = { isMobile: false };
         export class Plugin {
           constructor(app) { this.app = app; }
           registerEditorExtension() {}
@@ -43,9 +45,9 @@ const bundle = await build({
 });
 const {
   analyzeRgbaPixels, resolveEffectiveImageBackground, resolveSlotColor, isOpaqueOnlyImageUrl,
-  parseImageHashHint, normalizeExternalImageUrl, hashDataUri, normalizeHexColor,
+  parseImageHashHint, isImageHashHintActive, normalizeExternalImageUrl, hashDataUri, normalizeHexColor,
   DEFAULT_SETTINGS, mergeSettings, parseSettingsJson,
-  matchVaultPathFromResourceUrl, resolveLightboxMode,
+  matchVaultPathFromResourceUrl, resolveLightboxMode, resolveImageBackgroundStatusKey,
   cacheKeyForImageUrl, ImageBackgroundController, ImageContextMenu, LayoutPlugin,
 } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString("base64")}`);
 
@@ -54,6 +56,7 @@ test("Lightbox resolves encoded and raw Windows vault URLs without changing the 
   const path = "附件/My Photo.PNG";
   const src = `app://vault/d:/文件/Obsidian Vault/Floratina/${path}`;
   assert.equal(matchVaultPathFromResourceUrl(`${encodeURI(src)}?t=123#no-bg`, root), path);
+  assert.equal(matchVaultPathFromResourceUrl(`${encodeURI(src)}?t=123#center#invert`, root), path);
   assert.equal(matchVaultPathFromResourceUrl(src, `${encodeURI(root)}/?t=1#root`), path);
   assert.equal(matchVaultPathFromResourceUrl("d:\\文件\\Obsidian Vault\\Floratina\\附件\\My Photo.PNG", "D:/文件/Obsidian Vault/Floratina/"), path);
   assert.equal(matchVaultPathFromResourceUrl(`${root}-copy/${path}`, root), null);
@@ -115,9 +118,63 @@ const custom = { preset: "custom", customColor: "#123abc" };
 const off = { preset: "off", customColor: "#abcdef" };
 const settings = { ...DEFAULT_SETTINGS.edit.imageBackground, light: custom };
 const none = { state: "none", color: null };
-const resolve = patch => resolveEffectiveImageBackground({
+const backgroundDefaults = {
   theme: "dark", moduleEnabled: true, settings, override: null, hashHint: null,
-  analysisStatus: "analyzed", analysis: dark, ...patch,
+  analysisStatus: "analyzed", analysis: dark,
+};
+const resolve = patch => resolveEffectiveImageBackground({ ...backgroundDefaults, ...patch });
+
+function modalStatus(patch) {
+  const params = { ...backgroundDefaults, ...patch };
+  const effective = resolveEffectiveImageBackground(params);
+  return resolveImageBackgroundStatusKey({ ...params, effective }, params.moduleEnabled, params.settings);
+}
+
+test("modal status prioritizes the module, per-image overrides and active tags over automatic settings", () => {
+  const invert = { hashHint: parseImageHashHint("#invert") };
+  const disabled = { ...settings, enabled: false };
+  const blocked = { ...invert, analysisStatus: "cors-blocked", analysis: null };
+  assert.equal(modalStatus({ moduleEnabled: false }), "imageBg.statusDisabled");
+  assert.equal(modalStatus({ ...blocked, moduleEnabled: false, override: custom }), "imageBg.statusDisabled");
+  for (const override of [custom, off]) {
+    assert.equal(modalStatus({ ...blocked, override, settings: disabled }), "imageBg.statusOverride");
+  }
+  assert.equal(modalStatus(blocked), "imageBg.statusInvert");
+  assert.equal(modalStatus({ ...invert, settings: disabled }), "imageBg.statusInvert");
+  assert.equal(modalStatus({ ...invert, settings: { ...settings, dark: off } }), "imageBg.statusInvert");
+  assert.equal(modalStatus({ ...invert, analysisStatus: "pending", analysis: null }), "imageBg.statusInvert");
+  for (const tag of ["#no-bg", "#light-bg", "#invert#no-bg", "#light-bg#invert"]) {
+    assert.equal(modalStatus({ hashHint: parseImageHashHint(tag), settings: disabled }), "imageBg.statusHashHint", tag);
+  }
+});
+
+test("modal status follows the current theme and resumes automatic detection for light-mode inversion", () => {
+  const image = { hashHint: parseImageHashHint("drawing.png#invert"), analysis: light };
+  assert.deepEqual(["dark", "light", "dark"].map(theme => modalStatus({ ...image, theme })), [
+    "imageBg.statusInvert", "imageBg.statusAutoDetected", "imageBg.statusInvert",
+  ]);
+  const pending = { analysisStatus: "pending", analysis: null };
+  for (const source of [{}, { ...image, theme: "light" }]) {
+    assert.equal(modalStatus(source), "imageBg.statusAutoDetected");
+    assert.equal(modalStatus({ ...source, analysis: pixels(black) }), "imageBg.statusAutoNone");
+    assert.equal(modalStatus({ ...source, ...pending }), "imageBg.statusPending");
+    assert.equal(modalStatus({ ...source, ...pending, settings: { ...settings, enabled: false } }), "imageBg.statusDisabled");
+    const theme = source.theme ?? "dark";
+    assert.equal(modalStatus({ ...source, settings: { ...settings, [theme]: off } }), "imageBg.statusDisabled");
+  }
+});
+
+test("modal status distinguishes applied, disabled and skipped CORS backgrounds", () => {
+  for (const source of [{}, { theme: "light", hashHint: parseImageHashHint("#invert") }]) {
+    const blocked = { ...source, analysisStatus: "cors-blocked", analysis: null };
+    for (const ext of ["png", "JPEG", "bmp"]) {
+      const rawSrc = `https://example.org/photo.${ext}?size=2${source.hashHint ? "#invert" : ""}`;
+      const params = { ...blocked, rawSrc };
+      assert.equal(modalStatus(params), ext === "png" ? "imageBg.statusCors" : "imageBg.statusCorsOpaque", rawSrc);
+      assert.equal(modalStatus({ ...params, settings: { ...settings, corsFallback: off } }), "imageBg.statusCorsOff", rawSrc);
+      assert.equal(modalStatus({ ...params, settings: { ...settings, enabled: false } }), "imageBg.statusDisabled", rawSrc);
+    }
+  }
 });
 
 test("automatic detection uses only the matching theme and completed analysis", () => {
@@ -141,6 +198,8 @@ test("module switch precedes override, link hint and automatic detection in that
   assert.deepEqual(resolve({ hashHint: parseImageHashHint("#no-bg") }), none);
   assert.deepEqual(resolve({ settings: disabled, hashHint: hint }), { state: "override", color: "#dcdfe4" });
   assert.deepEqual(resolve({ moduleEnabled: false, override: custom, hashHint: hint }), none);
+  assert.deepEqual(resolve({ hashHint: "invert-dark", override: custom }), explicit);
+  assert.deepEqual(resolve({ moduleEnabled: false, hashHint: "invert-dark", override: custom }), none);
 });
 
 test("blocked pixels use the fallback only for potentially transparent formats and enabled slots", () => {
@@ -167,6 +226,17 @@ test("colors, link hints and external identities normalize without losing query 
   assert.equal(resolveSlotColor({ ...custom, customColor: "bad" }), "#dcdfe4");
   assert.equal(parseImageHashHint("a#NO-BG"), "off");
   assert.equal(parseImageHashHint("a#Light-Bg"), "neutral-light-gray");
+  for (const suffix of ["#INVERT", "#Invert", "#center#invert", "#invert#center"]) {
+    assert.equal(parseImageHashHint(`a.png${suffix}`), "invert-dark");
+  }
+  for (const suffix of ["#inverted", "#center#no-bg-2", "#light-bg-extra", "%23invert"]) {
+    assert.equal(parseImageHashHint(`a.png${suffix}`), null);
+  }
+  assert.equal(parseImageHashHint("#invert#no-bg"), "off");
+  assert.equal(parseImageHashHint("#invert#light-bg"), "neutral-light-gray");
+  assert.equal(parseImageHashHint("#light-bg#invert"), "neutral-light-gray");
+  assert.equal(parseImageHashHint("#no-bg#light-bg"), "neutral-light-gray");
+  assert.equal(parseImageHashHint("#light-bg#no-bg"), "off");
   for (const src of [null, undefined, "no-bg", "a#other"]) assert.equal(parseImageHashHint(src), null);
   assert.equal(normalizeExternalImageUrl("https://EXAMPLE.org/a?q=1#no-bg"), "url:https://example.org/a?q=1");
   assert.equal(normalizeExternalImageUrl("http://example.org/a"), "url:http://example.org/a");
@@ -261,6 +331,7 @@ test("Lightbox keeps query-specific overrides separate and distinguishes conflic
   const b = "https://example.org/file?id=2";
   assert.notEqual(cacheKeyForImageUrl(a), cacheKeyForImageUrl(b));
   assert.equal(cacheKeyForImageUrl(`${a}#no-bg`), cacheKeyForImageUrl(a));
+  assert.equal(cacheKeyForImageUrl(`${a}#center#invert`), `url:${a}`);
   assert.notEqual(cacheKeyForImageUrl("http://example.org/?a"), cacheKeyForImageUrl("http://example.org/?b"));
   for (const local of ["app://vault/a.png", "folder/a.png"]) {
     assert.equal(cacheKeyForImageUrl(`${local}?v=1#light-bg`), local);
@@ -295,6 +366,50 @@ test("fragmentless Lightbox inherits only surviving note hints immediately after
   assert.equal(inspect().hashHint, null);
   first.isConnected = true;
   assert.equal(inspect().hashHint, "off");
+});
+
+test("native inversion skips automatic backdrops only in dark mode and follows unambiguous vault references", () => {
+  const { app, config, controller, doc, image } = imageFixture();
+  const src = "app://vault/Drawing.png";
+  app.workspace.getActiveFile = () => null;
+  app.metadataCache = { getFirstLinkpathDest: path => ({ path, name: path }) };
+  app.vault = { adapter: { getResourcePath: () => "app://vault/" }, getFileByPath: path => ({ path, name: path }) };
+  const note = image(src);
+  const closest = note.closest;
+  note.closest = selector => selector.startsWith(".internal-embed")
+    ? { getAttribute: () => "Drawing.png#center#Invert" } : closest.call(note, selector);
+  const box = image(src, "lightbox");
+  controller.update(note);
+  controller.update(box);
+  assert.equal(doc.canvases, 0);
+  assert.equal(note.getAttribute("data-rl-img-bg"), null);
+  assert.equal(box.getAttribute("data-rl-img-bg"), null);
+  assert.equal(controller.inspectImage(note).key, "vault:Drawing.png");
+  assert.equal(controller.inspectImage(box).hashHint, "invert-dark");
+  for (const suffix of ["", "#light-bg"]) {
+    const other = image(src + suffix);
+    assert.equal(controller.inspectImage(box).hashHint, null);
+    assert.equal(controller.inspectImage(image(`${src}#invert`, "lightbox")).hashHint, "invert-dark");
+    other.isConnected = false;
+  }
+
+  const hashHint = parseImageHashHint("a.png#invert");
+  assert.equal(isImageHashHintActive(hashHint, "dark"), true);
+  assert.equal(isImageHashHintActive(hashHint, "light"), false);
+  assert.deepEqual(resolve({ hashHint }), none);
+  assert.deepEqual(resolve({ hashHint, analysisStatus: "cors-blocked" }), none);
+  assert.deepEqual(resolve({ hashHint, theme: "light", analysis: light }), { state: "detected", color: custom.customColor });
+  assert.deepEqual(resolve({ hashHint, theme: "light", analysisStatus: "cors-blocked" }), { state: "cors", color: "#dcdfe4" });
+  config.read.imageBackground.light = custom;
+  doc.body.classList.contains = () => false;
+  const external = image("https://example.org/a.png#invert#center");
+  doc.defaultView.createEl = () => ({ getContext: () => null });
+  controller.update(external);
+  assert.equal(external.getAttribute("data-rl-img-bg"), "cors");
+  doc.body.classList.contains = name => name === "theme-dark";
+  controller.update(external);
+  assert.equal(external.getAttribute("data-rl-img-bg"), null);
+  assert.equal(external.style.getPropertyValue("--rl-img-bg-color"), "");
 });
 
 test("automatic updates only read pixels when needed; inspection always analyzes a loaded image", () => {

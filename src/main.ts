@@ -1,4 +1,6 @@
 import { Notice, Plugin } from "obsidian";
+import * as Obsidian from "obsidian";
+import { exportSettingsFile } from "./settings-export";
 import { createBlankLineNavigation } from "./blank-line-navigation";
 import { ImageBackgroundController, type ImageInspectionInfo } from "./image-background";
 import { ImageContextMenu } from "./image-context-menu";
@@ -300,19 +302,23 @@ export default class RefinedLayoutPlugin extends Plugin {
     new Notice(getTranslator(language)("notice.resetAll"));
   }
 
-  exportSettings(ownerDoc?: Document): void {
-    const doc = ownerDoc ?? document;
-    const win = doc.defaultView ?? window;
-    const blob = new Blob([JSON.stringify(this.settings, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const anchor = doc.body.createEl?.("a") ?? createEl("a");
-    anchor.href = url;
-    anchor.download = "refined-layout-settings.json";
-    if (anchor.parentElement !== doc.body) doc.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    win.setTimeout(() => URL.revokeObjectURL(url), 0);
-    new Notice(getTranslator(this.settings.language)("notice.exported"));
+  async exportSettings(ownerDoc?: Document): Promise<void> {
+    const { Platform } = Obsidian;
+    const result = await exportSettingsFile(this.settings, this.app.vault, Platform?.isMobile ?? false, ownerDoc ?? document);
+    const t = getTranslator(this.settings.language);
+    switch (result.status) {
+      case "cancelled":
+        return;
+      case "saved-to-vault":
+        new Notice(t("notice.exportedToVault", { path: result.path }));
+        return;
+      case "failed":
+        new Notice(t("notice.exportFailed"));
+        return;
+      case "downloaded":
+      case "shared":
+        new Notice(t("notice.exported"));
+    }
   }
 
   async importSettings(file: File): Promise<boolean> {

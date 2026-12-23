@@ -1,11 +1,12 @@
 import type { App, MarkdownView, TFile } from "obsidian";
 import {
   NEUTRAL_LIGHT_GRAY_HEX, normalizeHexColor,
-  type ImageBackgroundOverride, type ImageBackgroundPreset, type ImageBackgroundSettings,
+  type ImageBackgroundOverride, type ImageBackgroundSettings,
   type ImageBackgroundSlotSettings, type ModeKey, type RefinedLayoutSettings,
 } from "./settings";
 
 export type ImageTheme = "dark" | "light";
+export type ImageHashHint = "off" | "neutral-light-gray" | "invert-dark";
 export type ImageAnalysisStatus = "pending" | "analyzed" | "cors-blocked";
 
 export interface ImagePixelAnalysis {
@@ -37,7 +38,7 @@ export interface ImageInspectionInfo {
   mode: ModeKey;
   theme: ImageTheme;
   override: ImageBackgroundOverride | null;
-  hashHint: ImageBackgroundPreset | null;
+  hashHint: ImageHashHint | null;
   analysisStatus: ImageAnalysisStatus;
   analysis: ImagePixelAnalysis | null;
   effective: EffectiveImageBackground;
@@ -121,14 +122,22 @@ export function isOpaqueOnlyImageUrl(rawSrc: string): boolean {
   return /\.(?:jpe?g|jfif|bmp)$/i.test(path);
 }
 
-export function parseImageHashHint(rawSrc: string | null | undefined): ImageBackgroundPreset | null {
+export function parseImageHashHint(rawSrc: string | null | undefined): ImageHashHint | null {
   if (!rawSrc) return null;
   const start = rawSrc.indexOf("#");
   if (start < 0) return null;
-  const hash = rawSrc.slice(start).toLowerCase();
-  if (hash === "#no-bg") return "off";
-  if (hash === "#light-bg") return "neutral-light-gray";
-  return null;
+  // Explicit background tags outrank native inversion; the last explicit tag wins.
+  let hint: ImageHashHint | null = null;
+  for (const token of rawSrc.slice(start + 1).toLowerCase().split("#")) {
+    if (token === "no-bg") hint = "off";
+    else if (token === "light-bg") hint = "neutral-light-gray";
+    else if (token === "invert" && !hint) hint = "invert-dark";
+  }
+  return hint;
+}
+
+export function isImageHashHintActive(hint: ImageHashHint | null, theme: ImageTheme): boolean {
+  return hint !== null && (hint !== "invert-dark" || theme === "dark");
 }
 
 export function normalizeExternalImageUrl(rawSrc: string): string | null {
@@ -163,7 +172,7 @@ interface BackgroundParams {
   moduleEnabled: boolean;
   settings: ImageBackgroundSettings;
   override: ImageBackgroundOverride | null;
-  hashHint: ImageBackgroundPreset | null;
+  hashHint: ImageHashHint | null;
   analysisStatus: ImageAnalysisStatus;
   analysis?: ImagePixelAnalysis | null;
   rawSrc?: string;
@@ -175,8 +184,9 @@ export function resolveEffectiveImageBackground(params: BackgroundParams): Effec
   const { theme, moduleEnabled, settings, override, hashHint, analysisStatus, analysis } = params;
   if (!moduleEnabled) return NONE;
   if (override) return override.preset === "off" ? NONE : { state: "override", color: resolveSlotColor(override) };
-  if (hashHint === "off") return NONE;
-  if (hashHint === "neutral-light-gray") return { state: "override", color: NEUTRAL_LIGHT_GRAY_HEX };
+  if (isImageHashHintActive(hashHint, theme)) {
+    return hashHint === "neutral-light-gray" ? { state: "override", color: NEUTRAL_LIGHT_GRAY_HEX } : NONE;
+  }
   const slot = settings[theme];
   if (!settings.enabled || slot.preset === "off") return NONE;
   if (analysisStatus === "cors-blocked") {
@@ -195,7 +205,7 @@ const EXCLUDED = ".canvas-wrapper, .canvas-node, .canvas-embed, .mermaid, .block
 const ATTRIBUTE = "data-rl-img-bg";
 const COLOR = "--rl-img-bg-color";
 type Measurement = Pick<ImageInspectionInfo, "analysisStatus" | "analysis">;
-type ImageRecord = { identity: ImageIdentity; hashHint: ImageBackgroundPreset | null };
+type ImageRecord = { identity: ImageIdentity; hashHint: ImageHashHint | null };
 
 function vaultIdentity(file: TFile, rawLinkOrSrc: string): ImageIdentity {
   return { key: `vault:${file.path}`, label: file.name, rawLinkOrSrc };
@@ -373,7 +383,7 @@ export class ImageBackgroundController {
     let effective = NONE;
     if (context?.moduleEnabled) {
       const { override, hashHint, settings, theme } = context;
-      const detect = !override && !hashHint && settings.enabled && settings[theme].preset !== "off";
+      const detect = !override && settings.enabled && settings[theme].preset !== "off" && !isImageHashHintActive(hashHint, theme);
       effective = resolveEffectiveImageBackground(detect
         ? { ...context, ...this.analyze(img) }
         : { ...context, analysisStatus: "pending" });

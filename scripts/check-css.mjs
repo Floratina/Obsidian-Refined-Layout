@@ -185,6 +185,21 @@ if (unguardedReadingSelectors.length > 0) {
   );
 }
 
+// Live Preview table widgets also carry .markdown-rendered, so reading-mode
+// table rules must anchor on .markdown-preview-view.markdown-rendered.
+const leakyReadingTableSelectors = css
+  .split(/\r?\n/)
+  .map((line, index) => ({ line, lineNumber: index + 1 }))
+  .filter(({ line }) => /body\.refined-layout-enabled\.rl-read-/.test(line) && /\btable\b/.test(line))
+  .filter(({ line }) => line.includes(".markdown-rendered") && !line.includes(".markdown-preview-view.markdown-rendered"));
+if (leakyReadingTableSelectors.length > 0) {
+  failures.push(
+    `阅读模式表格选择器缺少 .markdown-preview-view 边界，可能泄漏至实时预览：${leakyReadingTableSelectors
+      .map(({ lineNumber }) => lineNumber)
+      .join(", ")}`,
+  );
+}
+
 const requiredCalloutRules = [
   "callout-title:not(:has(+ .callout-content > *))",
   "--rl-edit-callout-title-only-padding-bottom-em",

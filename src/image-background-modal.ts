@@ -1,18 +1,47 @@
+import * as Obsidian from "obsidian";
 import { App, type ColorComponent, Modal, Setting } from "obsidian";
 import { getTranslator } from "./i18n";
-import { resolveEffectiveImageBackground } from "./image-background";
+import type { TranslationKey } from "./i18n/en";
+import {
+  isImageHashHintActive,
+  resolveEffectiveImageBackground,
+  type ImageInspectionInfo,
+} from "./image-background";
 import type RefinedLayoutPlugin from "./main";
+import { attachModalKeyboardAvoidance } from "./modal-keyboard-avoidance";
 import {
   NEUTRAL_LIGHT_GRAY_HEX,
   normalizeHexColor,
   type ImageBackgroundPreset,
+  type ImageBackgroundSettings,
 } from "./settings";
+
+export function resolveImageBackgroundStatusKey(
+  info: Pick<ImageInspectionInfo, "override" | "hashHint" | "theme" | "analysisStatus" | "effective">,
+  moduleEnabled: boolean,
+  bgSettings: ImageBackgroundSettings,
+): TranslationKey {
+  if (!moduleEnabled) return "imageBg.statusDisabled";
+  if (info.override !== null) return "imageBg.statusOverride";
+  if (isImageHashHintActive(info.hashHint, info.theme)) {
+    return info.hashHint === "invert-dark" ? "imageBg.statusInvert" : "imageBg.statusHashHint";
+  }
+  if (!bgSettings.enabled || bgSettings[info.theme].preset === "off") return "imageBg.statusDisabled";
+  if (info.analysisStatus === "pending") return "imageBg.statusPending";
+  if (info.analysisStatus === "cors-blocked") {
+    if (bgSettings.corsFallback.preset === "off") return "imageBg.statusCorsOff";
+    return info.effective.state === "cors" ? "imageBg.statusCors" : "imageBg.statusCorsOpaque";
+  }
+  return info.effective.state === "detected" ? "imageBg.statusAutoDetected" : "imageBg.statusAutoNone";
+}
 
 type ModalPreset = "auto" | ImageBackgroundPreset;
 
 const SWATCH_COLORS = ["#dcdfe4", "#f2f3f5", "#cbd1da", "#eae4d9", "#2b2f36"] as const;
 
 export class ImageBackgroundOverrideModal extends Modal {
+  private detachKeyboardAvoidance?: () => void;
+
   constructor(
     app: App,
     private readonly plugin: RefinedLayoutPlugin,
@@ -49,21 +78,9 @@ export class ImageBackgroundOverrideModal extends Modal {
     });
 
     const bgSettings = this.plugin.getImageBackground(info.mode);
-    const statusText = info.override !== null
-      ? t("imageBg.statusOverride")
-      : info.hashHint !== null
-        ? t("imageBg.statusHashHint")
-        : !this.plugin.settings[info.mode].modules.images
-          || !bgSettings.enabled
-          || bgSettings[info.theme].preset === "off"
-          ? t("imageBg.statusDisabled")
-          : info.analysisStatus === "pending"
-            ? t("imageBg.statusPending")
-            : info.analysisStatus === "cors-blocked"
-              ? t(bgSettings.corsFallback.preset === "off" ? "imageBg.statusCorsOff" : "imageBg.statusCors")
-              : info.effective.state === "detected"
-                ? t("imageBg.statusAutoDetected")
-                : t("imageBg.statusAutoNone");
+    const statusText = t(
+      resolveImageBackgroundStatusKey(info, this.plugin.settings[info.mode].modules.images, bgSettings),
+    );
     previewSection.createDiv({ cls: "rl-image-bg-status", text: statusText });
 
     const updatePreview = (): void => {
@@ -202,9 +219,20 @@ export class ImageBackgroundOverrideModal extends Modal {
           }
           this.close();
         }));
+
+    const isMobile = (Obsidian.Platform?.isMobile ?? false)
+      || this.modalEl.ownerDocument.body.classList.contains("is-mobile");
+    this.detachKeyboardAvoidance = attachModalKeyboardAvoidance({
+      mobile: isMobile,
+      modalEl: this.modalEl,
+      scrollEl: this.contentEl,
+      inputs: hexInputEl ? [hexInputEl] : undefined,
+    });
   }
 
   onClose(): void {
+    this.detachKeyboardAvoidance?.();
+    this.detachKeyboardAvoidance = undefined;
     this.contentEl.empty();
   }
 }
