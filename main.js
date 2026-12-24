@@ -103,27 +103,73 @@ var import_state = require("@codemirror/state");
 var import_view = require("@codemirror/view");
 var TABLE_EXCLUDED = ".canvas-wrapper, .canvas-node, .mermaid, .block-language-dataviewjs, .markdown-embed";
 var EXCLUDED = `${TABLE_EXCLUDED}, .callout, .cm-callout, .cm-table-widget`;
+var EMBED_EXCLUDED = ".callout, .cm-callout, .cm-table-widget, .mermaid, .block-language-dataviewjs";
+var HTML_EXCLUDED = `${EMBED_EXCLUDED}, input, textarea, select, [contenteditable="true"]`;
+var EMBED = '.external-embed, .internal-embed, .webview-frame, .image-embed, .video-embed, .audio-embed, .cm-html-embed, iframe, video, audio, img[src][contenteditable="false"]';
+var AFTER_WIDGET = `${EMBED}, .cm-image-reveal-gap`;
+var BLOCKING_WIDGET = `[contenteditable="false"], .cm-widgetBuffer, ${AFTER_WIDGET}`;
 function isTableCellEditor(view) {
   const table = view.dom.closest("table");
   return !!table?.getAttribute("data-rl-table-typography")?.startsWith("edit-") && view.dom.closest("th, td")?.closest("table") === table;
 }
-function hasBlockingWidget(dom) {
-  return Array.from(dom.querySelectorAll('[contenteditable="false"], .cm-widgetBuffer')).some((widget) => {
-    if (widget.closest(".cm-fold-indicator") || widget.matches('img.cm-widgetBuffer[aria-hidden="true"]')) return false;
-    return !(widget.tagName === "SPAN" && widget.childNodes.length === 0 && widget.getBoundingClientRect().width === 0);
-  });
+function harmlessDecoration(element) {
+  if (element.closest(".cm-fold-indicator") || element.matches('img.cm-widgetBuffer[aria-hidden="true"]')) return true;
+  return element.tagName === "SPAN" && element.childNodes.length === 0 && !element.matches(AFTER_WIDGET) && element.getBoundingClientRect().width === 0;
 }
-function textLineElement(view, line, excluded) {
-  if (!view.visibleRanges.some(({ from, to }) => from <= line.from && to >= line.to)) return null;
-  const block = view.lineBlockAt(line.from);
-  if (block.type !== import_view.BlockType.Text || block.from !== line.from || block.to !== line.to) return null;
+function hasBlockingWidget(dom) {
+  for (const widget of dom.querySelectorAll(BLOCKING_WIDGET)) {
+    if (!harmlessDecoration(widget)) return true;
+  }
+  return false;
+}
+function renderedLine(view, line, excluded) {
   const { node } = view.domAtPos(line.from);
   const element = node.nodeType === 1 ? node : node.parentElement;
   const dom = element?.closest(".cm-line");
   if (!dom || dom.parentElement !== view.contentDOM || view.posAtDOM(dom, 0) !== line.from) return null;
-  if (dom.closest(excluded) || hasBlockingWidget(dom)) return null;
-  if (dom.getClientRects().length === 0) return null;
+  if (dom.closest(excluded) || dom.getClientRects().length === 0) return null;
   return dom;
+}
+function textLineElement(view, line, excluded, block = view.lineBlockAt(line.from)) {
+  if (block.type !== import_view.BlockType.Text || block.from !== line.from || block.to !== line.to) return null;
+  if (!view.visibleRanges.some(({ from, to }) => from <= line.from && to >= line.to)) return null;
+  const dom = renderedLine(view, line, excluded);
+  return dom && !hasBlockingWidget(dom) ? dom : null;
+}
+function knownEmbed(element, selector) {
+  if (!element.matches(selector) || element.parentElement?.closest(EXCLUDED) || element.matches(EMBED_EXCLUDED) || element.querySelector(".cm-editor")) return false;
+  return !element.matches(".cm-html-embed") || !element.querySelector(HTML_EXCLUDED);
+}
+function standaloneEmbed(dom) {
+  if (!dom.childNodes) return false;
+  let found = false;
+  for (const node of dom.childNodes) {
+    if (node.nodeType === 8 || node.nodeType === 3 && !node.textContent?.trim()) continue;
+    if (node.nodeType !== 1) return false;
+    const element = node;
+    if (harmlessDecoration(element)) continue;
+    if (found || !knownEmbed(element, EMBED)) return false;
+    found = true;
+  }
+  return found;
+}
+function isEmbedEdge(view, block, current, blank, forward) {
+  const type = block.type;
+  if (type === import_view.BlockType.WidgetRange) {
+    const widget2 = forward ? blank.previousElementSibling : blank.nextElementSibling;
+    return !!widget2 && widget2.parentElement === view.contentDOM && knownEmbed(widget2, EMBED);
+  }
+  if (block.from !== current.from || block.to !== current.to) return false;
+  const dom = renderedLine(view, current, EXCLUDED);
+  if (!dom || dom.matches(".HyperMD-codeblock")) return false;
+  if (type === import_view.BlockType.Text) {
+    return (forward ? dom.nextElementSibling : dom.previousElementSibling) === blank && standaloneEmbed(dom);
+  }
+  if (!Array.isArray(type) || type.length !== 2) return false;
+  const [text, after] = type;
+  if (text.type !== import_view.BlockType.Text || text.from !== current.from || text.to !== current.to || after.type !== import_view.BlockType.WidgetAfter || after.from !== current.to || after.to !== current.to || hasBlockingWidget(dom)) return false;
+  const widget = dom.nextElementSibling;
+  return !!widget && knownEmbed(widget, AFTER_WIDGET) && (forward ? widget.nextElementSibling : dom.previousElementSibling) === blank;
 }
 var FRAME = ":is(iframe, .webview-frame)";
 var MEDIA = `${FRAME}[data-rl-video-embed], video, ${FRAME}[data-rl-embed-kind="responsive-audio"], ${FRAME}[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed], .audio-embed[data-rl-audio-embed]`;
@@ -165,26 +211,41 @@ function moveAcrossBlankLines(view, forward, extend = false) {
   const start = selection.main;
   const doc = view.state.doc;
   const current = doc.lineAt(start.head);
-  const nextNumber = current.number + (forward ? 1 : -1);
+  const block = view.lineBlockAt(start.head);
+  const replaced = block.type === import_view.BlockType.WidgetRange;
+  let outerLine = current;
+  if (replaced) {
+    if (tableCell || start.head !== block.from && start.head !== block.to) return false;
+    const first = doc.lineAt(block.from);
+    const last = doc.lineAt(block.to);
+    if (block.from !== first.from || block.to !== last.to) return false;
+    outerLine = forward ? last : first;
+  }
+  const nextNumber = outerLine.number + (forward ? 1 : -1);
   if (nextNumber < 1 || nextNumber > doc.lines) return false;
   const next = doc.line(nextNumber);
-  if (current.length !== 0 && next.length !== 0) return false;
-  const currentDOM = textLineElement(view, current, excluded);
+  if ((replaced || current.length !== 0) && next.length !== 0) return false;
   const nextDOM = textLineElement(view, next, excluded);
-  if (!currentDOM || !nextDOM) return false;
-  const currentBlank = compressedBlank(view, current, currentDOM, tableCell);
+  if (!nextDOM) return false;
   const nextBlank = compressedBlank(view, next, nextDOM, tableCell);
+  const currentDOM = textLineElement(view, current, excluded, block);
+  const fromEmbed = !currentDOM;
+  if (fromEmbed && (tableCell || !nextBlank || !isEmbedEdge(view, block, current, nextDOM, forward))) return false;
+  const currentBlank = currentDOM && compressedBlank(view, current, currentDOM, tableCell);
   if (!currentBlank && !nextBlank) return false;
   if (Array.from(body.querySelectorAll(".suggestion-container")).some((element) => element.getClientRects().length > 0 && element.ownerDocument.defaultView.getComputedStyle(element).visibility !== "hidden")) return false;
   const cursor = cursorAt(start.head, start, start.goalColumn);
-  if (!currentBlank) {
+  if (!currentBlank && !replaced) {
     const boundary = view.moveToLineBoundary(cursor, forward, true);
     if (boundary.head !== (forward ? current.to : current.from)) return false;
   }
   const native = view.moveVertically(cursor, forward);
   let target;
   if (nextBlank) {
-    if (native.head === next.from) return false;
+    if (fromEmbed) {
+      const overshot = forward ? native.head > next.from : native.head < next.from;
+      if (!overshot) return false;
+    } else if (native.head === next.from) return false;
     target = cursorAt(next.from, native, native.goalColumn);
   } else {
     if (!currentBlank || next.length === 0) return false;
@@ -1226,7 +1287,7 @@ function getNumberOptions(mode, path) {
   const unit = lengthUnit(key);
   if (unit === "%") return { unit, min: 10, max: 100, step: 1 };
   if (!unit && /lineHeight/i.test(key)) return { unit: "ratio", min: 0.5, max: 3, step: 0.01 };
-  const sourcePadding = mode === "edit" && (/^(body|blockquote)\.list/.test(name) || /^blockquote\.embedMargin(Top|Bottom)Px$/.test(name) || /^(blockquote\.)?headings\.h[1-6]\.(top|bottom)Em$/.test(name) || /^headingGap\.(body|callout|blockquote)\.emptyLineEm$/.test(name) || /^headingGap\.body\.(paragraph|list|quote|code|image)Em$/.test(name) || /^headingGap\.blockquote\.(paragraph|list|quote|code)Px$/.test(name));
+  const sourcePadding = mode === "edit" && (/^(body|blockquote)\.list/.test(name) || /^image\.margin(Top|Bottom)Px$/.test(name) || /^blockquote\.embedMargin(Top|Bottom)Px$/.test(name) || /^(blockquote\.)?headings\.h[1-6]\.(top|bottom)Em$/.test(name) || /^headingGap\.(body|callout|blockquote)\.emptyLineEm$/.test(name) || /^headingGap\.body\.(paragraph|list|quote|code|image|video)Em$/.test(name) || /^headingGap\.blockquote\.(paragraph|list|quote|code)Px$/.test(name));
   const marginSpacing = key === "paragraphSpacingEm" && (mode === "read" || path[0] === "callout") || /^spacing(Top|Bottom)Px$/.test(key) && (mode === "read" || path[0] !== "table");
   const negative = !sourcePadding && (marginSpacing || /margin|offset|headingGap|list/i.test(name) || /^(topEm|bottomEm|bottomPx|leftPx)$/.test(key) || name === "callout.lastEmbedEndPx" || name === "callout.lastTableEndPx" || name === "callout.mermaid.lastEndPx");
   if (unit === "em") return { unit, min: negative ? -5 : 0, max: 10, step: 0.01 };

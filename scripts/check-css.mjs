@@ -143,12 +143,16 @@ for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     if (!part.includes(".rl-edit-") || subject.includes("::before")) continue;
     const positive = part.replace(/:not\((?:[^()]|\([^()]*\))*\)/g, "");
     if (/\.callout-content|\.cm-callout|\.callout\.drop-shadow/.test(positive)) continue;
-    if (!/\.(?:cm-line\b|HyperMD-(?:list-line|header|quote|codeblock))/.test(subject.replace(/:(?:not|has)\(.*\)/g, ""))) continue;
+    const cleanedSubject = subject.replace(/:(?:not|has)\(.*\)/g, "");
+    const isLineSubject = /\.(?:cm-line\b|HyperMD-(?:list-line|header|quote|codeblock))/.test(cleanedSubject);
+    const isDirectBodyEmbed = /\.cm-content\s*>\s*(?:\[class\*="HyperMD-header"\](?!\[class\*="HyperMD-quote"\])\s*\+\s*)?$/.test(positive.slice(0, positive.length - subject.length))
+      && /\b(?:iframe|video|audio|img)\b|\.(?:webview-frame|image-embed|video-embed|audio-embed|cm-html-embed)\b/.test(cleanedSubject);
+    if (!isLineSubject && !isDirectBodyEmbed) continue;
     for (const [, property, value] of body.matchAll(/\b(margin(?:-block(?:-start|-end)?|-top|-bottom)?)\s*:\s*([^;]+)/g)) {
       const sides = value.replace(/\s*!important\s*$/, "").trim().split(/\s+/);
       const vertical = property === "margin" ? [sides[0], sides[2] ?? sides[0]] : sides;
       if (vertical.some(side => !/^0(?:px|em|%)?$/.test(side))) {
-        failures.push(`编辑模式行元素上出现非零纵向 ${property}：${part}`);
+        failures.push(`编辑模式行元素或顶层媒体挂件上出现非零纵向 ${property}：${part}`);
       }
     }
   }

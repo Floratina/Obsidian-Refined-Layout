@@ -1,8 +1,13 @@
 import { EditorSelection, Prec, type Line, type SelectionRange } from "@codemirror/state";
-import { BlockType, EditorView, keymap, ViewPlugin } from "@codemirror/view";
+import { type BlockInfo, BlockType, EditorView, keymap, ViewPlugin } from "@codemirror/view";
 
 const TABLE_EXCLUDED = ".canvas-wrapper, .canvas-node, .mermaid, .block-language-dataviewjs, .markdown-embed";
 const EXCLUDED = `${TABLE_EXCLUDED}, .callout, .cm-callout, .cm-table-widget`;
+const EMBED_EXCLUDED = ".callout, .cm-callout, .cm-table-widget, .mermaid, .block-language-dataviewjs";
+const HTML_EXCLUDED = `${EMBED_EXCLUDED}, input, textarea, select, [contenteditable="true"]`;
+const EMBED = '.external-embed, .internal-embed, .webview-frame, .image-embed, .video-embed, .audio-embed, .cm-html-embed, iframe, video, audio, img[src][contenteditable="false"]';
+const AFTER_WIDGET = `${EMBED}, .cm-image-reveal-gap`;
+const BLOCKING_WIDGET = `[contenteditable="false"], .cm-widgetBuffer, ${AFTER_WIDGET}`;
 
 function isTableCellEditor(view: EditorView): boolean {
   const table = view.dom.closest("table");
@@ -10,29 +15,80 @@ function isTableCellEditor(view: EditorView): boolean {
     && view.dom.closest("th, td")?.closest("table") === table;
 }
 
-function hasBlockingWidget(dom: HTMLElement): boolean {
-  return Array.from(dom.querySelectorAll('[contenteditable="false"], .cm-widgetBuffer')).some((widget) => {
-    // Fold handles, CM caret buffers, and zero-width empty markers accompany
-    // ordinary Obsidian source text; they do not make the whole line a widget.
-    if (widget.closest(".cm-fold-indicator")
-      || widget.matches('img.cm-widgetBuffer[aria-hidden="true"]')) return false;
-    return !(widget.tagName === "SPAN" && widget.childNodes.length === 0
-      && widget.getBoundingClientRect().width === 0);
-  });
+function harmlessDecoration(element: Element): boolean {
+  if (element.closest(".cm-fold-indicator")
+    || element.matches('img.cm-widgetBuffer[aria-hidden="true"]')) return true;
+  return element.tagName === "SPAN" && element.childNodes.length === 0
+    && !element.matches(AFTER_WIDGET) && element.getBoundingClientRect().width === 0;
 }
 
-function textLineElement(view: EditorView, line: Line, excluded: string): HTMLElement | null {
-  if (!view.visibleRanges.some(({ from, to }) => from <= line.from && to >= line.to)) return null;
-  const block = view.lineBlockAt(line.from);
-  if (block.type !== BlockType.Text || block.from !== line.from || block.to !== line.to) return null;
+function hasBlockingWidget(dom: HTMLElement): boolean {
+  for (const widget of dom.querySelectorAll(BLOCKING_WIDGET)) {
+    if (!harmlessDecoration(widget)) return true;
+  }
+  return false;
+}
 
+function renderedLine(view: EditorView, line: Line, excluded: string): HTMLElement | null {
   const { node } = view.domAtPos(line.from);
   const element = node.nodeType === 1 ? node as HTMLElement : node.parentElement;
   const dom = element?.closest<HTMLElement>(".cm-line");
   if (!dom || dom.parentElement !== view.contentDOM || view.posAtDOM(dom, 0) !== line.from) return null;
-  if (dom.closest(excluded) || hasBlockingWidget(dom)) return null;
-  if (dom.getClientRects().length === 0) return null;
+  if (dom.closest(excluded) || dom.getClientRects().length === 0) return null;
   return dom;
+}
+
+function textLineElement(view: EditorView, line: Line, excluded: string, block = view.lineBlockAt(line.from)): HTMLElement | null {
+  if (block.type !== BlockType.Text || block.from !== line.from || block.to !== line.to) return null;
+  if (!view.visibleRanges.some(({ from, to }) => from <= line.from && to >= line.to)) return null;
+  const dom = renderedLine(view, line, excluded);
+  return dom && !hasBlockingWidget(dom) ? dom : null;
+}
+
+function knownEmbed(element: Element, selector: string): boolean {
+  // An outer note can navigate past a rendered note preview, including its
+  // tasks and callouts. Nested editors and interactive HTML own their arrows.
+  if (!element.matches(selector) || element.parentElement?.closest(EXCLUDED)
+    || element.matches(EMBED_EXCLUDED) || element.querySelector(".cm-editor")) return false;
+  return !element.matches(".cm-html-embed") || !element.querySelector(HTML_EXCLUDED);
+}
+
+function standaloneEmbed(dom: HTMLElement): boolean {
+  if (!dom.childNodes) return false;
+  let found = false;
+  for (const node of dom.childNodes) {
+    if (node.nodeType === 8 || (node.nodeType === 3 && !node.textContent?.trim())) continue;
+    if (node.nodeType !== 1) return false;
+    const element = node as Element;
+    if (harmlessDecoration(element)) continue;
+    if (found || !knownEmbed(element, EMBED)) return false;
+    found = true;
+  }
+  return found;
+}
+
+// Long inline replacements can be absent from visibleRanges. Only the origin
+// may bypass that check; the destination must be a measurable plain text line.
+function isEmbedEdge(view: EditorView, block: BlockInfo, current: Line, blank: HTMLElement, forward: boolean): boolean {
+  const type = block.type;
+  if (type === BlockType.WidgetRange) {
+    const widget = forward ? blank.previousElementSibling : blank.nextElementSibling;
+    return !!widget && widget.parentElement === view.contentDOM && knownEmbed(widget, EMBED);
+  }
+  if (block.from !== current.from || block.to !== current.to) return false;
+  const dom = renderedLine(view, current, EXCLUDED);
+  if (!dom || dom.matches(".HyperMD-codeblock")) return false;
+  if (type === BlockType.Text) {
+    return (forward ? dom.nextElementSibling : dom.previousElementSibling) === blank && standaloneEmbed(dom);
+  }
+  if (!Array.isArray(type) || type.length !== 2) return false;
+  const [text, after] = type;
+  if (text.type !== BlockType.Text || text.from !== current.from || text.to !== current.to
+    || after.type !== BlockType.WidgetAfter || after.from !== current.to || after.to !== current.to
+    || hasBlockingWidget(dom)) return false;
+  const widget = dom.nextElementSibling;
+  return !!widget && knownEmbed(widget, AFTER_WIDGET)
+    && (forward ? widget.nextElementSibling : dom.previousElementSibling) === blank;
 }
 
 const FRAME = ":is(iframe, .webview-frame)";
@@ -95,16 +151,28 @@ export function moveAcrossBlankLines(view: EditorView, forward: boolean, extend 
   const start = selection.main;
   const doc = view.state.doc;
   const current = doc.lineAt(start.head);
-  const nextNumber = current.number + (forward ? 1 : -1);
+  const block = view.lineBlockAt(start.head);
+  const replaced = block.type === BlockType.WidgetRange;
+  let outerLine = current;
+  if (replaced) {
+    if (tableCell || (start.head !== block.from && start.head !== block.to)) return false;
+    const first = doc.lineAt(block.from);
+    const last = doc.lineAt(block.to);
+    if (block.from !== first.from || block.to !== last.to) return false;
+    outerLine = forward ? last : first;
+  }
+  const nextNumber = outerLine.number + (forward ? 1 : -1);
   if (nextNumber < 1 || nextNumber > doc.lines) return false;
   const next = doc.line(nextNumber);
-  if (current.length !== 0 && next.length !== 0) return false;
+  if ((replaced || current.length !== 0) && next.length !== 0) return false;
 
-  const currentDOM = textLineElement(view, current, excluded);
   const nextDOM = textLineElement(view, next, excluded);
-  if (!currentDOM || !nextDOM) return false;
-  const currentBlank = compressedBlank(view, current, currentDOM, tableCell);
+  if (!nextDOM) return false;
   const nextBlank = compressedBlank(view, next, nextDOM, tableCell);
+  const currentDOM = textLineElement(view, current, excluded, block);
+  const fromEmbed = !currentDOM;
+  if (fromEmbed && (tableCell || !nextBlank || !isEmbedEdge(view, block, current, nextDOM, forward))) return false;
+  const currentBlank = currentDOM && compressedBlank(view, current, currentDOM, tableCell);
   if (!currentBlank && !nextBlank) return false;
 
   // Suggestion lists belong to the host, not to the editor's vertical navigation.
@@ -112,7 +180,7 @@ export function moveAcrossBlankLines(view: EditorView, forward: boolean, extend 
     .some((element) => element.getClientRects().length > 0 && element.ownerDocument.defaultView!.getComputedStyle(element).visibility !== "hidden")) return false;
 
   const cursor = cursorAt(start.head, start, start.goalColumn);
-  if (!currentBlank) {
+  if (!currentBlank && !replaced) {
     // A document line can occupy many screen rows. Only its outward edge may
     // enter an adjacent blank, even when the native candidate overshoots it.
     const boundary = view.moveToLineBoundary(cursor, forward, true);
@@ -122,7 +190,11 @@ export function moveAcrossBlankLines(view: EditorView, forward: boolean, extend 
   const native = view.moveVertically(cursor, forward);
   let target: SelectionRange;
   if (nextBlank) {
-    if (native.head === next.from) return false;
+    // Obsidian may stop on the embed itself or inside its expanded source.
+    if (fromEmbed) {
+      const overshot = forward ? native.head > next.from : native.head < next.from;
+      if (!overshot) return false;
+    } else if (native.head === next.from) return false;
     target = cursorAt(next.from, native, native.goalColumn);
   } else {
     if (!currentBlank || next.length === 0) return false;

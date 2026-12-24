@@ -840,7 +840,7 @@ test("rendered numeric controls distinguish CM6 padding from signed margins and 
     check("blockquote.paragraphSpacingEm", mode === "edit" ? 0 : -5);
     if (mode === "read") check("body.paragraphSpacingEm", -5);
     for (const edge of ["Top", "Bottom"]) {
-      check(`image.margin${edge}Px`, -64);
+      check(`image.margin${edge}Px`, mode === "edit" ? 0 : -64);
       check(`callout.table.spacing${edge}Px`, -64);
       check(`blockquote.table.spacing${edge}Px`, -64);
       check(`table.spacing${edge}Px`, mode === "edit" ? 0 : -64);
@@ -859,9 +859,9 @@ test("rendered numeric controls distinguish CM6 padding from signed margins and 
         check(`blockquote.headings.${level}.${edge}`, mode === "edit" ? 0 : -5);
       }
     }
-    for (const key of ["paragraph", "list", "quote", "code", "image"]) {
+    for (const key of ["paragraph", "list", "quote", "code", "image", "video"]) {
       check(`headingGap.body.${key}Em`, mode === "edit" ? 0 : -5);
-      if (key !== "image") check(`headingGap.blockquote.${key}Px`, mode === "edit" ? 0 : -64);
+      if (key !== "image" && key !== "video") check(`headingGap.blockquote.${key}Px`, mode === "edit" ? 0 : -64);
     }
     if (mode === "edit") {
       for (const context of ["body", "callout", "blockquote"]) check(`headingGap.${context}.emptyLineEm`, 0);

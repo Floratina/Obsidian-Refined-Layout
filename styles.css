@@ -1708,12 +1708,26 @@ body.refined-layout-enabled.rl-edit-images.rl-edit-generic-embeds .markdown-sour
   padding-block-end: 0 !important;
 }
 
+/* Keep direct CM6 block embeds inside getBoundingClientRect() with content-box padding
+   so vertical spacing never desyncs CodeMirror's height map for following lines. */
 body.refined-layout-enabled.rl-edit-images .markdown-source-view.mod-cm6 .cm-content > img[src][contenteditable="false"]:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *, .block-language-dataviewjs *, .callout *, .cm-callout *)),
 body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.mod-cm6 .cm-content > :is(video, :is(iframe, :where(.webview-frame))[data-rl-video-embed]):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)),
 body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.mod-cm6 .cm-content > :is(audio[data-rl-audio-embed], :is(iframe, :where(.webview-frame))[data-rl-embed-kind="responsive-audio"], :is(iframe, :where(.webview-frame))[data-rl-embed-kind="fixed-audio"]):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)),
 body.refined-layout-enabled.rl-edit-images.rl-edit-generic-embeds .markdown-source-view.mod-cm6 .cm-content > :is(iframe, :where(.webview-frame))[data-rl-embed-kind="generic"]:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)) {
-  margin-block-start: var(--rl-edit-image-margin-top-px) !important;
-  margin-block-end: var(--rl-edit-image-margin-bottom-px) !important;
+  --rl-edit-direct-embed-pad-top: var(--rl-edit-image-margin-top-px);
+
+  margin-block-start: 0 !important;
+  margin-block-end: 0 !important;
+  padding-block-start: var(--rl-edit-direct-embed-pad-top) !important;
+  padding-block-end: var(--rl-edit-image-margin-bottom-px) !important;
+  background-clip: content-box;
+  box-sizing: content-box !important;
+}
+
+/* Replaced direct media widgets clip their inner content box rather than the padded outer box. */
+body.refined-layout-enabled.rl-edit-images .markdown-source-view.mod-cm6 .cm-content > img[src][contenteditable="false"]:not([data-rl-img-bg="detected"], [data-rl-img-bg="override"]):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *, .block-language-dataviewjs *, .callout *, .cm-callout *)),
+body.refined-layout-enabled.rl-edit-images.rl-edit-media .markdown-source-view.mod-cm6 .cm-content > :is(video, iframe[data-rl-video-embed]):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)) {
+  clip-path: inset(var(--rl-edit-direct-embed-pad-top) 0 var(--rl-edit-image-margin-bottom-px) 0 round var(--rl-edit-image-radius-px));
 }
 
 body.refined-layout-enabled.rl-read-images.rl-read-generic-embeds.rl-read-image-radius .markdown-preview-view.markdown-rendered .markdown-preview-section > .el-p > p > :is(iframe, :where(.webview-frame))[data-rl-embed-kind="generic"]:not(:where(.block-language-dataviewjs *)):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataview *)),
@@ -2709,7 +2723,12 @@ body.refined-layout-enabled.rl-edit-heading-gaps.rl-edit-generic-embeds .markdow
 
 body.refined-layout-enabled.rl-edit-heading-gaps.rl-edit-media .markdown-source-view.mod-cm6 .cm-content > [class*="HyperMD-header"] + :is(video, :is(iframe, :where(.webview-frame))[data-rl-video-embed], audio[data-rl-audio-embed], :is(iframe, :where(.webview-frame))[data-rl-embed-kind="responsive-audio"], :is(iframe, :where(.webview-frame))[data-rl-embed-kind="fixed-audio"]):not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)),
 body.refined-layout-enabled.rl-edit-heading-gaps.rl-edit-generic-embeds .markdown-source-view.mod-cm6 .cm-content > [class*="HyperMD-header"] + :is(iframe, :where(.webview-frame))[data-rl-embed-kind="generic"]:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .canvas-embed, .canvas-embed *, .markdown-embed, .markdown-embed *, .pdf-embed, .pdf-embed *, .mermaid, .mermaid *, .block-language-dataviewjs *, .block-language-dataview *, .callout *, .cm-callout *)) {
-  margin-block-start: var(--rl-edit-heading-gap-body-video-em) !important;
+  --rl-edit-direct-embed-pad-top: var(--rl-edit-heading-gap-body-video-em);
+
+  margin-block-start: 0 !important;
+  padding-block-start: var(--rl-edit-heading-gap-body-video-em) !important;
+  background-clip: content-box;
+  box-sizing: content-box !important;
 }
 
 body.refined-layout-enabled.rl-edit-heading-gaps .markdown-source-view.mod-cm6 .cm-content > [class*="HyperMD-header"] + .callout.drop-shadow:not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *)),

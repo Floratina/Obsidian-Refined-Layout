@@ -16,10 +16,11 @@ const modes = ["edit", "read"];
 test("margin bounds survive load and import while editor-only padding stays nonnegative", () => {
   const saved = structuredClone(DEFAULT_SETTINGS);
   for (const mode of modes) {
-    const paths = ["headingDecoration.marginRightPx", "image.marginTopPx", "image.marginBottomPx",
+    const paths = ["headingDecoration.marginRightPx",
       "callout.paragraphSpacingEm", "callout.table.spacingTopPx", "callout.table.spacingBottomPx",
       "blockquote.table.spacingTopPx", "blockquote.table.spacingBottomPx"];
-    if (mode === "read") paths.push("body.paragraphSpacingEm", "blockquote.paragraphSpacingEm", "table.spacingTopPx", "table.spacingBottomPx");
+    if (mode === "read") paths.push("body.paragraphSpacingEm", "blockquote.paragraphSpacingEm", "table.spacingTopPx", "table.spacingBottomPx",
+      "image.marginTopPx", "image.marginBottomPx", "headingGap.body.videoEm");
     for (const name of paths) {
       const path = name.split(".");
       const min = name.endsWith("Em") ? -5 : -64;
@@ -29,7 +30,8 @@ test("margin bounds survive load and import while editor-only padding stays nonn
       section[key] = key === "marginRightPx" ? -1 : min;
     }
   }
-  for (const name of ["table.spacingTopPx", "table.spacingBottomPx", "blockquote.paragraphSpacingEm"]) {
+  for (const name of ["table.spacingTopPx", "table.spacingBottomPx", "blockquote.paragraphSpacingEm",
+    "image.marginTopPx", "image.marginBottomPx", "headingGap.body.videoEm"]) {
     assert.equal(getNumberOptions("edit", name.split(".")).min, 0, name);
   }
   assert.deepEqual(mergeSettings(saved), saved);
@@ -190,11 +192,11 @@ for (const [action, load] of [["load", mergeSettings], ["import", importSettings
       body: { lineHeight: -1, listItemStartEm: -1, listBlockEndEm: -1 },
       headings: { h1: { topEm: -1, bottomEm: -1 } },
       blockquote: { paragraphSpacingEm: -1, listBlockStartEm: -1, headings: { h6: { topEm: -1, bottomEm: -1 } } },
-      image: { maxWidthPct: 500, radiusPx: Infinity },
+      image: { maxWidthPct: 500, radiusPx: Infinity, marginTopPx: -1, marginBottomPx: -1 },
       mermaid: { portraitAspectRatio: 0, landscapeMinWidthPx: 4097 },
       table: { fontSizePx: 129, lineHeight: NaN, spacingTopPx: -1, spacingBottomPx: -1 },
       headingGap: {
-        body: { emptyLineEm: -1, paragraphEm: -1, listEm: -1, codeEm: -1, quoteEm: -1, imageEm: -1 },
+        body: { emptyLineEm: -1, paragraphEm: -1, listEm: -1, codeEm: -1, quoteEm: -1, imageEm: -1, videoEm: -1 },
         callout: { emptyLineEm: -1 },
         blockquote: { emptyLineEm: -1, paragraphPx: -1, listPx: -1, quotePx: -1, codePx: -1 },
       },
@@ -208,7 +210,7 @@ for (const [action, load] of [["load", mergeSettings], ["import", importSettings
     const saved = structuredClone(DEFAULT_SETTINGS);
     saved.edit.headingGap.callout = { emptyLineEm: 0, paragraphPx: -3, listPx: -5, tablePx: -1,
       imagePx: -64, videoPx: -3, quotePx: -4, codePx: -2, calloutPx: -6 };
-    Object.assign(saved.edit.headingGap.body, { tableEm: -5, videoEm: -2, calloutEm: -1 });
+    Object.assign(saved.edit.headingGap.body, { tableEm: -5, calloutEm: -1 });
     Object.assign(saved.edit.headingGap.blockquote, { tablePx: -64, imagePx: -1, videoPx: -2, calloutPx: -3 });
     Object.assign(saved.edit.headingDecoration, { leftPx: -8, firstHeadingDecorOffsetPx: -64 });
     Object.assign(saved.edit.callout, { lastTableEndPx: -5, lastEmbedEndPx: -64, lastListEndEm: -5, listBlockEndEm: -1 });

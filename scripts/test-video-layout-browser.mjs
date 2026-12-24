@@ -71,16 +71,19 @@ const runnerCode = `
       near(line.height, iframe.height + 12 + 18, "No extra cm-widgetBuffer rows");
     });
 
-    await check("Edit direct Obsidian YouTube proxy iframe centered, 85% width, 16:9, margins", () => {
+    await check("Edit direct Obsidian YouTube proxy iframe centered, 85% width, 16:9 content box, zero vertical margin padding", () => {
       const el = document.getElementById("edit-obsidian-yt-iframe");
       if (!el.hasAttribute("data-rl-video-embed")) throw new Error("Missing data-rl-video-embed on releases.obsidian.md/youtube");
       const content = el.parentElement.getBoundingClientRect();
       const iframe = rect("edit-obsidian-yt-iframe");
+      const iframeStyle = style("edit-obsidian-yt-iframe");
       near(iframe.width, 800 * 0.85, "Obsidian YouTube proxy width");
-      near(iframe.height, iframe.width * 9 / 16, "Obsidian YouTube proxy 16:9 height");
+      near(iframe.height, iframe.width * 9 / 16 + 12 + 18, "Obsidian YouTube proxy border box includes 16:9 content + padding");
       near(iframe.left - content.left, (content.width - iframe.width) / 2, "Obsidian YouTube proxy centered");
-      near(parseFloat(style("edit-obsidian-yt-iframe").marginTop), 12, "Top margin");
-      near(parseFloat(style("edit-obsidian-yt-iframe").marginBottom), 18, "Bottom margin");
+      near(parseFloat(iframeStyle.marginTop), 0, "Zero top margin prevents CM6 height-map drift");
+      near(parseFloat(iframeStyle.marginBottom), 0, "Zero bottom margin prevents CM6 height-map drift");
+      near(parseFloat(iframeStyle.paddingTop), 12, "Top padding");
+      near(parseFloat(iframeStyle.paddingBottom), 18, "Bottom padding");
     });
 
     await check("Edit vertical Shorts iframe preserves 315/560 aspect ratio", () => {
@@ -976,15 +979,20 @@ const runnerCode = `
       if (!ext.hasAttribute("data-rl-video-embed")) throw new Error("Missing data-rl-video-embed on external .webview-frame");
       const extRect = rect("edit-wv-external-yt");
       const extGuest = rect("edit-wv-external-yt-guest");
+      const extStyle = style("edit-wv-external-yt");
       const content = rect("edit-content");
       near(extRect.width, 800 * 0.85, "External webview-frame video width");
-      near(extRect.height, extRect.width * 9 / 16, "External webview-frame 16:9 height");
       near(extGuest.width, extRect.width, "Guest webview fills external frame width");
-      near(extGuest.height, extRect.height, "Guest webview fills external frame height");
+      near(extGuest.height, extGuest.width * 9 / 16, "Guest webview keeps exact 16:9 height");
+      near(extRect.height, extGuest.height + 12 + 18, "External webview-frame border box measures 16:9 guest + padding");
+      near(extGuest.top - extRect.top, 12, "Guest webview top offset matches top padding");
+      near(extRect.bottom - extGuest.bottom, 18, "Guest webview bottom offset matches bottom padding");
       near(extRect.left - content.left, (content.width - extRect.width) / 2, "External webview-frame centered");
-      near(parseFloat(style("edit-wv-external-yt").marginTop), 12, "External webview-frame top margin");
-      near(parseFloat(style("edit-wv-external-yt").marginBottom), 18, "External webview-frame bottom margin");
-      near(parseFloat(style("edit-wv-external-yt").borderRadius), 10, "External webview-frame border radius");
+      near(parseFloat(extStyle.marginTop), 0, "External webview-frame zero top margin");
+      near(parseFloat(extStyle.marginBottom), 0, "External webview-frame zero bottom margin");
+      near(parseFloat(extStyle.paddingTop), 12, "External webview-frame top padding");
+      near(parseFloat(extStyle.paddingBottom), 18, "External webview-frame bottom padding");
+      near(parseFloat(extStyle.borderRadius), 10, "External webview-frame border radius");
       near(parseFloat(style("edit-wv-external-yt-guest").borderRadius), 10, "Guest webview inherits radius");
 
       const ytLine = rect("edit-wv-yt-line");
@@ -1052,6 +1060,16 @@ const runnerCode = `
 
       // Blank line between heading and direct .external-embed.webview-frame compresses with heading gap
       near(parseFloat(style("edit-wv-heading-blank").lineHeight), 4, "Heading blank before external .webview-frame uses heading-gap emptyLineEm");
+
+      // Direct .external-embed.webview-frame immediately after heading uses zero-margin padding-top override
+      const afterHeadingRect = rect("edit-wv-after-heading");
+      const afterHeadingGuest = rect("edit-wv-after-heading-guest");
+      const afterHeadingStyle = style("edit-wv-after-heading");
+      near(parseFloat(afterHeadingStyle.marginTop), 0, "Heading-gap direct webview-frame zero top margin");
+      near(parseFloat(afterHeadingStyle.paddingTop), 32, "Heading-gap direct webview-frame uses 2em = 32px padding-top");
+      near(parseFloat(afterHeadingStyle.paddingBottom), 18, "Heading-gap direct webview-frame keeps bottom padding");
+      near(afterHeadingGuest.height, afterHeadingGuest.width * 9 / 16, "Heading-gap direct webview-frame guest keeps 16:9 height");
+      near(afterHeadingRect.height, afterHeadingGuest.height + 32 + 18, "Heading-gap direct webview-frame border box measures guest + paddings");
 
       // Excluded and zero-sized WebView hosts remain untouched
       for (const id of ["edit-wv-zero-frame", "edit-wv-flex-frame", "canvas-wv-frame", "dataview-wv-frame"]) {

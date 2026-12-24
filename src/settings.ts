@@ -675,10 +675,11 @@ export function getNumberOptions(mode: ModeKey, path: readonly string[]): Requir
   // CM6 uses padding or line-height here; rendered Callouts use margins.
   const sourcePadding = mode === "edit" && (
     /^(body|blockquote)\.list/.test(name)
+    || /^image\.margin(Top|Bottom)Px$/.test(name)
     || /^blockquote\.embedMargin(Top|Bottom)Px$/.test(name)
     || /^(blockquote\.)?headings\.h[1-6]\.(top|bottom)Em$/.test(name)
     || /^headingGap\.(body|callout|blockquote)\.emptyLineEm$/.test(name)
-    || /^headingGap\.body\.(paragraph|list|quote|code|image)Em$/.test(name)
+    || /^headingGap\.body\.(paragraph|list|quote|code|image|video)Em$/.test(name)
     || /^headingGap\.blockquote\.(paragraph|list|quote|code)Px$/.test(name)
   );
   const marginSpacing = (key === "paragraphSpacingEm" && (mode === "read" || path[0] === "callout"))
