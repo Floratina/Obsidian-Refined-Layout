@@ -139,8 +139,8 @@ After enabling the plugin, open **Settings → Refined Layout**. The home page l
 
 - **Reset section**: Restores only the settings in the current section.
 - **Reset all**: Restores layout values and module switches for both Editing and Reading views and clears all custom per-image backgrounds, while keeping your interface language choice.
-- **Export settings**: Saves the complete configuration for both views as a JSON file for backup or transfer across devices.
-- **Import settings**: Loads settings from a JSON file and replaces the current configuration immediately upon success. Export a backup first if you want to keep your current setup.
+- **Export settings**: Opens a modal displaying the complete JSON configuration for both views with one-click copying to the clipboard for backup or transfer across devices.
+- **Import settings**: Paste exported JSON settings in the import modal or load an existing JSON file; replaces the current configuration immediately upon success. Export a backup first if you want to keep your current setup.
 
 ### Interface Language and Settings Search
 

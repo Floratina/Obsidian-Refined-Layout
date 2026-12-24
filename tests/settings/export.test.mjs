@@ -6,9 +6,10 @@ import { build } from "esbuild";
 const bundle = await build({
   stdin: {
     contents: `export { default as LayoutPlugin } from "./src/main";
-      export { exportSettingsFile } from "./src/settings-export";
+      export { copyTextToClipboard, serializeSettings } from "./src/settings-export";
+      export { cloneDefaultSettings } from "./src/settings";
       export { getTranslator } from "./src/i18n";
-      export { Platform, notices } from "obsidian";`,
+      export { notices } from "obsidian";`,
     resolveDir: fileURLToPath(new URL("../../", import.meta.url)),
     loader: "ts",
   },
@@ -38,144 +39,207 @@ const bundle = await build({
   }],
   bundle: true, format: "esm", platform: "node", write: false,
 });
-const { LayoutPlugin, exportSettingsFile, getTranslator, Platform, notices } =
+const { LayoutPlugin, copyTextToClipboard, serializeSettings, cloneDefaultSettings, getTranslator, notices } =
   await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString("base64")}`);
 
-const translate = getTranslator("en");
-const filename = "refined-layout-settings.json";
-const settings = { language: "en", edit: { body: { lineHeight: 1.23 } }, read: { image: { maxWidthPct: 73 } } };
-const json = JSON.stringify(settings, null, 2);
-
-function fixture(mobile = true) {
-  Platform.isMobile = mobile;
+function fixture() {
   notices.length = 0;
-  const writes = [];
-  const vault = {
-    getAbstractFileByPath: () => null,
-    create: async (path, data) => { writes.push({ path, data }); },
-  };
-  const shares = [];
-  const navigator = {
-    canShare: () => true,
-    share: async payload => { shares.push(payload); },
-  };
-  const win = { navigator, File, Blob };
-  const doc = { defaultView: win };
-  const run = () => LayoutPlugin.prototype.exportSettings.call({ settings, app: { vault } }, doc);
-  return { run, doc, win, vault, writes, shares, navigator };
+  const plugin = Object.create(LayoutPlugin.prototype);
+  plugin.settings = cloneDefaultSettings();
+  plugin.settings.language = "zh-CN";
+  plugin.settings.edit.body.lineHeight = 1.23;
+  plugin.settings.read.image.maxWidthPct = 73;
+  const applied = [];
+  plugin.applyAndScheduleSave = scope => applied.push({ scope, settings: structuredClone(plugin.settings) });
+  return { plugin, applied };
 }
 
-test("desktop downloads the settings JSON and keeps its URL alive until delayed cleanup", async () => {
-  const { run, doc, win, writes, shares } = fixture(false);
-  let blob, clicked, removed, cleanup, delay;
-  const revoked = [];
-  win.URL = {
-    createObjectURL(value) { blob = value; return "blob:settings"; },
-    revokeObjectURL(url) { revoked.push(url); },
+test("serialization and plugin export preserve both modes in indented JSON", () => {
+  const { plugin } = fixture();
+  const expected = JSON.stringify(plugin.settings, null, 2);
+  assert.equal(serializeSettings(plugin.settings), expected);
+  assert.equal(plugin.getExportSettingsJson(), expected);
+  assert.deepEqual(notices, []);
+});
+
+test("the modal window's clipboard receives the complete JSON without changing focus", async () => {
+  const { plugin } = fixture();
+  const text = plugin.getExportSettingsJson();
+  const writes = [];
+  const clipboard = { async writeText(value) { writes.push(value); } };
+  const button = {};
+  const doc = { defaultView: { navigator: { clipboard } }, activeElement: button };
+  assert.deepEqual(await copyTextToClipboard(text, doc), { status: "copied", method: "clipboard" });
+  assert.deepEqual(writes, [text]);
+  assert.equal(doc.activeElement, button);
+});
+
+test("a rejected clipboard write copies the entire visible selection and restores its direction and focus", async () => {
+  const text = "x".repeat(120_000);
+  const clipboard = { async writeText() { throw new Error("Permission denied"); } };
+  const button = { focus() { doc.activeElement = this; } };
+  let copied;
+  const doc = {
+    defaultView: { navigator: { clipboard } },
+    activeElement: button,
+    execCommand(command) {
+      const field = this.activeElement;
+      copied = { command, field, text: field.value.slice(field.selectionStart, field.selectionEnd) };
+      return true;
+    },
   };
-  win.setTimeout = (callback, ms) => { cleanup = callback; delay = ms; };
-  doc.body = {
-    createEl(tag) {
+  const field = {
+    ownerDocument: doc, isConnected: true, value: text,
+    selectionStart: 3, selectionEnd: 12, selectionDirection: "backward",
+    focus() { doc.activeElement = this; },
+    select() { this.setSelectionRange(0, 99_999); },
+    setSelectionRange(start, end, direction) {
+      this.selectionStart = start;
+      this.selectionEnd = end;
+      this.selectionDirection = direction;
+    },
+  };
+  assert.deepEqual(await copyTextToClipboard(text, doc, field), { status: "copied", method: "execCommand" });
+  assert.equal(copied.command, "copy");
+  assert.equal(copied.field, field);
+  assert.equal(copied.text.length, text.length);
+  assert.equal(copied.text, text);
+  assert.deepEqual([field.selectionStart, field.selectionEnd, field.selectionDirection], [3, 12, "backward"]);
+  assert.equal(doc.activeElement, button);
+});
+
+test("an empty selection direction restores the caret without passing an invalid direction", async () => {
+  const field = {
+    value: "settings", selectionStart: 2, selectionEnd: 2, selectionDirection: "",
+    setSelectionRange(start, end, direction) {
+      this.selectionStart = start;
+      this.selectionEnd = end;
+      this.selectionDirection = direction;
+    },
+  };
+  const doc = { defaultView: {}, activeElement: field, execCommand: () => true };
+  assert.equal((await copyTextToClipboard(field.value, doc, field)).status, "copied");
+  assert.deepEqual([field.selectionStart, field.selectionEnd, field.selectionDirection], [2, 2, undefined]);
+});
+
+function temporaryFieldDocument() {
+  const button = { focus() { doc.activeElement = this; } };
+  const body = { child: null, appendChild(child) { this.child = child; } };
+  const doc = {
+    defaultView: { navigator: {} }, activeElement: button, body,
+    createElement(tag) {
       return {
-        parentElement: this,
-        click() { clicked = [tag, this.download, this.href]; },
-        remove() { removed = true; },
+        tag, style: {},
+        focus() { doc.activeElement = this; },
+        setSelectionRange(start, end) { this.selection = this.value.slice(start, end); },
+        remove() { body.child = null; },
       };
     },
   };
-  await run();
-  assert.deepEqual(clicked, ["a", filename, "blob:settings"]);
-  assert.equal(removed, true);
-  assert.equal(blob.type, "application/json");
-  assert.equal(await blob.text(), json);
-  assert.deepEqual(revoked, []);
-  assert.ok(delay >= 1000);
-  cleanup();
-  assert.deepEqual(revoked, ["blob:settings"]);
-  assert.deepEqual(notices, [translate("notice.exported")]);
-  assert.deepEqual(writes, []);
-  assert.deepEqual(shares, []);
-});
-
-for (const failure of ["Blob", "createObjectURL"]) {
-  test(`desktop ${failure} failure logs the cause and only reports failure`, async t => {
-    const { run, win } = fixture(false);
-    const log = t.mock.method(console, "error", () => {});
-    const error = new Error(failure);
-    function fail() { throw error; }
-    if (failure === "Blob") win.Blob = fail;
-    else win.URL = { createObjectURL: fail };
-    await run();
-    assert.equal(log.mock.calls[0].arguments[1], error);
-    assert.deepEqual(notices, [translate("notice.exportFailed")]);
-  });
+  return { doc, button };
 }
 
-test("mobile shares the checked JSON file and waits for completion before reporting success", async () => {
-  const { run, navigator, writes } = fixture();
-  let checked, payload, finish;
-  navigator.canShare = ({ files }) => { checked = files; return true; };
-  navigator.share = data => new Promise(resolve => { payload = data; finish = resolve; });
-  const pending = run();
-  assert.deepEqual(notices, []);
-  assert.deepEqual(payload, { files: checked, title: filename });
-  assert.equal(checked.length, 1);
-  const [file] = checked;
-  assert.ok(file instanceof File);
-  assert.equal(file.name, filename);
-  assert.equal(file.type, "application/json");
-  assert.equal(await file.text(), json);
-  finish();
-  await pending;
-  assert.deepEqual(notices, [translate("notice.exported")]);
-  assert.deepEqual(writes, []);
+test("without a clipboard or source, a temporary read-only textarea is selected, then removed", async () => {
+  const { doc, button } = temporaryFieldDocument();
+  const text = "line 1\n第二行";
+  let copied;
+  doc.execCommand = command => {
+    const field = doc.body.child;
+    copied = { command, tag: field.tag, focused: field === doc.activeElement, readOnly: field.readOnly, text: field.selection };
+    return true;
+  };
+  assert.deepEqual(await copyTextToClipboard(text, doc), { status: "copied", method: "execCommand" });
+  assert.deepEqual(copied, { command: "copy", tag: "textarea", focused: true, readOnly: true, text });
+  assert.equal(doc.body.child, null);
+  assert.equal(doc.activeElement, button);
 });
 
-test("cancelling the share sheet neither writes nor notifies", async () => {
-  const { run, navigator, writes } = fixture();
-  navigator.share = async () => { throw new DOMException("Cancelled", "AbortError"); };
-  await run();
-  assert.deepEqual(writes, []);
-  assert.deepEqual(notices, []);
-});
-
-for (const [reason, configure] of [
-  ["missing File", win => { delete win.File; }],
-  ["missing share", win => { delete win.navigator.share; }],
-  ["missing canShare", win => { delete win.navigator.canShare; }],
-  ["unsupported MIME", win => { win.navigator.canShare = () => false; }],
-  ["throwing canShare", win => { win.navigator.canShare = () => { throw new TypeError(); }; }],
-  ["blocked share", win => { win.navigator.share = async () => { throw new DOMException("Blocked", "NotAllowedError"); }; }],
-]) {
-  test(`mobile saves to the vault on ${reason}`, async () => {
-    const { run, win, writes, shares } = fixture();
-    configure(win);
-    await run();
-    assert.deepEqual(shares, []);
-    assert.deepEqual(writes, [{ path: filename, data: json }]);
-    assert.deepEqual(notices, [translate("notice.exportedToVault", { path: filename })]);
-  });
-}
-
-test("vault export skips both indexed and unindexed files and reports the exact new path", async () => {
-  const { run, navigator, vault, writes } = fixture();
-  delete navigator.share;
-  vault.getAbstractFileByPath = path => path === filename ? { path } : null;
-  vault.adapter = { exists: async path => path === "refined-layout-settings-2.json" };
-  const path = "refined-layout-settings-3.json";
-  await run();
-  assert.deepEqual(writes, [{ path, data: json }]);
-  assert.deepEqual(notices, [translate("notice.exportedToVault", { path })]);
-});
-
-test("vault rejection returns failed and never reports a successful export", async t => {
-  const { run, navigator, vault, doc } = fixture();
-  delete navigator.share;
-  const error = new Error("Read-only vault");
-  vault.create = async () => { throw error; };
+test("without a document body the fallback fails without copying an unrelated selection", async t => {
   const log = t.mock.method(console, "error", () => {});
-  assert.deepEqual(await exportSettingsFile(settings, vault, true, doc), { status: "failed" });
-  assert.equal(log.mock.calls[0].arguments[1], error);
-  await run();
-  assert.deepEqual(notices, [translate("notice.exportFailed")]);
+  const doc = { defaultView: {}, body: null, execCommand: () => true };
+  assert.deepEqual(await copyTextToClipboard("settings", doc), { status: "failed" });
+  assert.equal(log.mock.callCount(), 0);
 });
+
+for (const outcome of ["refused", "threw"]) {
+  test(`when both methods fail and the copy command ${outcome}, restore focus and clean up`, async t => {
+    const { doc, button } = temporaryFieldDocument();
+    const denied = new Error("Permission denied");
+    const unsupported = new Error("Copy unavailable");
+    const log = t.mock.method(console, "error", () => {});
+    doc.defaultView.navigator.clipboard = { async writeText() { throw denied; } };
+    doc.execCommand = () => {
+      if (outcome === "threw") throw unsupported;
+      return false;
+    };
+    assert.deepEqual(await copyTextToClipboard("settings", doc), { status: "failed" });
+    assert.equal(doc.body.child, null);
+    assert.equal(doc.activeElement, button);
+    const errors = log.mock.calls.map(call => call.arguments[1]);
+    assert.ok(errors.includes(denied));
+    if (outcome === "threw") assert.ok(errors.includes(unsupported));
+  });
+}
+
+for (const via of ["text", "file"]) {
+  test(`${via} import applies both modes once and notifies in the imported language`, async () => {
+    const { plugin, applied } = fixture();
+    const imported = cloneDefaultSettings();
+    imported.language = "ja";
+    imported.edit.body.lineHeight = 1.75;
+    imported.read.image.maxWidthPct = 64;
+    const json = `\uFEFF${JSON.stringify(imported)}`;
+    const result = via === "text" ? plugin.importSettingsJson(json) : await plugin.importSettingsFile({ text: async () => json });
+    assert.deepEqual(result, { ok: true });
+    assert.deepEqual(plugin.settings, imported);
+    assert.deepEqual(applied, [{ scope: "all", settings: imported }]);
+    assert.deepEqual(notices, [getTranslator("ja")("notice.imported")]);
+  });
+}
+
+test("a file import superseded during reading silently discards both success and failure", async t => {
+  const { plugin, applied } = fixture();
+  const original = plugin.settings;
+  const snapshot = structuredClone(original);
+  const log = t.mock.method(console, "error", () => {});
+  for (const file of [
+    { text: async () => '{"schemaVersion":3,"language":"ja"}' },
+    { text: async () => { throw new Error("File unavailable"); } },
+  ]) {
+    let current = true;
+    const pending = plugin.importSettingsFile(file, () => current);
+    current = false;
+    assert.deepEqual(await pending, { ok: false, cancelled: true, errorMessage: "" });
+    assert.equal(plugin.settings, original);
+    assert.deepEqual(plugin.settings, snapshot);
+    assert.deepEqual(applied, []);
+    assert.deepEqual(notices, []);
+    assert.equal(log.mock.callCount(), 0);
+  }
+});
+
+for (const [name, code, run] of [
+  ["empty input", "emptyInput", plugin => plugin.importSettingsJson(" \n")],
+  ["malformed text", "invalidJson", plugin => plugin.importSettingsJson("{")],
+  ["malformed file", "invalidJson", plugin => plugin.importSettingsFile({ text: async () => "{" })],
+  ["unreadable file", "readFailed", (plugin, cause) => plugin.importSettingsFile({ text: async () => { throw cause; } })],
+]) {
+  test(`${name} returns a localized error without changing, saving or announcing settings`, async t => {
+    const { plugin, applied } = fixture();
+    const original = plugin.settings;
+    const snapshot = structuredClone(original);
+    const translate = getTranslator(original.language);
+    const log = t.mock.method(console, "error", () => {});
+    const cause = new Error("File unavailable");
+    assert.deepEqual(await run(plugin, cause), {
+      ok: false, errorMessage: translate("importModal.error", { detail: translate(`error.${code}`) }),
+    });
+    assert.equal(plugin.settings, original);
+    assert.deepEqual(plugin.settings, snapshot);
+    assert.deepEqual(applied, []);
+    assert.deepEqual(notices, []);
+    const logged = log.mock.calls[0].arguments[1];
+    if (code === "readFailed") assert.equal(logged, cause);
+    else assert.equal(logged.code, code);
+  });
+}

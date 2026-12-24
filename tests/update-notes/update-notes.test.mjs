@@ -486,19 +486,14 @@ test("import, reset and queued setting saves retain the marker; exports exclude 
   const imported = structuredClone(plugin.settings);
   imported.edit.body.lineHeight = 2;
   imported.lastSeenUpdateNotesId = "foreign-marker";
-  assert.equal(await plugin.importSettings({ text: async () => JSON.stringify(imported) }), true);
+  assert.deepEqual(await plugin.importSettingsFile({ text: async () => JSON.stringify(imported) }), { ok: true });
   // Flush the actual delayed-save path through unload.
   plugin.onunload();
   await plugin.saveQueue;
   assert.equal(writes.at(-1).edit.body.lineHeight, 2);
   assert.equal(writes.at(-1).lastSeenUpdateNotesId, UPDATE_NOTES_ID);
   assert.equal(plugin.settings.language, "zh-TW");
-  let exported;
-  t.mock.method(URL, "createObjectURL", (blob) => { exported = blob; return "blob:test"; });
-  setHostGlobal("createEl", () => ({ click() {}, remove() {} }));
-  setHostGlobal("document", { body: { appendChild() {} } });
-  plugin.exportSettings();
-  const json = JSON.parse(await exported.text());
+  const json = JSON.parse(plugin.getExportSettingsJson());
   assert.equal("lastSeenUpdateNotesId" in json, false);
   assert.equal(json.edit.body.lineHeight, 2);
 });

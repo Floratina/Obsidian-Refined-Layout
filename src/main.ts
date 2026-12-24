@@ -1,6 +1,5 @@
 import { Notice, Plugin } from "obsidian";
-import * as Obsidian from "obsidian";
-import { exportSettingsFile } from "./settings-export";
+import { serializeSettings } from "./settings-export";
 import { createBlankLineNavigation } from "./blank-line-navigation";
 import { ImageBackgroundController, type ImageInspectionInfo } from "./image-background";
 import { ImageContextMenu } from "./image-context-menu";
@@ -23,6 +22,7 @@ import {
   type ImageBackgroundSettings,
   type ImageBackgroundSlotSettings,
   parseSettingsJson,
+  SettingsImportError,
   type EmbedSettings,
   type ModeKey,
   type ModuleKey,
@@ -43,6 +43,10 @@ const MERMAID_PORTRAIT_CLASS = "rl-mermaid-portrait";
 const MERMAID_NATURAL_WIDTH_PROPERTY = "--rl-mermaid-natural-width";
 const MERMAID_SVG_SELECTOR = ".mermaid > svg";
 const MERMAID_BYPASS_SELECTOR = ".block-language-dataviewjs, .canvas-wrapper, .canvas-node";
+
+export type SettingsImportResult =
+  | { ok: true; cancelled?: false }
+  | { ok: false; errorMessage: string; cancelled?: boolean };
 
 interface AppliedStyles {
   classes: Set<string>;
@@ -323,48 +327,39 @@ export default class RefinedLayoutPlugin extends Plugin {
     new Notice(getTranslator(language)("notice.resetAll"));
   }
 
-  async exportSettings(ownerDoc?: Document): Promise<void> {
-    const { Platform } = Obsidian;
-    const result = await exportSettingsFile(this.settings, this.app.vault, Platform?.isMobile ?? false, ownerDoc ?? document);
-    const t = getTranslator(this.settings.language);
-    switch (result.status) {
-      case "cancelled":
-        return;
-      case "saved-to-vault":
-        new Notice(t("notice.exportedToVault", { path: result.path }));
-        return;
-      case "failed":
-        new Notice(t("notice.exportFailed"));
-        return;
-      case "downloaded":
-      case "shared":
-        new Notice(t("notice.exported"));
-    }
+  getExportSettingsJson(): string {
+    return serializeSettings(this.settings);
   }
 
-  async importSettings(file: File): Promise<boolean> {
-    let json: string;
-    try {
-      json = await file.text();
-    } catch (error) {
-      console.error("[Refined Layout] Failed to read settings file.", error);
-      new Notice(getTranslator(this.settings.language)("notice.readFailed"));
-      return false;
-    }
-
+  importSettingsJson(json: string): SettingsImportResult {
     let imported: RefinedLayoutSettings;
     try {
       imported = parseSettingsJson(json);
     } catch (error) {
-      console.error("[Refined Layout] Invalid settings file.", error);
-      new Notice(formatImportError(error, getTranslator(this.settings.language)));
-      return false;
+      console.error("[Refined Layout] Invalid settings JSON.", error);
+      return { ok: false, errorMessage: formatImportError(error, getTranslator(this.settings.language)) };
     }
 
     this.settings = imported;
     this.applyAndScheduleSave("all");
     new Notice(getTranslator(this.settings.language)("notice.imported"));
-    return true;
+    return { ok: true };
+  }
+
+  async importSettingsFile(file: Pick<File, "text">, shouldApply?: () => boolean): Promise<SettingsImportResult> {
+    let json: string;
+    try {
+      json = await file.text();
+    } catch (error) {
+      if (shouldApply && !shouldApply()) return { ok: false, cancelled: true, errorMessage: "" };
+      console.error("[Refined Layout] Failed to read settings file.", error);
+      return {
+        ok: false,
+        errorMessage: formatImportError(new SettingsImportError("readFailed", error), getTranslator(this.settings.language)),
+      };
+    }
+    if (shouldApply && !shouldApply()) return { ok: false, cancelled: true, errorMessage: "" };
+    return this.importSettingsJson(json);
   }
 
   private applyAndScheduleSave(scope: "layout" | "all" | "images" | "save-only" = "layout"): void {

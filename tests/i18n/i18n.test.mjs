@@ -75,30 +75,30 @@ test("missing or empty translations fall back to English, including templates", 
   assert.equal(t("headings.top", { level: "H2" }), "Space above H2");
 });
 
-test("import failures expose localized notices instead of raw exceptions", () => {
-  for (const code of ["invalidJson", "invalidRoot", "unsupportedVersion"]) {
+test("import failures expose localized messages instead of raw exceptions", () => {
+  for (const code of ["emptyInput", "readFailed", "invalidJson", "invalidRoot", "unsupportedVersion"]) {
     const captured = new SettingsImportError(code);
     for (const locale of Object.keys(dictionaries)) {
       const t = translatorForLocale(locale);
-      const notice = formatImportError(captured, t);
-      assert.ok(notice.includes(dictionaries[locale][`error.${code}`]), locale);
-      assert.ok(!notice.includes(captured.message), locale);
-      assert.ok(!/\{\w+\}/.test(notice), locale);
+      const message = formatImportError(captured, t);
+      assert.ok(message.includes(dictionaries[locale][`error.${code}`]), locale);
+      assert.ok(!message.includes(captured.message), locale);
+      assert.ok(!/\{\w+\}/.test(message), locale);
     }
   }
   const expectedInvalidJson = {
-    en: "Refined Layout: Import failed. The file is not valid JSON.",
-    "zh-CN": "Refined Layout：导入失败，文件不是有效的 JSON。",
-    "zh-TW": "Refined Layout：匯入失敗，檔案不是有效的 JSON。",
-    ja: "Refined Layout：インポートに失敗しました。ファイルが有効な JSON ではありません。",
+    en: "Import failed: The input is not valid JSON.",
+    "zh-CN": "导入失败：配置内容不是有效的 JSON。",
+    "zh-TW": "匯入失敗：設定內容不是有效的 JSON。",
+    ja: "インポートに失敗しました：入力内容が有効な JSON ではありません。",
   };
   for (const [locale, expected] of Object.entries(expectedInvalidJson)) {
     assert.equal(formatImportError(new SettingsImportError("invalidJson"), translatorForLocale(locale)), expected);
     assert.ok(!formatImportError(new Error("untranslated detail"), translatorForLocale(locale)).includes("untranslated detail"));
   }
-  assert.equal(translatorForLocale("en")("notice.readFailed"), "Refined Layout: Could not read the settings file.");
-  assert.equal(translatorForLocale("zh-TW")("notice.readFailed"), "Refined Layout：無法讀取設定檔。");
-  assert.equal(translatorForLocale("ja")("notice.readFailed"), "Refined Layout：設定ファイルを読み取れませんでした。");
+  assert.equal(translatorForLocale("en")("notice.copied"), "Refined Layout: Settings copied to clipboard.");
+  assert.equal(translatorForLocale("zh-TW")("notice.copied"), "Refined Layout：設定已複製到剪貼簿。");
+  assert.equal(translatorForLocale("ja")("notice.copied"), "Refined Layout：設定をクリップボードにコピーしました。");
 });
 
 test("group IDs remain identical across all four languages and both modes", () => {

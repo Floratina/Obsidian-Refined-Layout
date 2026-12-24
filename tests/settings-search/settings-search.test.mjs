@@ -25,7 +25,12 @@ const result = await build({
         export class Plugin { constructor(app, manifest) { this.app = app; this.manifest = manifest; } }
         export class App {}
         export class Modal {
-          contentEl = { settings: [], empty() { this.settings = []; } };
+          constructor() {
+            const doc = createMockDocument();
+            this.modalEl = makeElement({ tagName: "DIV", cls: "modal" }, doc);
+            this.contentEl = this.modalEl.createDiv({ cls: "modal-content" });
+            doc.body.appendChild(this.modalEl);
+          }
           setTitle(value) { this.title = value; return this; }
           setContent(value) { this.description = value; return this; }
           open() { Modal.current = this; this.onOpen(); }
@@ -81,11 +86,19 @@ const result = await build({
         }
         export function createMockDocument() {
           const listeners = new Map();
+          const copied = [];
           const doc = {
+            copied,
             listenerCount(type) { return listeners.get(type)?.size ?? 0; },
             defaultView: {
               focused: null,
+              navigator: {
+                clipboard: {
+                  async writeText(text) { copied.push(text); },
+                },
+              },
               setTimeout: globalThis.setTimeout.bind(globalThis),
+              clearTimeout: globalThis.clearTimeout.bind(globalThis),
             },
             addEventListener(type, fn) {
               if (!listeners.has(type)) listeners.set(type, new Set());
@@ -94,6 +107,7 @@ const result = await build({
             removeEventListener(type, fn) { listeners.get(type)?.delete(fn); },
             createElement(tag) { return makeElement({ tagName: tag.toUpperCase() }, doc); },
           };
+          doc.body = makeElement({ tagName: "BODY" }, doc);
           return doc;
         }
         const defaultDoc = createMockDocument();
@@ -121,6 +135,7 @@ const result = await build({
             scrollWidth: 0,
             clientWidth: 0,
             settings: [],
+            get isConnected() { return this.parentElement !== null || this === this.ownerDocument?.body; },
             get lastElementChild() { return this.children.at(-1) ?? null; },
             setAttribute(k, v) {
               this.attr[k] = String(v);
@@ -170,6 +185,8 @@ const result = await build({
               this.dispatchEvent({ type: "click", bubbles: true });
             },
             focus() { this.ownerDocument.defaultView.focused = this; },
+            select() { this.selected = true; },
+            setSelectionRange(start, end) { this.selectionStart = start; this.selectionEnd = end; },
             closest(selector) {
               const cls = selector.startsWith(".") ? selector.slice(1) : selector;
               let cursor = this;
@@ -457,21 +474,84 @@ test("home exposes global settings and 10 unified category entries without home 
   }
 });
 
-test("global actions import through the clicked window and reset both views with feedback", async () => {
+test("global actions export via modal, import via paste or JSON file, and reset both views with feedback", async () => {
   const { plugin, tab } = fixture();
   const definitions = nativeFields(tab.getSettingDefinitions());
   const setting = new Setting();
-  const settingsDocument = {};
+  const actions = definitions.find(({ item }) => item.name === "Manage settings").item;
+  actions.render(setting);
+  assert.deepEqual(actions.aliases, ["Import settings", "Export settings", "Reset settings"]);
+  const importButton = setting.buttons.find((button) => button.label === "Import settings");
+  const exportButton = setting.buttons.find((button) => button.label === "Export settings");
+  const resetButton = setting.buttons.find((button) => button.label === "Reset settings");
+  assert.equal(resetButton.destructive, true);
+  assert.equal(resetButton.cta, true);
+
+  // 1. Export modal displays formatted JSON and copies to clipboard on click.
+  exportButton.click();
+  const exportModal = Modal.current;
+  assert.equal(exportModal.title, "Export settings");
+  const exportTextarea = exportModal.contentEl.querySelector("textarea");
+  assert.equal(exportTextarea.readOnly, true);
+  assert.deepEqual(JSON.parse(exportTextarea.value), plugin.settings);
+  const copyButton = exportModal.contentEl.settings[0].buttons[1];
+  assert.equal(copyButton.label, "Copy to clipboard");
+  assert.equal(copyButton.cta, true);
+  copyButton.click();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(exportModal.modalEl.ownerDocument.copied, [exportTextarea.value]);
+  assert.equal(copyButton.label, "Copied");
+  assert.equal(Notice.messages.at(-1), translatorForLocale("en")("notice.copied"));
+  exportModal.contentEl.settings[0].buttons[0].click();
+  assert.equal(exportModal.closed, true);
+
+  // 2. Import modal validates inline on paste and preserves settings on error.
+  const before = structuredClone(plugin.settings);
+  importButton.click();
+  const importModal = Modal.current;
+  assert.equal(importModal.title, "Import settings");
+  const importTextarea = importModal.contentEl.querySelector("textarea");
+  const errorEl = importModal.contentEl.querySelector(".rl-settings-transfer-error");
+  const confirmImport = importModal.contentEl.settings[0].buttons[1];
+  assert.equal(errorEl.hidden, true);
+  confirmImport.click();
+  assert.equal(errorEl.hidden, false);
+  assert.equal(errorEl.textContent, "Import failed: No settings JSON was provided.");
+  assert.notEqual(importModal.closed, true);
+  assert.deepEqual(plugin.settings, before);
+  importTextarea.value = "{bad";
+  importTextarea.dispatchEvent({ type: "input" });
+  assert.equal(errorEl.hidden, true);
+  confirmImport.click();
+  assert.equal(errorEl.hidden, false);
+  assert.equal(errorEl.textContent, "Import failed: The input is not valid JSON.");
+  assert.deepEqual(plugin.settings, before);
+
+  // Paste valid JSON and import.
+  const pasted = cloneDefaultSettings();
+  pasted.edit.body.lineHeight = 2.15;
+  importTextarea.value = JSON.stringify(pasted, null, 2);
+  importTextarea.dispatchEvent({ type: "input" });
+  confirmImport.click();
+  assert.equal(importModal.closed, true);
+  assert.deepEqual(plugin.settings, pasted);
+  assert.deepEqual(plugin.saved, pasted);
+  assert.equal(tab.updates, 1, "Successful paste import refreshes the settings page");
+
+  // 3. Import modal secondary "Import from JSON file" button supports cancel and valid JSON file import.
+  importButton.click();
+  const fileModal = Modal.current;
+  const origCreateEl = fileModal.contentEl.createEl.bind(fileModal.contentEl);
   let input;
   let pickerOpened = 0;
-  setting.controlEl.createEl = (tag) => {
-    assert.equal(tag, "input");
+  fileModal.contentEl.createEl = (tag, opts) => {
+    if (tag !== "input") return origCreateEl(tag, opts);
     input = Object.assign(new EventTarget(), {
-      ownerDocument: settingsDocument,
+      ownerDocument: fileModal.modalEl.ownerDocument,
       isConnected: true,
       remove() { this.isConnected = false; },
       click() {
-        assert.equal(this.ownerDocument, settingsDocument);
+        assert.equal(this.ownerDocument, fileModal.modalEl.ownerDocument);
         assert.equal(this.isConnected, true);
         assert.equal(this.type, "file");
         assert.equal(this.accept, ".json,application/json");
@@ -480,21 +560,14 @@ test("global actions import through the clicked window and reset both views with
     });
     return input;
   };
-  const actions = definitions.find(({ item }) => item.name === "Manage settings").item;
-  actions.render(setting);
-  assert.deepEqual(actions.aliases, ["Import settings", "Export settings", "Reset settings"]);
-  const importButton = setting.buttons.find((button) => button.label === "Import settings");
-  const resetButton = setting.buttons.find((button) => button.label === "Reset settings");
-  assert.equal(resetButton.destructive, true);
-  assert.equal(resetButton.cta, true);
-  const before = structuredClone(plugin.settings);
-  importButton.click();
+  const fileButton = fileModal.contentEl.querySelector(".rl-settings-transfer-file-btn");
+  fileButton.click();
   input.dispatchEvent(new Event("cancel"));
   assert.equal(input.isConnected, false);
-  assert.deepEqual(plugin.settings, before, "Cancel must preserve the current settings");
-  assert.equal(plugin.saved, undefined);
+  assert.deepEqual(plugin.settings, pasted, "Cancel must preserve the current settings");
+  assert.notEqual(fileModal.closed, true);
 
-  importButton.click();
+  fileButton.click();
   const imported = cloneDefaultSettings();
   imported.language = "zh-CN";
   imported.imageBackgroundOverrides = { "vault:图.png": { preset: "custom", customColor: "#123456" } };
@@ -507,9 +580,10 @@ test("global actions import through the clicked window and reset both views with
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(pickerOpened, 2, "The picker can reopen after cancellation");
   assert.equal(input.isConnected, false);
+  assert.equal(fileModal.closed, true);
   assert.deepEqual(plugin.settings, imported);
   assert.deepEqual(plugin.saved, imported);
-  assert.equal(tab.updates, 1, "Successful import refreshes the settings page");
+  assert.equal(tab.updates, 2, "Successful file import refreshes the settings page");
 
   resetButton.click();
   const t = translatorForLocale(imported.language);
@@ -524,7 +598,7 @@ test("global actions import through the clicked window and reset both views with
   assert.equal(cancel.label, t("actions.cancel"));
   cancel.click();
   assert.deepEqual(plugin.saved, imported, "Cancel must not persist a reset");
-  assert.equal(tab.updates, 1);
+  assert.equal(tab.updates, 2);
   resetButton.click();
   const confirm = Modal.current.contentEl.settings[0].buttons[1];
   assert.equal(confirm.label, t("actions.resetAll"));
@@ -538,7 +612,7 @@ test("global actions import through the clicked window and reset both views with
   assert.deepEqual(plugin.saved.imageBackgroundOverrides, {});
   assert.equal(plugin.saved.language, "zh-CN");
   assert.deepEqual(plugin.saved, defaults);
-  assert.equal(tab.updates, 2);
+  assert.equal(tab.updates, 3);
   assert.equal(Notice.messages.at(-1), translatorForLocale(imported.language)("notice.resetAll"));
 });
 

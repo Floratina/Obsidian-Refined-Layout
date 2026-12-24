@@ -46,6 +46,7 @@ import {
   type TabOption,
   type TabsControlHandle,
 } from "./settings-tabs-ui";
+import { ExportSettingsModal, ImportSettingsModal } from "./settings-transfer-modals";
 
 export type { ResettableSection } from "./settings-catalog";
 
@@ -1061,11 +1062,11 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
                 .addButton((button) => button
                   .setButtonText(t("actions.import"))
                   .setTooltip(t("actions.importDesc"))
-                  .onClick(() => this.pickSettingsFile(setting.controlEl)))
+                  .onClick(() => new ImportSettingsModal(this.app, this.plugin, () => this.refresh()).open()))
                 .addButton((button) => button
                   .setButtonText(t("actions.export"))
                   .setTooltip(t("actions.exportDesc"))
-                  .onClick(() => this.plugin.exportSettings(setting.controlEl.ownerDocument)))
+                  .onClick(() => new ExportSettingsModal(this.app, this.plugin).open()))
                 .addButton((button) => setDestructiveButton(button)
                   .setButtonText(t("actions.resetAll"))
                   .setTooltip(t("actions.resetAllDesc"))
@@ -1142,29 +1143,6 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
       this.plugin.resetAll();
       this.refresh();
     }).open();
-  }
-
-  private pickSettingsFile(container: HTMLElement): void {
-    // File pickers need the click's window and a connected element, including
-    // when Obsidian opens settings in a separate window.
-    const input = container.createEl("input");
-    input.type = "file";
-    input.accept = ".json,application/json";
-    input.hidden = true;
-    input.addEventListener("cancel", () => input.remove(), { once: true });
-    input.addEventListener("change", () => {
-      const file = input.files?.[0];
-      input.remove();
-      if (file === undefined) {
-        return;
-      }
-      void this.plugin.importSettings(file).then((imported) => {
-        if (imported) {
-          this.refresh();
-        }
-      });
-    }, { once: true });
-    input.click();
   }
 
   private renderModuleRow(

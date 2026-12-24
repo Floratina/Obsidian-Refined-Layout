@@ -34,68 +34,69 @@ __export(main_exports, {
   default: () => RefinedLayoutPlugin
 });
 module.exports = __toCommonJS(main_exports);
-var import_obsidian7 = require("obsidian");
-var Obsidian3 = __toESM(require("obsidian"), 1);
+var import_obsidian8 = require("obsidian");
 
 // src/settings-export.ts
-var BASENAME = "refined-layout-settings";
-var FILENAME = `${BASENAME}.json`;
-var MIME = "application/json";
-async function shareSettings(win, json) {
-  const nav = win.navigator;
-  if (!nav?.share || !nav.canShare || !win.File) return;
-  let files;
-  try {
-    files = [new win.File([json], FILENAME, { type: MIME })];
-    if (!nav.canShare({ files })) return;
-  } catch {
-    return;
-  }
-  try {
-    await nav.share({ files, title: FILENAME });
-    return "shared";
-  } catch (error) {
-    if (error && typeof error === "object" && "name" in error && error.name === "AbortError") return "cancelled";
-    return;
-  }
+function serializeSettings(settings) {
+  return JSON.stringify(settings, null, 2);
 }
-async function saveToVault(vault, json) {
-  let path = FILENAME;
-  for (let suffix = 2; vault.getAbstractFileByPath(path) || await vault.adapter?.exists?.(path); suffix++) {
-    path = `${BASENAME}-${suffix}.json`;
-  }
-  await vault.create(path, json);
-  return { status: "saved-to-vault", path };
-}
-async function exportSettingsFile(settings, vault, mobile, doc) {
+function copySelection(text, doc, source) {
+  if (!doc.execCommand) return false;
+  const previousFocus = doc.activeElement;
+  const reuse = source?.value === text && !source.disabled && source.isConnected !== false && (!source.ownerDocument || source.ownerDocument === doc);
+  if (!reuse && !doc.body) return false;
+  const textarea = reuse ? source : doc.createElement("textarea");
+  const { selectionStart, selectionEnd, selectionDirection } = textarea;
   try {
-    const json = JSON.stringify(settings, null, 2);
-    const win = doc.defaultView ?? window;
-    if (mobile) {
-      const status = await shareSettings(win, json);
-      if (status) return { status };
-      return await saveToVault(vault, json);
-    }
-    const blob = new win.Blob([json], { type: MIME });
-    const url = win.URL.createObjectURL(blob);
-    try {
-      const anchor = doc.body.createEl?.("a") ?? createEl("a");
-      try {
-        anchor.href = url;
-        anchor.download = FILENAME;
-        if (anchor.parentElement !== doc.body) doc.body.appendChild(anchor);
-        anchor.click();
-      } finally {
-        anchor.remove();
+    if (!reuse) {
+      textarea.readOnly = true;
+      textarea.value = text;
+      if (textarea.style) {
+        textarea.style.cssText = "position: fixed; left: -10000px; top: 0; opacity: 0; pointer-events: none;";
       }
-    } finally {
-      win.setTimeout(() => win.URL.revokeObjectURL(url), 1e3);
+      doc.body.appendChild(textarea);
     }
-    return { status: "downloaded" };
-  } catch (error) {
-    console.error("[Refined Layout] Failed to export settings.", error);
-    return { status: "failed" };
+    textarea.focus?.({ preventScroll: true });
+    textarea.select?.();
+    textarea.setSelectionRange?.(0, text.length);
+    return doc.execCommand?.("copy") === true;
+  } finally {
+    try {
+      if (!reuse) {
+        if (textarea.remove) textarea.remove();
+        else doc.body.removeChild?.(textarea);
+      } else if (selectionStart != null && selectionEnd != null) {
+        textarea.setSelectionRange?.(selectionStart, selectionEnd, selectionDirection || void 0);
+      }
+    } catch (error) {
+      console.error("[Refined Layout] Failed to clean up the copy selection.", error);
+    }
+    try {
+      previousFocus?.focus?.({ preventScroll: true });
+    } catch (error) {
+      console.error("[Refined Layout] Failed to restore focus after copying.", error);
+    }
   }
+}
+async function copyTextToClipboard(text, doc, sourceTextarea) {
+  const win = doc.defaultView ?? (typeof window !== "undefined" ? window : void 0);
+  let clipboardError;
+  try {
+    const clipboard = win?.navigator?.clipboard;
+    if (clipboard?.writeText) {
+      await clipboard.writeText(text);
+      return { status: "copied", method: "clipboard" };
+    }
+  } catch (error) {
+    clipboardError = error;
+  }
+  try {
+    if (copySelection(text, doc, sourceTextarea)) return { status: "copied", method: "execCommand" };
+  } catch (error) {
+    console.error("[Refined Layout] Failed to copy selected text.", error);
+  }
+  if (clipboardError !== void 0) console.error("[Refined Layout] Failed to write to clipboard.", clipboardError);
+  return { status: "failed" };
 }
 
 // src/blank-line-navigation.ts
@@ -1499,9 +1500,11 @@ var SettingsImportError = class extends Error {
   }
 };
 function parseSettingsJson(json) {
+  const normalized = json.trim();
+  if (!normalized) throw new SettingsImportError("emptyInput");
   let candidate;
   try {
-    candidate = JSON.parse(json);
+    candidate = JSON.parse(normalized);
   } catch (error) {
     throw new SettingsImportError("invalidJson", error);
   }
@@ -2208,12 +2211,23 @@ var en = {
   "updateNotes.welcomeTitle": "Welcome to Refined Layout!",
   "updateNotes.welcomeDescription": "See improvements and fixes in the current version.",
   "actions.export": "Export settings",
-  "actions.exportDesc": "Export the current settings for both views as a JSON file.",
+  "actions.exportDesc": "View and copy the current settings for both views as JSON.",
   "actions.import": "Import settings",
-  "actions.importDesc": "Import settings from a JSON file, replacing the current settings on success.",
+  "actions.importDesc": "Paste exported JSON settings or load a JSON file to replace the current settings.",
   "actions.resetAll": "Reset settings",
   "actions.resetAllDesc": "Restore defaults for both views, all module switches, and clear all custom per-image backgrounds (keeps your language choice).",
   "actions.cancel": "Cancel",
+  "actions.close": "Close",
+  "exportModal.title": "Export settings",
+  "exportModal.description": "Copy the JSON below to back up your settings for both views or transfer them to another device.",
+  "exportModal.copy": "Copy to clipboard",
+  "exportModal.copied": "Copied",
+  "importModal.title": "Import settings",
+  "importModal.description": "Paste exported JSON below, or load an existing JSON file. Importing replaces your current settings for both views.",
+  "importModal.placeholder": "Paste JSON settings here...",
+  "importModal.fromFile": "Import from JSON file",
+  "importModal.confirm": "Import",
+  "importModal.error": "Import failed: {detail}.",
   "resetAll.title": "Reset all settings?",
   "resetAll.description": "This will restore defaults for both views and all module switches, and clear all custom per-image backgrounds, replacing your current layout adjustments. Your interface language choice will be kept.",
   "aria.mode": "Settings view",
@@ -2488,17 +2502,16 @@ var en = {
   "gap.contextVideo": "Spacing for a media card immediately after a heading in {context}.",
   "gap.contextCallout": "Spacing for a Callout immediately after a heading in {context}.",
   "unit.ratio": "\xD7",
-  "notice.exported": "Refined Layout: Settings exported.",
-  "notice.exportedToVault": "Refined Layout: Settings saved to vault: {path}.",
-  "notice.exportFailed": "Refined Layout: Could not export settings.",
+  "notice.copied": "Refined Layout: Settings copied to clipboard.",
+  "notice.copyFailed": "Refined Layout: Could not copy automatically. Please select and copy the text manually.",
   "notice.imported": "Refined Layout: Settings imported.",
   "notice.resetAll": "Refined Layout: Settings for both views have been reset.",
-  "notice.readFailed": "Refined Layout: Could not read the settings file.",
-  "notice.importFailed": "Refined Layout: Import failed. {detail}.",
-  "error.invalidJson": "The file is not valid JSON",
-  "error.invalidRoot": "The settings file must contain a JSON object at its root",
-  "error.unsupportedVersion": "The settings file's schemaVersion must be 1, 2, or 3",
-  "error.invalidFile": "The file format is invalid"
+  "error.emptyInput": "No settings JSON was provided",
+  "error.readFailed": "Could not read the selected settings file",
+  "error.invalidJson": "The input is not valid JSON",
+  "error.invalidRoot": "The settings JSON must contain an object at its root",
+  "error.unsupportedVersion": "The settings schemaVersion must be 1, 2, or 3",
+  "error.invalidConfig": "The settings format is invalid"
 };
 
 // src/i18n/zh-CN.ts
@@ -2538,12 +2551,23 @@ var translations = {
   "updateNotes.welcomeTitle": "\u6B22\u8FCE\u4F7F\u7528 Refined Layout\uFF01",
   "updateNotes.welcomeDescription": "\u67E5\u770B\u5F53\u524D\u7248\u672C\u7684\u6539\u8FDB\u4E0E\u4FEE\u590D\u3002",
   "actions.export": "\u5BFC\u51FA\u914D\u7F6E",
-  "actions.exportDesc": "\u628A\u5F53\u524D\u7F16\u8F91\u548C\u9605\u8BFB\u4E24\u5957\u8BBE\u7F6E\u5BFC\u51FA\u4E3A JSON \u6587\u4EF6\u3002",
+  "actions.exportDesc": "\u67E5\u770B\u5E76\u590D\u5236\u5F53\u524D\u7F16\u8F91\u548C\u9605\u8BFB\u4E24\u5957\u8BBE\u7F6E\u7684 JSON \u914D\u7F6E\u3002",
   "actions.import": "\u5BFC\u5165\u914D\u7F6E",
-  "actions.importDesc": "\u4ECE JSON \u6587\u4EF6\u5BFC\u5165\u8BBE\u7F6E\uFF0C\u5BFC\u5165\u6210\u529F\u540E\u7ACB\u5373\u66FF\u6362\u5F53\u524D\u914D\u7F6E\u3002",
+  "actions.importDesc": "\u7C98\u8D34\u5BFC\u51FA\u7684 JSON \u914D\u7F6E\u6216\u4ECE JSON \u6587\u4EF6\u5BFC\u5165\uFF0C\u6210\u529F\u540E\u7ACB\u5373\u66FF\u6362\u5F53\u524D\u914D\u7F6E\u3002",
   "actions.resetAll": "\u91CD\u7F6E\u914D\u7F6E",
   "actions.resetAllDesc": "\u6062\u590D\u7F16\u8F91\u548C\u9605\u8BFB\u4E24\u5957\u8BBE\u7F6E\u3001\u5168\u90E8\u6A21\u5757\u5F00\u5173\uFF0C\u5E76\u6E05\u7A7A\u6240\u6709\u5355\u56FE\u81EA\u5B9A\u4E49\u80CC\u666F\uFF08\u4FDD\u7559\u754C\u9762\u8BED\u8A00\uFF09\u3002",
   "actions.cancel": "\u53D6\u6D88",
+  "actions.close": "\u5173\u95ED",
+  "exportModal.title": "\u5BFC\u51FA\u914D\u7F6E",
+  "exportModal.description": "\u590D\u5236\u4E0B\u65B9 JSON \u6587\u672C\uFF0C\u5373\u53EF\u5907\u4EFD\u7F16\u8F91\u548C\u9605\u8BFB\u4E24\u5957\u914D\u7F6E\uFF0C\u6216\u8FC1\u79FB\u5230\u5176\u4ED6\u8BBE\u5907\u3002",
+  "exportModal.copy": "\u590D\u5236\u5230\u526A\u8D34\u677F",
+  "exportModal.copied": "\u5DF2\u590D\u5236",
+  "importModal.title": "\u5BFC\u5165\u914D\u7F6E",
+  "importModal.description": "\u5728\u4E0B\u65B9\u7C98\u8D34\u5BFC\u51FA\u7684 JSON \u914D\u7F6E\uFF0C\u6216\u4ECE\u5DF2\u6709\u7684 JSON \u6587\u4EF6\u8BFB\u53D6\u3002\u5BFC\u5165\u6210\u529F\u540E\u4F1A\u7ACB\u5373\u66FF\u6362\u5F53\u524D\u7684\u7F16\u8F91\u548C\u9605\u8BFB\u4E24\u5957\u914D\u7F6E\u3002",
+  "importModal.placeholder": "\u5728\u6B64\u7C98\u8D34 JSON \u914D\u7F6E\u6587\u672C...",
+  "importModal.fromFile": "\u4ECE JSON \u6587\u4EF6\u5BFC\u5165",
+  "importModal.confirm": "\u5BFC\u5165",
+  "importModal.error": "\u5BFC\u5165\u5931\u8D25\uFF1A{detail}\u3002",
   "resetAll.title": "\u91CD\u7F6E\u5168\u90E8\u914D\u7F6E\uFF1F",
   "resetAll.description": "\u8FD9\u4F1A\u5C06\u7F16\u8F91\u548C\u9605\u8BFB\u4E24\u5957\u914D\u7F6E\u53CA\u5168\u90E8\u6A21\u5757\u5F00\u5173\u6062\u590D\u4E3A\u9ED8\u8BA4\u503C\uFF0C\u5E76\u6E05\u7A7A\u6240\u6709\u5355\u56FE\u81EA\u5B9A\u4E49\u80CC\u666F\uFF0C\u66FF\u6362\u4F60\u5F53\u524D\u7684\u6392\u7248\u8C03\u6574\u3002\u754C\u9762\u8BED\u8A00\u9009\u62E9\u4F1A\u4FDD\u7559\u3002",
   "aria.mode": "\u8BBE\u7F6E\u6A21\u5F0F",
@@ -2818,17 +2842,16 @@ var translations = {
   "gap.contextVideo": "{context} \u5185\u6807\u9898\u540E\u7D27\u90BB\u5A92\u4F53\u5361\u7247\u65F6\u7684\u95F4\u8DDD\u3002",
   "gap.contextCallout": "{context} \u5185\u6807\u9898\u540E\u7D27\u90BB Callout \u65F6\u7684\u95F4\u8DDD\u3002",
   "unit.ratio": "\u500D",
-  "notice.exported": "Refined Layout\uFF1A\u914D\u7F6E\u5DF2\u5BFC\u51FA\u3002",
-  "notice.exportedToVault": "Refined Layout\uFF1A\u914D\u7F6E\u5DF2\u4FDD\u5B58\u5230\u5E93\u4E2D\uFF1A{path}\u3002",
-  "notice.exportFailed": "Refined Layout\uFF1A\u65E0\u6CD5\u5BFC\u51FA\u914D\u7F6E\u6587\u4EF6\u3002",
+  "notice.copied": "Refined Layout\uFF1A\u914D\u7F6E\u5DF2\u590D\u5236\u5230\u526A\u8D34\u677F\u3002",
+  "notice.copyFailed": "Refined Layout\uFF1A\u65E0\u6CD5\u81EA\u52A8\u590D\u5236\u5230\u526A\u8D34\u677F\uFF0C\u8BF7\u624B\u52A8\u5168\u9009\u590D\u5236\u4E0A\u65B9\u6587\u672C\u3002",
   "notice.imported": "Refined Layout\uFF1A\u914D\u7F6E\u5DF2\u5BFC\u5165\u3002",
   "notice.resetAll": "Refined Layout\uFF1A\u7F16\u8F91\u548C\u9605\u8BFB\u4E24\u5957\u914D\u7F6E\u5DF2\u6062\u590D\u9ED8\u8BA4\u503C\u3002",
-  "notice.readFailed": "Refined Layout\uFF1A\u65E0\u6CD5\u8BFB\u53D6\u914D\u7F6E\u6587\u4EF6\u3002",
-  "notice.importFailed": "Refined Layout\uFF1A\u5BFC\u5165\u5931\u8D25\uFF0C{detail}\u3002",
-  "error.invalidJson": "\u6587\u4EF6\u4E0D\u662F\u6709\u6548\u7684 JSON",
-  "error.invalidRoot": "\u914D\u7F6E\u6587\u4EF6\u6839\u8282\u70B9\u5FC5\u987B\u662F\u5BF9\u8C61",
-  "error.unsupportedVersion": "\u914D\u7F6E\u6587\u4EF6\u7684 schemaVersion \u5FC5\u987B\u662F 1\u30012 \u6216 3",
-  "error.invalidFile": "\u6587\u4EF6\u683C\u5F0F\u65E0\u6548"
+  "error.emptyInput": "\u672A\u8F93\u5165\u914D\u7F6E\u5185\u5BB9",
+  "error.readFailed": "\u65E0\u6CD5\u8BFB\u53D6\u6240\u9009\u914D\u7F6E\u6587\u4EF6",
+  "error.invalidJson": "\u914D\u7F6E\u5185\u5BB9\u4E0D\u662F\u6709\u6548\u7684 JSON",
+  "error.invalidRoot": "\u914D\u7F6E\u5185\u5BB9\u6839\u8282\u70B9\u5FC5\u987B\u662F JSON \u5BF9\u8C61",
+  "error.unsupportedVersion": "\u914D\u7F6E\u7684 schemaVersion \u5FC5\u987B\u662F 1\u30012 \u6216 3",
+  "error.invalidConfig": "\u914D\u7F6E\u683C\u5F0F\u65E0\u6548"
 };
 
 // src/i18n/zh-TW.ts
@@ -2868,12 +2891,23 @@ var translations2 = {
   "updateNotes.welcomeTitle": "\u6B61\u8FCE\u4F7F\u7528 Refined Layout\uFF01",
   "updateNotes.welcomeDescription": "\u6AA2\u8996\u76EE\u524D\u7248\u672C\u7684\u6539\u5584\u8207\u4FEE\u6B63\u3002",
   "actions.export": "\u532F\u51FA\u8A2D\u5B9A",
-  "actions.exportDesc": "\u5C07\u76EE\u524D\u7DE8\u8F2F\u8207\u95B1\u8B80\u5169\u5957\u8A2D\u5B9A\u532F\u51FA\u70BA JSON \u6A94\u6848\u3002",
+  "actions.exportDesc": "\u6AA2\u8996\u4E26\u8907\u88FD\u76EE\u524D\u7DE8\u8F2F\u8207\u95B1\u8B80\u5169\u5957\u8A2D\u5B9A\u7684 JSON \u5167\u5BB9\u3002",
   "actions.import": "\u532F\u5165\u8A2D\u5B9A",
-  "actions.importDesc": "\u5F9E JSON \u6A94\u6848\u532F\u5165\u8A2D\u5B9A\uFF0C\u6210\u529F\u5F8C\u7ACB\u5373\u53D6\u4EE3\u76EE\u524D\u8A2D\u5B9A\u3002",
+  "actions.importDesc": "\u8CBC\u4E0A\u532F\u51FA\u7684 JSON \u8A2D\u5B9A\u6216\u5F9E JSON \u6A94\u6848\u532F\u5165\uFF0C\u6210\u529F\u5F8C\u7ACB\u5373\u53D6\u4EE3\u76EE\u524D\u8A2D\u5B9A\u3002",
   "actions.resetAll": "\u91CD\u8A2D\u8A2D\u5B9A",
   "actions.resetAllDesc": "\u9084\u539F\u7DE8\u8F2F\u8207\u95B1\u8B80\u5169\u5957\u8A2D\u5B9A\u53CA\u6240\u6709\u6A21\u7D44\u958B\u95DC\u7684\u9810\u8A2D\u503C\uFF0C\u4E26\u6E05\u9664\u6240\u6709\u55AE\u5716\u81EA\u8A02\u80CC\u666F\uFF08\u4FDD\u7559\u4ECB\u9762\u8A9E\u8A00\uFF09\u3002",
   "actions.cancel": "\u53D6\u6D88",
+  "actions.close": "\u95DC\u9589",
+  "exportModal.title": "\u532F\u51FA\u8A2D\u5B9A",
+  "exportModal.description": "\u8907\u88FD\u4E0B\u65B9 JSON \u6587\u5B57\uFF0C\u5373\u53EF\u5099\u4EFD\u7DE8\u8F2F\u8207\u95B1\u8B80\u5169\u5957\u8A2D\u5B9A\uFF0C\u6216\u79FB\u8F49\u81F3\u5176\u4ED6\u88DD\u7F6E\u3002",
+  "exportModal.copy": "\u8907\u88FD\u5230\u526A\u8CBC\u7C3F",
+  "exportModal.copied": "\u5DF2\u8907\u88FD",
+  "importModal.title": "\u532F\u5165\u8A2D\u5B9A",
+  "importModal.description": "\u5728\u4E0B\u65B9\u8CBC\u4E0A\u532F\u51FA\u7684 JSON \u8A2D\u5B9A\uFF0C\u6216\u5F9E\u65E2\u6709\u7684 JSON \u6A94\u6848\u8B80\u53D6\u3002\u532F\u5165\u6210\u529F\u5F8C\u6703\u7ACB\u5373\u53D6\u4EE3\u76EE\u524D\u7684\u7DE8\u8F2F\u8207\u95B1\u8B80\u5169\u5957\u8A2D\u5B9A\u3002",
+  "importModal.placeholder": "\u5728\u6B64\u8CBC\u4E0A JSON \u8A2D\u5B9A\u6587\u5B57...",
+  "importModal.fromFile": "\u5F9E JSON \u6A94\u6848\u532F\u5165",
+  "importModal.confirm": "\u532F\u5165",
+  "importModal.error": "\u532F\u5165\u5931\u6557\uFF1A{detail}\u3002",
   "resetAll.title": "\u91CD\u8A2D\u6240\u6709\u8A2D\u5B9A\uFF1F",
   "resetAll.description": "\u9019\u6703\u5C07\u7DE8\u8F2F\u8207\u95B1\u8B80\u5169\u5957\u8A2D\u5B9A\u53CA\u6240\u6709\u6A21\u7D44\u958B\u95DC\u9084\u539F\u70BA\u9810\u8A2D\u503C\uFF0C\u4E26\u6E05\u9664\u6240\u6709\u55AE\u5716\u81EA\u8A02\u80CC\u666F\uFF0C\u53D6\u4EE3\u4F60\u76EE\u524D\u7684\u6392\u7248\u8ABF\u6574\u3002\u4ECB\u9762\u8A9E\u8A00\u9078\u64C7\u6703\u4FDD\u7559\u3002",
   "aria.mode": "\u8A2D\u5B9A\u6A21\u5F0F",
@@ -3148,17 +3182,16 @@ var translations2 = {
   "gap.contextVideo": "{context}\u5167\u6A19\u984C\u5F8C\u7DCA\u9130\u5A92\u9AD4\u5361\u7247\u6642\u7684\u9593\u8DDD\u3002",
   "gap.contextCallout": "{context}\u5167\u6A19\u984C\u5F8C\u7DCA\u9130 Callout \u6642\u7684\u9593\u8DDD\u3002",
   "unit.ratio": "\u500D",
-  "notice.exported": "Refined Layout\uFF1A\u8A2D\u5B9A\u5DF2\u532F\u51FA\u3002",
-  "notice.exportedToVault": "Refined Layout\uFF1A\u8A2D\u5B9A\u5DF2\u5132\u5B58\u81F3\u4FDD\u7BA1\u5EAB\uFF1A{path}\u3002",
-  "notice.exportFailed": "Refined Layout\uFF1A\u7121\u6CD5\u532F\u51FA\u8A2D\u5B9A\u6A94\u3002",
+  "notice.copied": "Refined Layout\uFF1A\u8A2D\u5B9A\u5DF2\u8907\u88FD\u5230\u526A\u8CBC\u7C3F\u3002",
+  "notice.copyFailed": "Refined Layout\uFF1A\u7121\u6CD5\u81EA\u52D5\u8907\u88FD\u5230\u526A\u8CBC\u7C3F\uFF0C\u8ACB\u624B\u52D5\u5168\u9078\u8907\u88FD\u4E0A\u65B9\u6587\u5B57\u3002",
   "notice.imported": "Refined Layout\uFF1A\u8A2D\u5B9A\u5DF2\u532F\u5165\u3002",
   "notice.resetAll": "Refined Layout\uFF1A\u7DE8\u8F2F\u8207\u95B1\u8B80\u5169\u5957\u8A2D\u5B9A\u5DF2\u9084\u539F\u70BA\u9810\u8A2D\u503C\u3002",
-  "notice.readFailed": "Refined Layout\uFF1A\u7121\u6CD5\u8B80\u53D6\u8A2D\u5B9A\u6A94\u3002",
-  "notice.importFailed": "Refined Layout\uFF1A\u532F\u5165\u5931\u6557\uFF0C{detail}\u3002",
-  "error.invalidJson": "\u6A94\u6848\u4E0D\u662F\u6709\u6548\u7684 JSON",
-  "error.invalidRoot": "\u8A2D\u5B9A\u6A94\u7684\u6839\u7BC0\u9EDE\u5FC5\u9808\u662F\u7269\u4EF6",
-  "error.unsupportedVersion": "\u8A2D\u5B9A\u6A94\u7684 schemaVersion \u5FC5\u9808\u662F 1\u30012 \u6216 3",
-  "error.invalidFile": "\u6A94\u6848\u683C\u5F0F\u7121\u6548"
+  "error.emptyInput": "\u672A\u8F38\u5165\u8A2D\u5B9A\u5167\u5BB9",
+  "error.readFailed": "\u7121\u6CD5\u8B80\u53D6\u6240\u9078\u8A2D\u5B9A\u6A94",
+  "error.invalidJson": "\u8A2D\u5B9A\u5167\u5BB9\u4E0D\u662F\u6709\u6548\u7684 JSON",
+  "error.invalidRoot": "\u8A2D\u5B9A\u5167\u5BB9\u7684\u6839\u7BC0\u9EDE\u5FC5\u9808\u662F JSON \u7269\u4EF6",
+  "error.unsupportedVersion": "\u8A2D\u5B9A\u7684 schemaVersion \u5FC5\u9808\u662F 1\u30012 \u6216 3",
+  "error.invalidConfig": "\u8A2D\u5B9A\u683C\u5F0F\u7121\u6548"
 };
 
 // src/i18n/ja.ts
@@ -3198,12 +3231,23 @@ var translations3 = {
   "updateNotes.welcomeTitle": "Refined Layout \u3078\u3088\u3046\u3053\u305D\uFF01",
   "updateNotes.welcomeDescription": "\u73FE\u5728\u306E\u30D0\u30FC\u30B8\u30E7\u30F3\u306E\u6539\u5584\u70B9\u3068\u4FEE\u6B63\u5185\u5BB9\u3092\u78BA\u8A8D\u3057\u307E\u3059\u3002",
   "actions.export": "\u8A2D\u5B9A\u3092\u30A8\u30AF\u30B9\u30DD\u30FC\u30C8",
-  "actions.exportDesc": "\u7DE8\u96C6\u30FB\u95B2\u89A7\u306E\u4E21\u30D3\u30E5\u30FC\u306E\u73FE\u5728\u306E\u8A2D\u5B9A\u3092 JSON \u30D5\u30A1\u30A4\u30EB\u306B\u30A8\u30AF\u30B9\u30DD\u30FC\u30C8\u3057\u307E\u3059\u3002",
+  "actions.exportDesc": "\u7DE8\u96C6\u30FB\u95B2\u89A7\u306E\u4E21\u30D3\u30E5\u30FC\u306E\u73FE\u5728\u306E\u8A2D\u5B9A\u3092 JSON \u3068\u3057\u3066\u8868\u793A\u30FB\u30B3\u30D4\u30FC\u3057\u307E\u3059\u3002",
   "actions.import": "\u8A2D\u5B9A\u3092\u30A4\u30F3\u30DD\u30FC\u30C8",
-  "actions.importDesc": "JSON \u30D5\u30A1\u30A4\u30EB\u304B\u3089\u8A2D\u5B9A\u3092\u8AAD\u307F\u8FBC\u307F\u3001\u6210\u529F\u3059\u308B\u3068\u73FE\u5728\u306E\u8A2D\u5B9A\u3092\u7F6E\u304D\u63DB\u3048\u307E\u3059\u3002",
+  "actions.importDesc": "\u30A8\u30AF\u30B9\u30DD\u30FC\u30C8\u3057\u305F JSON \u8A2D\u5B9A\u3092\u8CBC\u308A\u4ED8\u3051\u308B\u304B\u3001JSON \u30D5\u30A1\u30A4\u30EB\u304B\u3089\u8AAD\u307F\u8FBC\u3093\u3067\u73FE\u5728\u306E\u8A2D\u5B9A\u3092\u7F6E\u304D\u63DB\u3048\u307E\u3059\u3002",
   "actions.resetAll": "\u8A2D\u5B9A\u3092\u30EA\u30BB\u30C3\u30C8",
   "actions.resetAllDesc": "\u4E21\u30D3\u30E5\u30FC\u306E\u8A2D\u5B9A\u30FB\u3059\u3079\u3066\u306E\u30E2\u30B8\u30E5\u30FC\u30EB\u5207\u308A\u66FF\u3048\u3092\u521D\u671F\u5024\u306B\u623B\u3057\u3001\u753B\u50CF\u3054\u3068\u306E\u500B\u5225\u80CC\u666F\u8A2D\u5B9A\u3092\u3059\u3079\u3066\u6D88\u53BB\u3057\u307E\u3059\uFF08\u8868\u793A\u8A00\u8A9E\u306F\u7DAD\u6301\u3057\u307E\u3059\uFF09\u3002",
   "actions.cancel": "\u30AD\u30E3\u30F3\u30BB\u30EB",
+  "actions.close": "\u9589\u3058\u308B",
+  "exportModal.title": "\u8A2D\u5B9A\u3092\u30A8\u30AF\u30B9\u30DD\u30FC\u30C8",
+  "exportModal.description": "\u4E0B\u306E JSON \u30C6\u30AD\u30B9\u30C8\u3092\u30B3\u30D4\u30FC\u3057\u3066\u3001\u4E21\u30D3\u30E5\u30FC\u306E\u8A2D\u5B9A\u3092\u30D0\u30C3\u30AF\u30A2\u30C3\u30D7\u3057\u305F\u308A\u4ED6\u306E\u30C7\u30D0\u30A4\u30B9\u3078\u79FB\u884C\u3057\u305F\u308A\u3067\u304D\u307E\u3059\u3002",
+  "exportModal.copy": "\u30AF\u30EA\u30C3\u30D7\u30DC\u30FC\u30C9\u306B\u30B3\u30D4\u30FC",
+  "exportModal.copied": "\u30B3\u30D4\u30FC\u3057\u307E\u3057\u305F",
+  "importModal.title": "\u8A2D\u5B9A\u3092\u30A4\u30F3\u30DD\u30FC\u30C8",
+  "importModal.description": "\u30A8\u30AF\u30B9\u30DD\u30FC\u30C8\u3057\u305F JSON \u3092\u4E0B\u306B\u8CBC\u308A\u4ED8\u3051\u308B\u304B\u3001\u65E2\u5B58\u306E JSON \u30D5\u30A1\u30A4\u30EB\u3092\u8AAD\u307F\u8FBC\u3093\u3067\u304F\u3060\u3055\u3044\u3002\u30A4\u30F3\u30DD\u30FC\u30C8\u306B\u6210\u529F\u3059\u308B\u3068\u3001\u73FE\u5728\u306E\u4E21\u30D3\u30E5\u30FC\u306E\u8A2D\u5B9A\u304C\u7F6E\u304D\u63DB\u308F\u308A\u307E\u3059\u3002",
+  "importModal.placeholder": "\u3053\u3053\u306B JSON \u8A2D\u5B9A\u3092\u8CBC\u308A\u4ED8\u3051...",
+  "importModal.fromFile": "JSON \u30D5\u30A1\u30A4\u30EB\u304B\u3089\u8AAD\u307F\u8FBC\u3080",
+  "importModal.confirm": "\u30A4\u30F3\u30DD\u30FC\u30C8",
+  "importModal.error": "\u30A4\u30F3\u30DD\u30FC\u30C8\u306B\u5931\u6557\u3057\u307E\u3057\u305F\uFF1A{detail}\u3002",
   "resetAll.title": "\u3059\u3079\u3066\u306E\u8A2D\u5B9A\u3092\u30EA\u30BB\u30C3\u30C8\u3057\u307E\u3059\u304B\uFF1F",
   "resetAll.description": "\u4E21\u30D3\u30E5\u30FC\u306E\u8A2D\u5B9A\u3068\u3059\u3079\u3066\u306E\u30E2\u30B8\u30E5\u30FC\u30EB\u5207\u308A\u66FF\u3048\u3092\u521D\u671F\u5024\u306B\u623B\u3057\u3001\u753B\u50CF\u3054\u3068\u306E\u500B\u5225\u80CC\u666F\u8A2D\u5B9A\u3092\u3059\u3079\u3066\u6D88\u53BB\u3057\u3066\u3001\u73FE\u5728\u306E\u30EC\u30A4\u30A2\u30A6\u30C8\u8ABF\u6574\u3092\u7F6E\u304D\u63DB\u3048\u307E\u3059\u3002\u8868\u793A\u8A00\u8A9E\u306E\u9078\u629E\u306F\u7DAD\u6301\u3055\u308C\u307E\u3059\u3002",
   "aria.mode": "\u8A2D\u5B9A\u5BFE\u8C61\u306E\u30D3\u30E5\u30FC",
@@ -3478,17 +3522,16 @@ var translations3 = {
   "gap.contextVideo": "{context}\u5185\u306E\u898B\u51FA\u3057\u306E\u76F4\u5F8C\u306B\u30E1\u30C7\u30A3\u30A2\u30AB\u30FC\u30C9\u304C\u7D9A\u304F\u5834\u5408\u306E\u9593\u9694\u3002",
   "gap.contextCallout": "{context}\u5185\u306E\u898B\u51FA\u3057\u306E\u76F4\u5F8C\u306B Callout \u304C\u7D9A\u304F\u5834\u5408\u306E\u9593\u9694\u3002",
   "unit.ratio": "\u500D",
-  "notice.exported": "Refined Layout\uFF1A\u8A2D\u5B9A\u3092\u30A8\u30AF\u30B9\u30DD\u30FC\u30C8\u3057\u307E\u3057\u305F\u3002",
-  "notice.exportedToVault": "Refined Layout\uFF1A\u8A2D\u5B9A\u3092\u4FDD\u7BA1\u5EAB\u306B\u4FDD\u5B58\u3057\u307E\u3057\u305F\uFF1A{path}\u3002",
-  "notice.exportFailed": "Refined Layout\uFF1A\u8A2D\u5B9A\u30D5\u30A1\u30A4\u30EB\u3092\u30A8\u30AF\u30B9\u30DD\u30FC\u30C8\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
+  "notice.copied": "Refined Layout\uFF1A\u8A2D\u5B9A\u3092\u30AF\u30EA\u30C3\u30D7\u30DC\u30FC\u30C9\u306B\u30B3\u30D4\u30FC\u3057\u307E\u3057\u305F\u3002",
+  "notice.copyFailed": "Refined Layout\uFF1A\u30AF\u30EA\u30C3\u30D7\u30DC\u30FC\u30C9\u306B\u81EA\u52D5\u30B3\u30D4\u30FC\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u4E0A\u306E\u30C6\u30AD\u30B9\u30C8\u3092\u624B\u52D5\u3067\u9078\u629E\u3057\u3066\u30B3\u30D4\u30FC\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
   "notice.imported": "Refined Layout\uFF1A\u8A2D\u5B9A\u3092\u30A4\u30F3\u30DD\u30FC\u30C8\u3057\u307E\u3057\u305F\u3002",
   "notice.resetAll": "Refined Layout\uFF1A\u4E21\u30D3\u30E5\u30FC\u306E\u8A2D\u5B9A\u3092\u521D\u671F\u5024\u306B\u623B\u3057\u307E\u3057\u305F\u3002",
-  "notice.readFailed": "Refined Layout\uFF1A\u8A2D\u5B9A\u30D5\u30A1\u30A4\u30EB\u3092\u8AAD\u307F\u53D6\u308C\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
-  "notice.importFailed": "Refined Layout\uFF1A\u30A4\u30F3\u30DD\u30FC\u30C8\u306B\u5931\u6557\u3057\u307E\u3057\u305F\u3002{detail}\u3002",
-  "error.invalidJson": "\u30D5\u30A1\u30A4\u30EB\u304C\u6709\u52B9\u306A JSON \u3067\u306F\u3042\u308A\u307E\u305B\u3093",
-  "error.invalidRoot": "\u8A2D\u5B9A\u30D5\u30A1\u30A4\u30EB\u306E\u30EB\u30FC\u30C8\u306F JSON \u30AA\u30D6\u30B8\u30A7\u30AF\u30C8\u3067\u3042\u308B\u5FC5\u8981\u304C\u3042\u308A\u307E\u3059",
-  "error.unsupportedVersion": "\u8A2D\u5B9A\u30D5\u30A1\u30A4\u30EB\u306E schemaVersion \u306F 1\u30012\u30013 \u306E\u3044\u305A\u308C\u304B\u3067\u3042\u308B\u5FC5\u8981\u304C\u3042\u308A\u307E\u3059",
-  "error.invalidFile": "\u30D5\u30A1\u30A4\u30EB\u5F62\u5F0F\u304C\u7121\u52B9\u3067\u3059"
+  "error.emptyInput": "\u8A2D\u5B9A\u306E JSON \u304C\u5165\u529B\u3055\u308C\u3066\u3044\u307E\u305B\u3093",
+  "error.readFailed": "\u9078\u629E\u3057\u305F\u8A2D\u5B9A\u30D5\u30A1\u30A4\u30EB\u3092\u8AAD\u307F\u53D6\u308C\u307E\u305B\u3093\u3067\u3057\u305F",
+  "error.invalidJson": "\u5165\u529B\u5185\u5BB9\u304C\u6709\u52B9\u306A JSON \u3067\u306F\u3042\u308A\u307E\u305B\u3093",
+  "error.invalidRoot": "\u8A2D\u5B9A JSON \u306E\u30EB\u30FC\u30C8\u306F\u30AA\u30D6\u30B8\u30A7\u30AF\u30C8\u3067\u3042\u308B\u5FC5\u8981\u304C\u3042\u308A\u307E\u3059",
+  "error.unsupportedVersion": "\u8A2D\u5B9A\u306E schemaVersion \u306F 1\u30012\u30013 \u306E\u3044\u305A\u308C\u304B\u3067\u3042\u308B\u5FC5\u8981\u304C\u3042\u308A\u307E\u3059",
+  "error.invalidConfig": "\u8A2D\u5B9A\u306E\u5F62\u5F0F\u304C\u7121\u52B9\u3067\u3059"
 };
 
 // src/i18n/core.ts
@@ -3933,8 +3976,8 @@ var ImageContextMenu = class {
 
 // src/i18n/import-error.ts
 function formatImportError(error, t) {
-  const detail = t(error instanceof SettingsImportError ? `error.${error.code}` : "error.invalidFile");
-  return t("notice.importFailed", { detail });
+  const detail = t(error instanceof SettingsImportError ? `error.${error.code}` : "error.invalidConfig");
+  return t("importModal.error", { detail });
 }
 
 // src/mermaid.ts
@@ -3978,7 +4021,7 @@ function isPortraitMermaid(width, height, portraitAspectRatio) {
 }
 
 // src/settings-tab.ts
-var import_obsidian5 = require("obsidian");
+var import_obsidian6 = require("obsidian");
 
 // src/settings-catalog.ts
 function getModeLabels(t) {
@@ -5108,6 +5151,204 @@ function createTabsControl(options) {
   };
 }
 
+// src/settings-transfer-modals.ts
+var Obsidian3 = __toESM(require("obsidian"), 1);
+var import_obsidian5 = require("obsidian");
+var COPY_FEEDBACK_MS = 1800;
+function isMobileEnvironment(doc) {
+  return (Obsidian3.Platform?.isMobile ?? false) || doc.body?.classList?.contains("is-mobile") === true;
+}
+var ExportSettingsModal = class extends import_obsidian5.Modal {
+  constructor(app, plugin) {
+    super(app);
+    this.plugin = plugin;
+    this.closed = false;
+    this.copyFeedbackTimer = null;
+  }
+  onOpen() {
+    this.closed = false;
+    const t = getTranslator(this.plugin.settings.language);
+    const json = this.plugin.getExportSettingsJson();
+    this.modalEl.addClass("rl-settings-transfer-modal", "rl-export-settings-modal");
+    this.setTitle(t("exportModal.title"));
+    this.contentEl.createEl("p", {
+      cls: "rl-settings-transfer-desc",
+      text: t("exportModal.description")
+    });
+    const textarea = this.contentEl.createEl("textarea", {
+      cls: "rl-settings-transfer-textarea rl-settings-transfer-textarea-readonly",
+      attr: {
+        readonly: "readonly",
+        spellcheck: "false",
+        "aria-label": t("exportModal.title")
+      }
+    });
+    textarea.readOnly = true;
+    textarea.value = json;
+    let copyButtonRef = null;
+    let copySeq = 0;
+    const handleCopy = async () => {
+      const seq = ++copySeq;
+      const doc = this.modalEl.ownerDocument ?? document;
+      const result = await copyTextToClipboard(json, doc, textarea);
+      if (this.closed || seq !== copySeq) return;
+      if (result.status === "copied") {
+        new import_obsidian5.Notice(t("notice.copied"));
+        if (copyButtonRef) {
+          copyButtonRef.setButtonText(t("exportModal.copied"));
+          const win = doc.defaultView ?? window;
+          if (this.copyFeedbackTimer !== null) {
+            win.clearTimeout?.(this.copyFeedbackTimer);
+          }
+          this.copyFeedbackTimer = win.setTimeout?.(() => {
+            this.copyFeedbackTimer = null;
+            if (!this.closed) {
+              copyButtonRef?.setButtonText(t("exportModal.copy"));
+            }
+          }, COPY_FEEDBACK_MS) ?? null;
+        }
+        return;
+      }
+      textarea.focus?.();
+      textarea.select?.();
+      textarea.setSelectionRange?.(0, json.length);
+      new import_obsidian5.Notice(t("notice.copyFailed"));
+    };
+    new import_obsidian5.Setting(this.contentEl).setClass("rl-settings-transfer-footer").addButton((button) => button.setButtonText(t("actions.close")).onClick(() => this.close())).addButton((button) => {
+      copyButtonRef = button;
+      button.setButtonText(t("exportModal.copy")).setCta().onClick(() => {
+        void handleCopy();
+      });
+    });
+  }
+  onClose() {
+    this.closed = true;
+    if (this.copyFeedbackTimer !== null) {
+      const win = this.modalEl?.ownerDocument?.defaultView ?? window;
+      win.clearTimeout?.(this.copyFeedbackTimer);
+      this.copyFeedbackTimer = null;
+    }
+    this.contentEl.empty();
+  }
+};
+var ImportSettingsModal = class extends import_obsidian5.Modal {
+  constructor(app, plugin, onImported) {
+    super(app);
+    this.plugin = plugin;
+    this.onImported = onImported;
+    this.closed = false;
+  }
+  onOpen() {
+    this.closed = false;
+    const t = getTranslator(this.plugin.settings.language);
+    const doc = this.modalEl.ownerDocument ?? document;
+    const isMobile = isMobileEnvironment(doc);
+    this.modalEl.addClass("rl-settings-transfer-modal", "rl-import-settings-modal");
+    this.setTitle(t("importModal.title"));
+    this.contentEl.createEl("p", {
+      cls: "rl-settings-transfer-desc",
+      text: t("importModal.description")
+    });
+    const toolbar = this.contentEl.createDiv({ cls: "rl-settings-transfer-toolbar" });
+    const fileButton = toolbar.createEl("button", {
+      cls: "rl-settings-transfer-file-btn",
+      attr: { type: "button" }
+    });
+    const fileIcon = fileButton.createSpan({
+      cls: "rl-settings-transfer-file-icon",
+      attr: { "aria-hidden": "true" }
+    });
+    (0, import_obsidian5.setIcon)(fileIcon, "file-up");
+    fileButton.createSpan({ text: t("importModal.fromFile") });
+    const errorEl = this.contentEl.createDiv({
+      cls: "rl-settings-transfer-error",
+      attr: { role: "alert" }
+    });
+    errorEl.hidden = true;
+    const showError = (message) => {
+      errorEl.textContent = message;
+      errorEl.hidden = false;
+      errorEl.classList?.add("is-visible");
+    };
+    const clearError = () => {
+      errorEl.textContent = "";
+      errorEl.hidden = true;
+      errorEl.classList?.remove("is-visible");
+    };
+    const textarea = this.contentEl.createEl("textarea", {
+      cls: "rl-settings-transfer-textarea",
+      attr: {
+        placeholder: t("importModal.placeholder"),
+        spellcheck: "false",
+        autocorrect: "off",
+        autocapitalize: "off",
+        autocomplete: "off",
+        "aria-label": t("importModal.title")
+      }
+    });
+    textarea.value = "";
+    textarea.addEventListener("input", clearError);
+    let activeFileInput = null;
+    let fileImportSeq = 0;
+    fileButton.addEventListener("click", () => {
+      activeFileInput?.remove();
+      const input = this.contentEl.createEl("input");
+      activeFileInput = input;
+      input.type = "file";
+      input.accept = ".json,application/json";
+      input.hidden = true;
+      const cleanupInput = () => {
+        if (activeFileInput === input) activeFileInput = null;
+        input.remove();
+      };
+      input.addEventListener("cancel", cleanupInput, { once: true });
+      input.addEventListener("change", () => {
+        const file = input.files?.[0];
+        cleanupInput();
+        if (file === void 0) return;
+        const seq = ++fileImportSeq;
+        clearError();
+        void this.plugin.importSettingsFile(file, () => !this.closed && seq === fileImportSeq).then((result) => {
+          if (this.closed || seq !== fileImportSeq || result.cancelled) return;
+          if (result.ok) {
+            this.close();
+            this.onImported();
+          } else {
+            showError(result.errorMessage);
+          }
+        });
+      }, { once: true });
+      input.click();
+    });
+    new import_obsidian5.Setting(this.contentEl).setClass("rl-settings-transfer-footer").addButton((button) => button.setButtonText(t("actions.cancel")).onClick(() => this.close())).addButton((button) => button.setButtonText(t("importModal.confirm")).setCta().onClick(() => {
+      fileImportSeq++;
+      clearError();
+      const result = this.plugin.importSettingsJson(textarea.value);
+      if (result.ok) {
+        this.close();
+        this.onImported();
+      } else {
+        showError(result.errorMessage);
+      }
+    }));
+    this.detachKeyboardAvoidance = attachModalKeyboardAvoidance({
+      mobile: isMobile,
+      modalEl: this.modalEl,
+      scrollEl: this.contentEl,
+      inputs: [textarea]
+    });
+    if (!isMobile) {
+      textarea.focus?.();
+    }
+  }
+  onClose() {
+    this.closed = true;
+    this.detachKeyboardAvoidance?.();
+    this.detachKeyboardAvoidance = void 0;
+    this.contentEl.empty();
+  }
+};
+
 // src/settings-tab.ts
 function findAncestorByClass(start, className) {
   if (!start) return null;
@@ -5563,7 +5804,7 @@ var CategoryPageController = class {
     this.onRelease();
   }
 };
-var RefinedLayoutSettingTab = class extends import_obsidian5.PluginSettingTab {
+var RefinedLayoutSettingTab = class extends import_obsidian6.PluginSettingTab {
   constructor(app, plugin) {
     super(app, plugin);
     this.plugin = plugin;
@@ -5585,7 +5826,7 @@ var RefinedLayoutSettingTab = class extends import_obsidian5.PluginSettingTab {
     this.runLegacyCleanups();
   }
   refresh() {
-    if ((0, import_obsidian5.requireApiVersion)("1.13.0")) {
+    if ((0, import_obsidian6.requireApiVersion)("1.13.0")) {
       this.update();
     } else {
       this.renderHome(this.containerEl);
@@ -5646,7 +5887,7 @@ var RefinedLayoutSettingTab = class extends import_obsidian5.PluginSettingTab {
     const pages = items.flatMap((item) => "items" in item ? item.items ?? [] : []);
     const page = pages.find((item) => "type" in item && item.type === "page" && item.id === this.legacyPageId);
     if (page) {
-      new import_obsidian5.Setting(containerEl).setName(page.name).setHeading().addExtraButton((button) => {
+      new import_obsidian6.Setting(containerEl).setName(page.name).setHeading().addExtraButton((button) => {
         button.setIcon("arrow-left").setTooltip(this.t("actions.back")).onClick(() => {
           this.legacyPageId = null;
           this.refresh();
@@ -5660,12 +5901,12 @@ var RefinedLayoutSettingTab = class extends import_obsidian5.PluginSettingTab {
     for (const item of items) {
       if ("type" in item) {
         if (item.type === "page") {
-          new import_obsidian5.Setting(container).setName(item.name).setDesc(item.desc ?? "").addExtraButton((button) => button.setIcon("chevron-right").setTooltip(item.name).onClick(() => {
+          new import_obsidian6.Setting(container).setName(item.name).setDesc(item.desc ?? "").addExtraButton((button) => button.setIcon("chevron-right").setTooltip(item.name).onClick(() => {
             this.legacyPageId = item.id;
             this.refresh();
           }));
-        } else if (typeof import_obsidian5.SettingGroup === "function") {
-          const group = new import_obsidian5.SettingGroup(container);
+        } else if (typeof import_obsidian6.SettingGroup === "function") {
+          const group = new import_obsidian6.SettingGroup(container);
           if (item.heading) group.setHeading(item.heading);
           if (item.cls) {
             const classes = item.cls.split(/\s+/).filter(Boolean);
@@ -5691,16 +5932,16 @@ var RefinedLayoutSettingTab = class extends import_obsidian5.PluginSettingTab {
           }
         } else {
           const groupEl = container.createDiv({ cls: `setting-group ${item.cls ?? ""}` });
-          if (item.heading) new import_obsidian5.Setting(groupEl).setName(item.heading).setHeading();
+          if (item.heading) new import_obsidian6.Setting(groupEl).setName(item.heading).setHeading();
           const fallbackGroup = { listEl: groupEl };
           for (const child of item.items ?? []) {
             if ("type" in child && child.type === "page") {
-              new import_obsidian5.Setting(groupEl).setName(child.name).setDesc(child.desc ?? "").addExtraButton((button) => button.setIcon("chevron-right").setTooltip(child.name).onClick(() => {
+              new import_obsidian6.Setting(groupEl).setName(child.name).setDesc(child.desc ?? "").addExtraButton((button) => button.setIcon("chevron-right").setTooltip(child.name).onClick(() => {
                 this.legacyPageId = child.id;
                 this.refresh();
               }));
             } else if ("render" in child && child.render) {
-              const setting = new import_obsidian5.Setting(groupEl).setName(child.name).setDesc(child.desc ?? "");
+              const setting = new import_obsidian6.Setting(groupEl).setName(child.name).setDesc(child.desc ?? "");
               const cleanup = child.render(setting, fallbackGroup);
               if (typeof cleanup === "function") {
                 this.legacyCleanups.push(cleanup);
@@ -5709,7 +5950,7 @@ var RefinedLayoutSettingTab = class extends import_obsidian5.PluginSettingTab {
           }
         }
       } else if ("render" in item && item.render) {
-        const setting = new import_obsidian5.Setting(container).setName(item.name).setDesc(item.desc ?? "");
+        const setting = new import_obsidian6.Setting(container).setName(item.name).setDesc(item.desc ?? "");
         const cleanup = item.render(setting);
         if (typeof cleanup === "function") {
           this.legacyCleanups.push(cleanup);
@@ -5727,7 +5968,7 @@ var RefinedLayoutSettingTab = class extends import_obsidian5.PluginSettingTab {
     this.t = getTranslator(this.plugin.settings.language);
     const t = this.t;
     const modes = getModeLabels(t);
-    const nativeMermaidZoom = (0, import_obsidian5.requireApiVersion)("1.15.0");
+    const nativeMermaidZoom = (0, import_obsidian6.requireApiVersion)("1.15.0");
     const pages = getSettingsTabs(t).map((tab) => {
       const groupsByMode = {
         edit: new SettingsCatalog(t, "edit", { nativeMermaidZoom }).build(tab),
@@ -5939,7 +6180,7 @@ var RefinedLayoutSettingTab = class extends import_obsidian5.PluginSettingTab {
             desc: t("actions.manageDesc"),
             aliases: [t("actions.import"), t("actions.export"), t("actions.resetAll")],
             render: (setting) => {
-              setting.setClass("rl-settings-config-actions").addButton((button) => button.setButtonText(t("actions.import")).setTooltip(t("actions.importDesc")).onClick(() => this.pickSettingsFile(setting.controlEl))).addButton((button) => button.setButtonText(t("actions.export")).setTooltip(t("actions.exportDesc")).onClick(() => this.plugin.exportSettings(setting.controlEl.ownerDocument))).addButton((button) => setDestructiveButton(button).setButtonText(t("actions.resetAll")).setTooltip(t("actions.resetAllDesc")).onClick(() => this.confirmResetAll()));
+              setting.setClass("rl-settings-config-actions").addButton((button) => button.setButtonText(t("actions.import")).setTooltip(t("actions.importDesc")).onClick(() => new ImportSettingsModal(this.app, this.plugin, () => this.refresh()).open())).addButton((button) => button.setButtonText(t("actions.export")).setTooltip(t("actions.exportDesc")).onClick(() => new ExportSettingsModal(this.app, this.plugin).open())).addButton((button) => setDestructiveButton(button).setButtonText(t("actions.resetAll")).setTooltip(t("actions.resetAllDesc")).onClick(() => this.confirmResetAll()));
             }
           },
           {
@@ -6002,26 +6243,6 @@ var RefinedLayoutSettingTab = class extends import_obsidian5.PluginSettingTab {
       this.refresh();
     }).open();
   }
-  pickSettingsFile(container) {
-    const input = container.createEl("input");
-    input.type = "file";
-    input.accept = ".json,application/json";
-    input.hidden = true;
-    input.addEventListener("cancel", () => input.remove(), { once: true });
-    input.addEventListener("change", () => {
-      const file = input.files?.[0];
-      input.remove();
-      if (file === void 0) {
-        return;
-      }
-      void this.plugin.importSettings(file).then((imported) => {
-        if (imported) {
-          this.refresh();
-        }
-      });
-    }, { once: true });
-    input.click();
-  }
   renderModuleRow(setting, tab, getActiveMode, onMutate) {
     let toggleComponent = null;
     let syncing = false;
@@ -6067,7 +6288,7 @@ var RefinedLayoutSettingTab = class extends import_obsidian5.PluginSettingTab {
       cls: "callout-icon",
       attr: { "aria-hidden": "true" }
     });
-    (0, import_obsidian5.setIcon)(icon, "lucide-info");
+    (0, import_obsidian6.setIcon)(icon, "lucide-info");
     callout.createDiv({
       cls: "rl-settings-infobox-content",
       text: message
@@ -6276,13 +6497,13 @@ var RefinedLayoutSettingTab = class extends import_obsidian5.PluginSettingTab {
   }
 };
 function setDestructiveButton(button) {
-  if ((0, import_obsidian5.requireApiVersion)("1.13.0")) {
+  if ((0, import_obsidian6.requireApiVersion)("1.13.0")) {
     return button.setDestructive().setCta();
   }
   button.buttonEl?.addClass("mod-warning");
   return button;
 }
-var ResetAllModal = class extends import_obsidian5.Modal {
+var ResetAllModal = class extends import_obsidian6.Modal {
   constructor(app, t, onConfirm) {
     super(app);
     this.t = t;
@@ -6291,7 +6512,7 @@ var ResetAllModal = class extends import_obsidian5.Modal {
   onOpen() {
     this.setTitle(this.t("resetAll.title"));
     this.setContent(this.t("resetAll.description"));
-    new import_obsidian5.Setting(this.contentEl).addButton((button) => button.setButtonText(this.t("actions.cancel")).onClick(() => this.close())).addButton((button) => setDestructiveButton(button).setButtonText(this.t("actions.resetAll")).onClick(() => {
+    new import_obsidian6.Setting(this.contentEl).addButton((button) => button.setButtonText(this.t("actions.cancel")).onClick(() => this.close())).addButton((button) => setDestructiveButton(button).setButtonText(this.t("actions.resetAll")).onClick(() => {
       this.close();
       this.onConfirm();
     }));
@@ -6302,7 +6523,7 @@ var ResetAllModal = class extends import_obsidian5.Modal {
 };
 
 // src/update-notes.ts
-var import_obsidian6 = require("obsidian");
+var import_obsidian7 = require("obsidian");
 
 // RELEASE_NOTES.md
 var RELEASE_NOTES_default = '# Refined Layout \u2014 Release Notes\n\n**English** | [\u7B80\u4F53\u4E2D\u6587](RELEASE_NOTES_zh-CN.md) | [\u7E41\u9AD4\u4E2D\u6587](RELEASE_NOTES_zh-TW.md) | [\u65E5\u672C\u8A9E](RELEASE_NOTES_ja.md)\n\n## 1.2.1\n\n#### Callout Mermaid diagram layout settings\n\n- Added a dedicated **Callout Mermaid diagrams** group under the Callout section, allowing Live Preview Mode and Reading view to independently configure **Portrait maximum width**, **Portrait aspect ratio threshold**, and **Landscape minimum width** for Mermaid diagrams inside Callouts (on Obsidian 1.15+, **Landscape minimum width** is automatically disabled just like the body setting).\n- Added **Inner top spacing** (preserving title bar spacing when the diagram is the first element), **Inner bottom spacing**, and **Last Mermaid diagram bottom spacing** (overriding inner bottom spacing when a Mermaid diagram is the last element in a Callout).\n- On upgrade from earlier versions, Callout Mermaid width and aspect ratio settings automatically inherit your saved body Mermaid values, while vertical margins and last-element bottom spacing use the new defaults.\n\n#### Fixes and improvements\n\n- Fixed an extra bottom margin on the last paragraph inside blockquotes in Reading view.\n- Isolated embedded media re-measurement scheduling across pop-out windows to prevent cross-window interference and improved cleanup on window close.\n- Improved TypeScript compatibility to align with Obsidian plugin review guidelines and simplified redundant CSS selectors without changing layout behavior.\n- Updated the English and Simplified Chinese READMEs with comparison screenshots, layout comparison docs, changelog links, and a contributing guide.\n\n#### Breaking changes\n\n- **Updated default layout values:** Adjusted default typography and spacing values across Live Preview Mode and Reading view (including heading top margins, list and blockquote spacing, Callout padding/margins and heading line height, body and Callout embedded content widths/margins, table font size and line height, and default Callout Mermaid portrait width and aspect ratio threshold). New installations and setting resets use the new defaults directly; upgrades preserve saved valid layout settings and use the new defaults to fill in missing or invalid fields.\n\n## 1.2.0\n\n#### Unified embedded content layout\n\n- Merged the former "Images" section into **Embedded content**, applying shared maximum width, corner radius, and top/bottom spacing to body images, embedded videos, music and audio cards, and other standalone embeds. Removed the image border width option.\n- Added the **Video, audio & local media** switch (enabled by default), supporting local video and audio (`![[video.mp4]]`, `![[audio.mp3]]`, `<video>`, `<audio controls>`), Obsidian external video embeds, and common video, music, and podcast platform `<iframe>` embeds (YouTube, Bilibili, Vimeo, Twitch, Niconico, Spotify, Apple Music, Apple Podcasts, SoundCloud, Bandcamp, NetEase Cloud Music, QQ Music, TIDAL, Deezer, Mixcloud, Audiomack, and more). Web video iframes scale proportionally (defaulting to 16:9); music and podcast cards preserve their native height while respecting platform width caps and inline corner radii; native `<audio controls>` bars keep their default browser styling.\n- Added the **Other standalone embeds** switch (disabled by default) to center and size other standalone web `<iframe>` embeds (maps, calendars, posts, web documents, etc.) with maximum width limits, corner radius, and vertical spacing, while leaving inline mixed content, multi-column layouts, hidden frames, and Obsidian note, PDF, and Canvas embeds untouched.\n- Added **Following media card spacing** under **After headings** for the main body, Callouts, and blockquotes.\n\n#### Transparent image background and per-image overrides\n\n- Added **Transparent image background** under **Embedded content** to detect transparent images (including embedded SVG files) and apply a subtle backdrop when foreground text or lines blend into the current theme background.\n- Supports separate configuration for **Dark mode background**, **Light mode background**, and **CORS-blocked external image fallback** (automatically skipping opaque formats such as JPG and BMP).\n- Supports per-image overrides via **Set image background** in the image context menu (with live preview and quick swatches) or `#no-bg` / `#light-bg` link tags, and syncs backdrops to the native fullscreen lightbox.\n- Automatically migrates or cleans up per-image overrides when vault files are renamed or deleted. **Reset settings** now also clears all custom per-image backgrounds while keeping your interface language choice.\n\n#### Callout inner layout and spacing improvements\n\n- Added dedicated **Nested card top margin** and **Nested card bottom margin** settings for Callouts nested inside another Callout.\n- Added **Horizontal rule top spacing** and **Horizontal rule bottom spacing** for dividers inside Callouts.\n- Expanded Callout images into **Callout embedded content** with shared width, corner radius, and top/bottom spacing controls for images and enabled embed cards, plus dedicated **Last embedded content bottom spacing** and **Last table bottom spacing** options.\n\n#### Settings navigation redesign and inline changelog notice\n\n- Reorganized the settings interface: the home page brings together language, settings management, changelog, and ten unified category entries. **Editing view** and **Reading view** switching now lives at the top of each category page and is shared across categories, paired with compact badges next to headings and horizontally scrollable group and H1\u2013H6 tab bars. Native settings search on Obsidian 1.13+ indexes both views and labels each result with its view.\n- Replaced the automatic update notes popup on install or update with an inline highlight on the **Changelog** row on the settings home page, which clears once you open the changelog.\n- Refined settings callout notice styling, tab indicator transitions, panel switching, and keyboard focus sync.\n\n#### Fixes and improvements\n\n- Improved pop-out window attachment and cleanup for layout variables, table blank lines, embedded media, Mermaid diagrams, transparent image backgrounds, and image context menus.\n- Fixed headings inside blockquotes in Live Preview Mode mistakenly triggering body heading-to-blockquote spacing, fixed Callout blank-line heading gap rules affecting unrelated blank lines and missing post-heading spacing for rendered elements in Live Preview Mode, and fixed missing post-heading spacing for code blocks, tables, images, and Callouts nested inside `blockquote` elements in Reading view.\n- Prevented the image background context menu item from appearing when the Embedded content / Images module is disabled in the active view, fixed status labels in the per-image background modal for pending loads and disabled detection or CORS fallback, improved fragment hint matching (`#no-bg` / `#light-bg`) in the lightbox, and avoided redundant pixel analysis when detection is not needed.\n- Unified numeric bounds validation on load and import, and scoped style refreshes so editing a setting avoids recomputing unrelated modules.\n\n#### Breaking changes and upgrade notes\n\n- **Removed image border width option:** The former image border width setting (`borderPx`) for body and Callout images\u2014along with internal `--rl-*-image-border-px` and `--rl-*-callout-image-border-px` CSS variables\u2014has been removed. Existing configuration files containing `borderPx` still load and import cleanly with that field ignored.\n- **New defaults active on upgrade:**\n  - **Video, audio & local media** is enabled by default for both views. If your Embedded content (formerly Images) module is on, image width, corner radius, and spacing also apply to supported media embeds. Turn off **Video, audio & local media** under **Embedded content** to keep styling limited to ordinary images.\n  - **Automatic transparent image backdrop** is enabled by default (Neutral light gray `#dcdfe4` for dark mode and CORS fallback; off for light mode). Disable it under **Embedded content \u2192 Transparent image background** if you prefer no automatic backdrop.\n- **New Callout spacing behavior:** Callout horizontal rules and Callout embedded content vertical margins now apply plugin defaults when the Callout module is enabled. Nested Callout margins and **Last table bottom spacing** automatically inherit your previously saved Callout outer margins and Callout table bottom spacing on upgrade.\n- **Stricter numeric bounds validation:** Invalid or out-of-range values in saved or manually edited configuration files now fall back individually to defaults (for example, editor-only padding and blank-line fields in Live Preview Mode no longer accept negative values).\n- **Compatibility:** Existing `schemaVersion` 1, 2, and 3 configurations migrate automatically. Configuration files exported from `1.2.0` include new fields that are ignored or unsupported by earlier versions (`1.0.4` and below). Requires Obsidian 1.12.7 or later; native settings search requires Obsidian 1.13 or later.\n\n## 1.0.4\n\n#### Obsidian 1.15 Mermaid compatibility\n\n- Added support for the new Mermaid rendering engine in Obsidian 1.15, preserving portrait diagram centering and maximum width controls while working with native responsive sizing, zoom, and pan.\n- On Obsidian 1.15 and later, "Landscape minimum width" is automatically disabled with an explanatory notice in settings, since Mermaid diagrams now natively resize, zoom, and pan. Earlier Obsidian versions retain this setting as before.\n- Changed the default "Portrait aspect ratio threshold" from `1` to `0.8`. Existing saved values are not overwritten.\n\n#### Other adjustments and fixes\n\n- Changed the default bottom spacing for H5 and H6 headings inside callouts in Reading view from `-4px` and `-2px` to `4px` and `2px`.\n- Fixed an extra divider line above the bottom button in the update notes dialog.\n\n## 1.0.3\n\n#### Added table layout settings\n\nYou can now adjust line height and paragraph spacing inside tables.\n\n#### UI updates\n\n- Updated the layout of the "Manage settings" buttons to be more compact.\n- You can now view the changelog at any time.\n- Updated the update notes dialog and added a "View full changelog" link.\n\n\n## 1.0.2\n\n#### Fixed list line height in Reading view\n\nRegular lists, nested lists, and task lists now follow the body line height setting. Lists inside callouts and blockquotes follow their respective inner body line height settings.\n\n#### Improved the update notes dialog\n\nRedesigned the update notes dialog and improved its text layout.\n\n## 1.0.1\n\n#### Fixed an issue where the cursor skipped some blank lines when moving up or down with the arrow keys.\n\nIn Live Preview Mode, Up/Down now stop at blank lines compressed by the plugin. Shift+Up/Down also extends selections across these lines.\n\n#### Other fixes\n\n- Fixed an issue that prevented settings from being imported.\n- Fixed missing confirmation and completion messages when resetting all settings.\n\n## 1.0.0\n\n#### Fixed an issue where the cursor skipped some blank lines when moving up or down with the arrow keys.\n\nIn Live Preview Mode, Up/Down now stop at blank lines compressed by the plugin. Shift+Up/Down also extends selections across these lines.\n\n## 0.2.0\n\n- **Native settings search:** On Obsidian 1.13 and later, search follows your selection of Live Preview Mode or Reading view and provides direct access to every heading level.\n- **Simpler settings navigation:** The home page brings together global controls, the view switcher, and category links. Each category opens its own detail page with native controls.\n- **Compatibility improvements:** Configuration import and export use native element helpers, and Mermaid diagram detection works more reliably across separate windows.\n\nExisting settings and configuration files remain compatible. The minimum supported Obsidian version is 1.12.7.\n\n## 0.1.0\n\nInitial release.\n\n- **Independent view settings:** Customize Live Preview Mode and Reading view separately, with module switches and layout values for each view. Changes apply immediately and save automatically.\n- **Typography and layout controls:** Adjust line height, spacing, and appearance for body text, lists, headings, callouts, blockquotes, images, tables, and code blocks. Set the gap after headings according to the content that follows.\n- **Mermaid diagram layout:** Control diagram width and centering, with horizontal scrolling for wide diagrams.\n- **Configuration management:** Reset individual sections or all layout settings, and import or export complete configurations as JSON files.\n- **Multilingual settings:** Choose English, Simplified Chinese, Traditional Chinese, or Japanese, or follow Obsidian\u2019s language.\n';
@@ -6380,7 +6601,7 @@ function extractVersionNotes(markdown, version) {
   }
   return content.join("\n").trim();
 }
-function getUpdateNotes(preference, version, readLanguage = import_obsidian6.getLanguage) {
+function getUpdateNotes(preference, version, readLanguage = import_obsidian7.getLanguage) {
   const locale = selectLocale(preference, readLanguage);
   const notes = localizedNotes[locale];
   const markdown = extractVersionNotes(notes.markdown, version);
@@ -6395,13 +6616,13 @@ function getUpdateNotes(preference, version, readLanguage = import_obsidian6.get
     fullLogUrl: `https://github.com/Floratina/Obsidian-Refined-Layout/blob/main/${notes.file}`
   };
 }
-var UpdateNotesModal = class extends import_obsidian6.Modal {
+var UpdateNotesModal = class extends import_obsidian7.Modal {
   constructor(app, notes, onShown, onClosed) {
     super(app);
     this.notes = notes;
     this.onShown = onShown;
     this.onClosed = onClosed;
-    this.renderComponent = new import_obsidian6.Component();
+    this.renderComponent = new import_obsidian7.Component();
   }
   async onOpen() {
     this.modalEl.addClass("rl-update-notes-modal");
@@ -6426,7 +6647,7 @@ var UpdateNotesModal = class extends import_obsidian6.Modal {
     }).addEventListener("click", () => this.close());
     this.renderComponent.load();
     try {
-      await import_obsidian6.MarkdownRenderer.render(this.app, this.notes.markdown, markdown, "", this.renderComponent);
+      await import_obsidian7.MarkdownRenderer.render(this.app, this.notes.markdown, markdown, "", this.renderComponent);
       if (!this.containerEl.isConnected) return;
       this.onShown();
     } catch (error) {
@@ -7229,7 +7450,7 @@ function writeNestedNumber(source, path, value) {
   }
   cursor[lastKey] = value;
 }
-var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
+var RefinedLayoutPlugin = class extends import_obsidian8.Plugin {
   constructor() {
     super(...arguments);
     this.settings = cloneDefaultSettings();
@@ -7444,47 +7665,38 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
     this.settings = cloneDefaultSettings();
     this.settings.language = language;
     this.applyAndScheduleSave("all");
-    new import_obsidian7.Notice(getTranslator(language)("notice.resetAll"));
+    new import_obsidian8.Notice(getTranslator(language)("notice.resetAll"));
   }
-  async exportSettings(ownerDoc) {
-    const { Platform: Platform2 } = Obsidian3;
-    const result = await exportSettingsFile(this.settings, this.app.vault, Platform2?.isMobile ?? false, ownerDoc ?? document);
-    const t = getTranslator(this.settings.language);
-    switch (result.status) {
-      case "cancelled":
-        return;
-      case "saved-to-vault":
-        new import_obsidian7.Notice(t("notice.exportedToVault", { path: result.path }));
-        return;
-      case "failed":
-        new import_obsidian7.Notice(t("notice.exportFailed"));
-        return;
-      case "downloaded":
-      case "shared":
-        new import_obsidian7.Notice(t("notice.exported"));
-    }
+  getExportSettingsJson() {
+    return serializeSettings(this.settings);
   }
-  async importSettings(file) {
-    let json;
-    try {
-      json = await file.text();
-    } catch (error) {
-      console.error("[Refined Layout] Failed to read settings file.", error);
-      new import_obsidian7.Notice(getTranslator(this.settings.language)("notice.readFailed"));
-      return false;
-    }
+  importSettingsJson(json) {
     let imported;
     try {
       imported = parseSettingsJson(json);
     } catch (error) {
-      console.error("[Refined Layout] Invalid settings file.", error);
-      new import_obsidian7.Notice(formatImportError(error, getTranslator(this.settings.language)));
-      return false;
+      console.error("[Refined Layout] Invalid settings JSON.", error);
+      return { ok: false, errorMessage: formatImportError(error, getTranslator(this.settings.language)) };
     }
     this.settings = imported;
     this.applyAndScheduleSave("all");
-    new import_obsidian7.Notice(getTranslator(this.settings.language)("notice.imported"));
-    return true;
+    new import_obsidian8.Notice(getTranslator(this.settings.language)("notice.imported"));
+    return { ok: true };
+  }
+  async importSettingsFile(file, shouldApply) {
+    let json;
+    try {
+      json = await file.text();
+    } catch (error) {
+      if (shouldApply && !shouldApply()) return { ok: false, cancelled: true, errorMessage: "" };
+      console.error("[Refined Layout] Failed to read settings file.", error);
+      return {
+        ok: false,
+        errorMessage: formatImportError(new SettingsImportError("readFailed", error), getTranslator(this.settings.language))
+      };
+    }
+    if (shouldApply && !shouldApply()) return { ok: false, cancelled: true, errorMessage: "" };
+    return this.importSettingsJson(json);
   }
   applyAndScheduleSave(scope = "layout") {
     if (scope === "images") this.imageBackgrounds.refresh();

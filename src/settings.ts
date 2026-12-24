@@ -933,7 +933,12 @@ export function mergeSettings(candidate: unknown): RefinedLayoutSettings {
   return settings;
 }
 
-export type SettingsImportErrorCode = "invalidJson" | "invalidRoot" | "unsupportedVersion";
+export type SettingsImportErrorCode =
+  | "emptyInput"
+  | "readFailed"
+  | "invalidJson"
+  | "invalidRoot"
+  | "unsupportedVersion";
 
 export class SettingsImportError extends Error {
   constructor(readonly code: SettingsImportErrorCode, readonly originalError?: unknown) {
@@ -943,9 +948,13 @@ export class SettingsImportError extends Error {
 }
 
 export function parseSettingsJson(json: string): RefinedLayoutSettings {
+  // JavaScript trim() also strips the UTF-8 BOM decoded as U+FEFF.
+  const normalized = json.trim();
+  if (!normalized) throw new SettingsImportError("emptyInput");
+
   let candidate: unknown;
   try {
-    candidate = JSON.parse(json) as unknown;
+    candidate = JSON.parse(normalized) as unknown;
   } catch (error) {
     throw new SettingsImportError("invalidJson", error);
   }

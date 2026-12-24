@@ -82,8 +82,16 @@ test("exported settings round-trip without changing mode-specific values", () =>
   assert.deepEqual(importSettings(saved), saved);
 });
 
-test("invalid JSON, roots and unsupported schemas fail with distinct import errors", () => {
-  for (const [source, code] of [["{", "invalidJson"], ["null", "invalidRoot"], ["[]", "invalidRoot"],
+test("a UTF-8 BOM and surrounding whitespace preserve the imported settings", () => {
+  const saved = structuredClone(DEFAULT_SETTINGS);
+  saved.language = "ja";
+  saved.read.image.maxWidthPct = 73;
+  assert.deepEqual(parseSettingsJson(`\uFEFF \r\n${JSON.stringify(saved)}\t `), saved);
+});
+
+test("empty input, invalid JSON, roots and unsupported schemas fail with distinct import errors", () => {
+  for (const [source, code] of [["", "emptyInput"], [" \t\r\n", "emptyInput"], ["\uFEFF", "emptyInput"],
+    ["{", "invalidJson"], ["null", "invalidRoot"], ["[]", "invalidRoot"],
     ["42", "invalidRoot"], ["{}", "unsupportedVersion"], ['{"schemaVersion":4}', "unsupportedVersion"]]) {
     assert.throws(() => parseSettingsJson(source), error => error instanceof SettingsImportError
       && error.code === code && (code !== "invalidJson" || error.originalError instanceof SyntaxError), source);

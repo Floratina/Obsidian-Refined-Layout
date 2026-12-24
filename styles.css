@@ -4122,7 +4122,7 @@ body.refined-layout-enabled.rl-read-code-blocks .markdown-rendered code[class*="
   padding-bottom: var(--rl-modal-keyboard-inset) !important;
 }
 
-.modal.rl-image-bg-modal.rl-image-bg-keyboard-open {
+.modal:is(.rl-image-bg-modal, .rl-settings-transfer-modal).rl-image-bg-keyboard-open {
   --rl-modal-max-height: 80vh;
 
   display: flex !important;
@@ -4133,15 +4133,138 @@ body.refined-layout-enabled.rl-read-code-blocks .markdown-rendered code[class*="
   overflow: hidden !important;
 }
 
-.modal.rl-image-bg-modal.rl-image-bg-keyboard-open .modal-header,
-.modal.rl-image-bg-modal.rl-image-bg-keyboard-open .modal-title {
+.modal:is(.rl-image-bg-modal, .rl-settings-transfer-modal).rl-image-bg-keyboard-open .modal-header,
+.modal:is(.rl-image-bg-modal, .rl-settings-transfer-modal).rl-image-bg-keyboard-open .modal-title {
   flex-shrink: 0;
 }
 
-.modal.rl-image-bg-modal.rl-image-bg-keyboard-open .modal-content {
+.modal:is(.rl-image-bg-modal, .rl-settings-transfer-modal).rl-image-bg-keyboard-open .modal-content {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-bottom: 12px;
+}
+
+/* --------------------------------------------------------------------------
+   Settings export / import modals
+   -------------------------------------------------------------------------- */
+
+.modal.rl-settings-transfer-modal {
+  display: flex;
+  flex-direction: column;
+  width: min(580px, 92vw);
+  max-height: min(74vh, 640px);
+}
+
+.modal.rl-settings-transfer-modal .modal-header,
+.modal.rl-settings-transfer-modal .modal-title {
+  flex-shrink: 0;
+}
+
+.modal.rl-settings-transfer-modal .modal-content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--size-4-3, 12px);
+  min-height: 0;
+}
+
+.modal.rl-settings-transfer-modal .rl-settings-transfer-desc {
+  flex-shrink: 0;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small, 13px);
+  line-height: 1.5;
+}
+
+.modal.rl-settings-transfer-modal .rl-settings-transfer-toolbar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--size-4-2, 8px);
+}
+
+.modal.rl-settings-transfer-modal .rl-settings-transfer-file-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.modal.rl-settings-transfer-modal .rl-settings-transfer-file-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal.rl-settings-transfer-modal .rl-settings-transfer-file-icon > svg {
+  width: 15px;
+  height: 15px;
+}
+
+.modal.rl-settings-transfer-modal .rl-settings-transfer-error {
+  display: none;
+  flex-shrink: 0;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--text-error) 35%, transparent);
+  border-radius: var(--radius-s, 6px);
+  background-color: color-mix(in srgb, var(--text-error) 10%, transparent);
+  color: var(--text-error);
+  font-size: var(--font-ui-small, 13px);
+  line-height: 1.45;
+}
+
+.modal.rl-settings-transfer-modal .rl-settings-transfer-error.is-visible {
+  display: block;
+}
+
+.modal.rl-settings-transfer-modal .rl-settings-transfer-textarea {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 220px;
+  padding: 10px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s, 6px);
+  background-color: var(--background-modifier-form-field);
+  color: var(--text-normal);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller, 12px);
+  line-height: 1.5;
+  tab-size: 2;
+  white-space: pre;
+  overflow: auto;
+  overflow-wrap: normal;
+  resize: none;
+  box-sizing: border-box;
+}
+
+.modal.rl-settings-transfer-modal .rl-settings-transfer-textarea:focus {
+  border-color: var(--background-modifier-border-focus);
+  outline: none;
+}
+
+.modal.rl-settings-transfer-modal .rl-settings-transfer-textarea-readonly {
+  background-color: var(--background-secondary);
+}
+
+.modal.rl-settings-transfer-modal .rl-settings-transfer-footer {
+  flex-shrink: 0;
+  padding-top: var(--size-4-3, 12px);
+  padding-bottom: 0;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.modal.rl-settings-transfer-modal.rl-image-bg-keyboard-open .rl-settings-transfer-textarea {
+  min-height: 96px;
+}
+
+@media (max-width: 480px) {
+  .modal.rl-settings-transfer-modal {
+    max-height: 80vh;
+  }
+
+  .modal.rl-settings-transfer-modal .rl-settings-transfer-textarea {
+    min-height: 170px;
+  }
 }
