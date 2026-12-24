@@ -89,7 +89,10 @@ export default class RefinedLayoutPlugin extends Plugin {
   private blankLineNavigation = createBlankLineNavigation();
   private tableTypography = new TableTypography(() => this.settings);
   private videoEmbeds = new VideoEmbedClassifier(() => this.blankLineNavigation.requestMeasure());
-  private imageLayout = new ImageLayoutClassifier(() => this.blankLineNavigation.requestMeasure());
+  private imageEditor = createImageLayoutExtension(() => this.settings);
+  private imageLayout = new ImageLayoutClassifier(
+    () => this.blankLineNavigation.requestMeasure(), () => this.settings, this.imageEditor.refresh,
+  );
   private imageBackgrounds = new ImageBackgroundController(this.app, () => this.settings, () => this.blankLineNavigation.requestMeasure());
   private imageContextMenu = new ImageContextMenu(this.app, this);
   private lastSeenUpdateNotesId: string | undefined;
@@ -111,7 +114,7 @@ export default class RefinedLayoutPlugin extends Plugin {
       this.lastSeenUpdateNotesId = data.lastSeenUpdateNotesId;
     }
     this.registerEditorExtension(this.blankLineNavigation.extension);
-    this.registerEditorExtension(createImageLayoutExtension());
+    this.registerEditorExtension(this.imageEditor.extension);
     if (typeof window !== "undefined" && window.document?.body) this.attachDocument(window.document);
     this.app.workspace.iterateAllLeaves?.(leaf => {
       const doc = leaf.view?.containerEl?.ownerDocument;
@@ -204,6 +207,7 @@ export default class RefinedLayoutPlugin extends Plugin {
   }
 
   setEmbedEnabled(mode: ModeKey, key: keyof EmbedSettings, enabled: boolean): void {
+    if (this.settings[mode].embeds[key] === enabled) return;
     this.settings[mode].embeds[key] = enabled;
     this.applyAndScheduleSave();
   }
@@ -403,7 +407,7 @@ export default class RefinedLayoutPlugin extends Plugin {
   private currentStyles(): AppliedStyles {
     const classes = new Set([ROOT_CLASS]);
     for (const mode of MODE_KEYS) {
-      const { modules, embeds, image, callout } = this.settings[mode];
+      const { modules, embeds, image, callout, blockquote } = this.settings[mode];
       for (const module of MODULE_KEYS) {
         if (modules[module]) classes.add(`rl-${mode}-${toKebabCase(module)}`);
       }
@@ -411,6 +415,7 @@ export default class RefinedLayoutPlugin extends Plugin {
       if (embeds.genericEnabled) classes.add(`rl-${mode}-generic-embeds`);
       if (image.radiusPx > 0) classes.add(`rl-${mode}-image-radius`);
       if (callout.image.radiusPx > 0) classes.add(`rl-${mode}-callout-image-radius`);
+      if (blockquote.image.radiusPx > 0) classes.add(`rl-${mode}-blockquote-image-radius`);
     }
     return { classes, variables: collectActiveCssVariables(this.settings) };
   }
@@ -437,6 +442,7 @@ export default class RefinedLayoutPlugin extends Plugin {
     }
     this.tableTypography.refresh();
     this.videoEmbeds.refresh();
+    this.imageEditor.refresh();
     this.imageLayout.refresh();
     this.imageBackgrounds.refresh();
     this.blankLineNavigation.requestMeasure();

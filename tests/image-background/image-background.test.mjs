@@ -1,13 +1,17 @@
+/* global document, window */
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { after } from "node:test";
 import { setImmediate as flush } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { chromium } from "playwright-core";
 
 const bundle = await build({
   stdin: {
     contents: `export * from "./src/settings";
       export * from "./src/image-background";
+      export { ImageLayoutClassifier, createImageLayoutExtension, isInlineNoteImage } from "./src/image-layout";
+      export { Decoration, EditorView, WidgetType } from "@codemirror/view";
       export { ImageBackgroundOverrideModal, resolveImageBackgroundStatusKey } from "./src/image-background-modal";
       export { ImageContextMenu } from "./src/image-context-menu";
       export { default as LayoutPlugin } from "./src/main";`,
@@ -52,13 +56,14 @@ const bundle = await build({
   }],
   bundle: true, format: "esm", platform: "node", target: "es2021", write: false,
 });
+const moduleUrl = `data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString("base64")}`;
 const {
   analyzeRgbaPixels, resolveEffectiveImageBackground, resolveSlotColor, isOpaqueOnlyImageUrl,
   parseImageHashHint, hasEffectiveInvertFilter, isImageHashHintActive, normalizeExternalImageUrl, hashDataUri, normalizeHexColor,
   DEFAULT_SETTINGS, mergeSettings, parseSettingsJson,
   matchVaultPathFromResourceUrl, resolveLightboxMode, resolveImageBackgroundStatusKey,
   cacheKeyForImageUrl, ImageBackgroundController, ImageBackgroundOverrideModal, ImageContextMenu, LayoutPlugin,
-} = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString("base64")}`);
+} = await import(moduleUrl);
 
 test("Lightbox resolves encoded and raw Windows vault URLs without changing the relative filename", () => {
   const root = "app://Vault/D:/文件/Obsidian Vault/Floratina";
@@ -399,7 +404,7 @@ function imageFixture() {
         if (selector === "img") return this;
         if (selector === "p, li, td, th, .cm-line") return this.line ?? null;
         if (selector === ".internal-embed" || selector === ".internal-embed[src]") return this.embed ?? null;
-        if (selector === ".internal-embed.image-embed") return this.embed?.type === "image-embed" ? this.embed : null;
+        if (selector === ".internal-embed.image-embed" || selector === ".image-embed") return this.embed?.type === "image-embed" ? this.embed : null;
         if (selector === ".lightbox" || selector === ".lightbox .media-wrapper") return mode === "lightbox" ? this.mediaWrapper ?? this : null;
         if (selector === ".markdown-source-view.mod-cm6") return mode === "edit" ? this : null;
         if (selector.includes(".cm-content")) return mode !== "lightbox" ? this : null;
@@ -618,7 +623,236 @@ function editorLine(img) {
   };
 }
 
-test("both editor markers switch detection and padding even when the color is unchanged", t => {
+let browser;
+after(() => browser?.close());
+
+async function backgroundPage(t) {
+  browser ??= await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+    ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH }
+    : { channel: process.env.PLAYWRIGHT_CHANNEL || (process.platform === "win32" ? "msedge" : "chrome") });
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  return page;
+}
+
+test("table photos update their backdrop on caption changes and defer to effective local inversion in both modes", async t => {
+  const page = await backgroundPage(t);
+  const local = '<span class="internal-embed media-embed image-embed is-loaded" src="drawing.svg#invert"><img></span>';
+  await page.setContent(`<body class="theme-dark"><style>.inverted { filter: invert(1) }</style>
+    <div class="markdown-preview-view markdown-rendered" data-path="table.md"><div class="markdown-preview-section">
+      <table><tr><td class="photo"><img></td><th>${local}</th></tr></table>
+    </div></div><div class="markdown-source-view mod-cm6 is-live-preview" data-path="table.md"><div class="cm-content">
+      <table class="cm-table-widget"><tr><th><div class="table-cell-wrapper photo"><img></div></th>
+      <td><div class="table-cell-wrapper">${local}</div></td></tr></table>
+    </div></div></body>`);
+  const result = await page.evaluate(async url => {
+    const { ImageLayoutClassifier, ImageBackgroundController, cloneDefaultSettings } = await import(url);
+    window.createEl = tag => document.createElement(tag);
+    const src = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="4" height="8" fill="black"/></svg>');
+    const images = [...document.images];
+    for (const img of images) img.src = src;
+    await Promise.all(images.map(img => img.decode()));
+    const settings = cloneDefaultSettings();
+    const app = { metadataCache: { getFirstLinkpathDest: path => ({ path, name: path, extension: "svg" }) } };
+    const layout = new ImageLayoutClassifier(undefined, () => settings);
+    const backgrounds = new ImageBackgroundController(app, () => settings);
+    layout.start();
+    backgrounds.start();
+    const photos = [...document.querySelectorAll(".photo img")];
+    const local = [...document.querySelectorAll(".internal-embed img")];
+    const state = img => [img.getAttribute("data-rl-img-bg"), img.hasAttribute("data-rl-img-bg-inline")];
+    const captionStates = [photos.map(state)];
+    const captions = photos.map(img => {
+      const text = document.createTextNode("description");
+      img.before(text, document.createElement("br"));
+      return text;
+    });
+    await Promise.resolve();
+    captionStates.push(photos.map(state));
+    settings.read.imageBackground.inlineEnabled = settings.edit.imageBackground.inlineEnabled = true;
+    backgrounds.refresh();
+    captionStates.push(photos.map(state));
+    for (const caption of captions) caption.data = " ";
+    await Promise.resolve();
+    captionStates.push(photos.map(state));
+    for (const caption of captions) caption.data = "caption";
+    await Promise.resolve();
+    captionStates.push(photos.map(state));
+    for (const caption of captions) caption.remove();
+    await Promise.resolve();
+    captionStates.push(photos.map(state));
+    const inspect = img => {
+      const info = backgrounds.inspectImage(img);
+      return [info.mode, info.hashHint, info.invertEffective, info.isInline, ...state(img)];
+    };
+    const invertStates = [local.map(inspect)];
+    for (const img of local) img.parentElement.classList.add("inverted");
+    await Promise.resolve();
+    invertStates.push(local.map(inspect));
+    for (const img of local) img.parentElement.setAttribute("src", "drawing.svg");
+    await Promise.resolve();
+    invertStates.push(local.map(inspect));
+    backgrounds.stop();
+    layout.stop();
+    return { captionStates, invertStates };
+  }, moduleUrl);
+  const block = ["detected", false], off = [null, false], inline = ["detected", true];
+  assert.deepEqual(result.captionStates, [block, off, inline, block, inline, block].map(state => [state, state]));
+  assert.deepEqual(result.invertStates, [
+    ["invert-dark", false, false, ...block], ["invert-dark", true, false, ...off], [null, false, false, ...block],
+  ].map(expected => [["read", ...expected], ["edit", ...expected]]));
+});
+
+test("online #invert photos keep their cell backdrop across offscreen editor mounts, CORS changes and exit", async t => {
+  const page = await backgroundPage(t);
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 8;
+    canvas.getContext("2d").fillRect(0, 0, 4, 8);
+    return canvas.toDataURL().split(",")[1];
+  });
+  await page.route("https://images.example.org/**", route => route.fulfill({
+    contentType: "image/png", headers: { "Access-Control-Allow-Origin": "*" }, body: Buffer.from(png, "base64"),
+  }));
+  await page.setContent(`<body class="theme-dark"><style>.inverted {filter:invert(1)}</style>
+    <div class="markdown-source-view mod-cm6 is-live-preview"><div class="cm-content"><table class="cm-table-widget"><tr>
+      <td><div class="table-cell-wrapper"><img></div></td>
+      <td><div class="table-cell-wrapper"><img><br>caption</div></td>
+    </tr></table><div class="canvas-node"></div></div></div></body>`);
+  const result = await page.evaluate(async url => {
+    const { ImageLayoutClassifier, ImageBackgroundController, createImageLayoutExtension,
+      Decoration, EditorView, WidgetType, cloneDefaultSettings } = await import(url);
+    window.createEl = tag => document.createElement(tag);
+    const settings = cloneDefaultSettings();
+    const plugin = createImageLayoutExtension(() => settings);
+    const layout = new ImageLayoutClassifier(undefined, () => settings, plugin.refresh);
+    const backgrounds = new ImageBackgroundController({}, () => settings);
+    const src = "https://images.example.org/ink.png#invert";
+    const markdown = `![ink](${src})`;
+    const rendered = [...document.images];
+    const cells = [...document.querySelectorAll("td"), document.querySelector(".canvas-node")];
+    const state = img => [img.getAttribute("data-rl-img-bg"), img.hasAttribute("data-rl-img-bg-inline")];
+    class Photo extends WidgetType {
+      toDOM() {
+        const embed = document.createElement("div");
+        embed.className = "image-embed";
+        embed.innerHTML = '<div class="image-wrapper"><img crossorigin="anonymous"></div>';
+        embed.querySelector("img").src = src;
+        return embed;
+      }
+    }
+    layout.start();
+    backgrounds.start();
+    // The rendered layer loads without CORS; the same resource is readable in the editor.
+    await Promise.all(rendered.map(img => new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = () => reject(new Error("image load failed"));
+      img.src = src;
+    })));
+    const initial = rendered.map(state);
+    const runs = [];
+    for (const enabled of [true, false]) {
+      settings.edit.embeds.lineBreakImagesEnabled = enabled;
+      const editors = [markdown, `${markdown}\ncaption`, markdown].map(doc => {
+        const layer = document.createElement("div");
+        layer.className = "table-cell-wrapper";
+        layer.dataset.ignoreSwipe = "true";
+        layer.innerHTML = '<div class="cm-s-obsidian mod-cm6 node-insert-event is-live-preview"></div>';
+        const widget = Decoration.replace({ widget: new Photo() }).range(0, markdown.length);
+        const view = new EditorView({ parent: layer.firstElementChild, doc,
+          extensions: [plugin.extension, EditorView.decorations.of(Decoration.set([widget]))] });
+        return { layer, view, img: layer.querySelector("img[src]") };
+      });
+      await Promise.all(editors.map(({ img }) => img.decode()));
+      for (const photo of rendered) photo.parentElement.style.display = "none";
+      editors.forEach(({ layer }, index) => cells[index].append(layer));
+      await Promise.resolve();
+      await Promise.resolve();
+      const snapshot = () => editors.map(({ img }) => state(img));
+      const mounted = snapshot();
+      const pure = editors[0].img.closest(".image-embed");
+      pure.classList.add("inverted");
+      await Promise.resolve();
+      const inverted = snapshot();
+      pure.classList.remove("inverted");
+      settings.edit.embeds.lineBreakImagesEnabled = !enabled;
+      plugin.refresh();
+      await Promise.resolve();
+      const restored = snapshot();
+      for (const { view, layer } of editors) { view.destroy(); layer.remove(); }
+      for (const photo of rendered) photo.parentElement.style.display = "";
+      await Promise.resolve();
+      runs.push({ mounted, inverted, restored, exited: rendered.map(state) });
+    }
+    backgrounds.stop();
+    layout.stop();
+    return { initial, runs };
+  }, moduleUrl);
+  const off = [null, false], rendered = [["cors", false], off], active = [["detected", false], off, off];
+  assert.deepEqual(result.initial, rendered);
+  for (const run of result.runs) {
+    assert.deepEqual(run, { mounted: active, inverted: [off, off, off], restored: active, exited: rendered });
+  }
+});
+
+test("line-break switches update actual editor and rendered image backgrounds without changing the source", async t => {
+  const page = await backgroundPage(t);
+  await page.setContent(`<body class="theme-dark"><div class="markdown-preview-view markdown-rendered"><div class="markdown-preview-section">
+    <div class="el-p"><p>caption<br><img id="body"></p></div>
+    <blockquote><p>caption<br><span class="image-embed"><img id="quote"></span></p></blockquote>
+    <ul><li>caption<br><img id="list"></li><li><img id="pure"></li></ul></div></div>
+    <div class="markdown-source-view mod-cm6 is-live-preview"></div></body>`);
+  const states = await page.evaluate(async url => {
+    const { ImageLayoutClassifier, ImageBackgroundController, createImageLayoutExtension, isInlineNoteImage,
+      Decoration, EditorView, WidgetType, cloneDefaultSettings } = await import(url);
+    window.createEl = tag => document.createElement(tag);
+    const src = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="4" height="8" fill="black"/></svg>');
+    for (const img of document.images) img.src = src;
+    class Photo extends WidgetType {
+      toDOM() { return Object.assign(document.createElement("img"), { src }); }
+    }
+    const settings = cloneDefaultSettings();
+    const layout = new ImageLayoutClassifier(undefined, () => settings);
+    const plugin = createImageLayoutExtension(() => settings);
+    const doc = "> caption\n> ![[quote.svg]]\n\n- caption\n\t![[list.svg]]";
+    const widgets = [...doc.matchAll(/!\[\[\w+\.svg\]\]/g)].map(match =>
+      Decoration.replace({ widget: new Photo() }).range(match.index, match.index + match[0].length));
+    const view = new EditorView({ parent: document.querySelector(".markdown-source-view"), doc,
+      extensions: [plugin.extension, EditorView.decorations.of(Decoration.set(widgets))] });
+    const photos = () => [...document.querySelectorAll("img[src]:not(.cm-widgetBuffer)")];
+    await Promise.all(photos().map(img => img.decode()));
+    layout.start();
+    const backgrounds = new ImageBackgroundController({}, () => settings);
+    backgrounds.start();
+    const snapshot = () => photos().map(img => [isInlineNoteImage(img), img.getAttribute("data-rl-img-bg"), img.hasAttribute("data-rl-img-bg-inline")]);
+    const states = [snapshot()];
+    for (const mode of ["read", "edit"]) {
+      settings[mode].embeds.lineBreakImagesEnabled = false;
+      plugin.refresh();
+      layout.refresh();
+      await Promise.resolve();
+      states.push(snapshot());
+    }
+    settings.edit.imageBackground.inlineEnabled = settings.read.imageBackground.inlineEnabled = true;
+    backgrounds.refresh();
+    states.push(snapshot());
+    settings.edit.embeds.lineBreakImagesEnabled = settings.read.embeds.lineBreakImagesEnabled = true;
+    plugin.refresh();
+    layout.refresh();
+    await Promise.resolve();
+    states.push(snapshot());
+    backgrounds.stop();
+    layout.stop();
+    view.destroy();
+    return states;
+  }, moduleUrl);
+  const block = [false, "detected", false], skipped = [true, null, false], inline = [true, "detected", true];
+  const standalone = [block, block, block, block, block, block];
+  assert.deepEqual(states, [standalone, [skipped, skipped, skipped, block, block, block],
+    [skipped, skipped, skipped, block, skipped, skipped], [inline, inline, inline, block, inline, inline], standalone]);
+});
+
+test("editor markers switch detection and padding even when the color is unchanged", t => {
   const { controller, config, doc, image } = imageFixture();
   const img = image("https://example.org/icon.png", "edit");
   const mark = editorLine(img);
@@ -626,7 +860,7 @@ test("both editor markers switch detection and padding even when the color is un
   const state = () => [img.getAttribute("data-rl-img-bg"), img.getAttribute("data-rl-img-bg-inline")];
   assert.deepEqual(state(), [null, null]);
   assert.equal(doc.canvases, 0);
-  for (const attr of ["data-rl-standalone-image", "data-rl-standalone-context-image"]) {
+  for (const attr of ["data-rl-standalone-image", "data-rl-standalone-context-image", "data-rl-standalone-quote-image", "data-rl-standalone-list-image"]) {
     mark(attr, true);
     assert.deepEqual(state(), ["detected", null]);
     mark(attr, false);

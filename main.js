@@ -260,12 +260,27 @@ var import_state2 = require("@codemirror/state");
 var import_view2 = require("@codemirror/view");
 var Obsidian = __toESM(require("obsidian"), 1);
 var STANDALONE_IMAGE_ATTR = "data-rl-standalone-image";
+var STANDALONE_QUOTE_IMAGE_ATTR = "data-rl-standalone-quote-image";
+var STANDALONE_LIST_IMAGE_ATTR = "data-rl-standalone-list-image";
 var STANDALONE_CONTEXT_IMAGE_ATTR = "data-rl-standalone-context-image";
+var STANDALONE_TABLE_IMAGE_ATTR = "data-rl-standalone-table-image";
+var STANDALONE_LINE_IMAGE_ATTR = "data-rl-standalone-line-image";
+var STANDALONE_LINE_BREAK_ATTR = "data-rl-standalone-image-break";
+var EDITOR_ATTRIBUTES = [STANDALONE_IMAGE_ATTR, STANDALONE_QUOTE_IMAGE_ATTR, STANDALONE_LIST_IMAGE_ATTR, STANDALONE_CONTEXT_IMAGE_ATTR];
+var IMAGE_LAYOUT_ATTRIBUTES = [...EDITOR_ATTRIBUTES, STANDALONE_LINE_IMAGE_ATTR, STANDALONE_TABLE_IMAGE_ATTR];
 var IMAGE_EXTENSION = /\.(?:png|jpe?g|jfif|gif|webp|svg|bmp|avif|ico|tiff?|heic|heif)$/i;
-var CONTEXT_PREFIX = /^[ \t]*(?:>[ \t]?|(?:[-*+]|\d{1,9}[.)])[ \t]+(?:\[[ xX]\][ \t]+)?)/;
+var QUOTE = /^[ \t]*>[ \t]?/;
+var LIST = /^([-*+]|\d{1,9}[.)])(?:[ \t]+|$)/;
+var TABLE = "table, td, th, .cm-table-widget";
+var CELL = "td, th";
+var CELL_WRAPPER = ".table-cell-wrapper";
+var CELL_CONTENT = `${CELL}, ${CELL_WRAPPER}`;
+var LIST_CHROME = ".list-bullet, .list-collapse-indicator, input.task-list-item-checkbox, ul, ol";
+var IMAGE = "img[src], .image-embed";
 var EXCLUDED2 = ".canvas-wrapper, .canvas-node, .canvas-embed, .mermaid, .block-language-dataviewjs, .block-language-dataview, .pdf-embed, .metadata-container, .view-header, .embedded-backlinks";
 var READ_CONTENT = ".markdown-preview-view.markdown-rendered .markdown-preview-section";
 var EDIT_CALLOUT = ".markdown-source-view.mod-cm6 :is(.callout, .cm-callout) .callout-content";
+var EDIT_TABLE = `.markdown-source-view.mod-cm6 .cm-content, ${EDIT_CALLOUT}`;
 function wikiImage(text) {
   let end = text.length - 2;
   for (let i = 3; i < text.length; i++) {
@@ -343,120 +358,253 @@ function isStandaloneImageMarkdownLine(line) {
   if (text.startsWith("![[") && text.endsWith("]]")) return wikiImage(text);
   return markdownImage(text);
 }
-function classifyImageMarkdownLine(line) {
-  let rest = line;
-  let prefix;
-  while (prefix = CONTEXT_PREFIX.exec(rest)) rest = rest.slice(prefix[0].length);
-  if (!isStandaloneImageMarkdownLine(rest)) return "none";
-  return rest === line ? "standalone" : "context-standalone";
+function ignorable(node) {
+  return node.nodeType === 8 || node.nodeType === 3 && !node.textContent?.trim();
 }
 function isStandaloneImageParagraph(paragraph) {
   const list = paragraph.tagName === "LI";
   let found = false;
   let onLine = false;
   for (const node of paragraph.childNodes) {
-    if (node.nodeType === 8 || node.nodeType === 3 && !node.textContent?.trim()) continue;
+    if (ignorable(node)) continue;
     if (node.nodeType !== 1) return false;
     const element = node;
-    if (element.tagName === "BR") {
+    if (element.tagName === "BR" || element.classList.contains("rl-table-blank-line") && paragraph.matches(CELL_CONTENT) && element.childNodes.length === 1 && element.firstElementChild?.tagName === "BR") {
       onLine = false;
       continue;
     }
-    if (list && element.matches(".list-bullet, .list-collapse-indicator, input.task-list-item-checkbox, ul, ol")) continue;
-    if (onLine || !element.matches("img[src], .image-embed")) return false;
+    if (list && element.matches(LIST_CHROME)) continue;
+    if (onLine || !element.matches(IMAGE)) return false;
     found = onLine = true;
   }
   return found;
 }
+function pureCellLayer(cell) {
+  if (!cell.querySelector(":scope > .table-cell-wrapper")) {
+    return isStandaloneImageParagraph(cell) && !cell.querySelector(".cm-editor") ? cell : null;
+  }
+  let rendered = null;
+  for (const node of cell.childNodes) {
+    if (ignorable(node)) continue;
+    if (node.nodeType !== 1) return null;
+    const layer = node;
+    if (layer.matches(".table-row-drag-handle, .table-col-drag-handle")) continue;
+    if (!layer.matches(CELL_WRAPPER)) return null;
+    if (layer.matches(".cm-editor") || layer.querySelector(".cm-editor")) continue;
+    if (rendered) return null;
+    rendered = layer;
+  }
+  return rendered && isStandaloneImageParagraph(rendered) ? rendered : null;
+}
 function isStandaloneImageContainer(container) {
-  return container.matches("p, li, td, th") && isStandaloneImageParagraph(container);
+  if (container.matches(CELL)) return !!pureCellLayer(container);
+  if (container.matches(CELL_WRAPPER)) {
+    const cell = container.parentElement;
+    return !!cell?.matches(CELL) && pureCellLayer(cell) === container;
+  }
+  return container.matches("p, li") && isStandaloneImageParagraph(container);
 }
 function isInlineNoteImage(img) {
   if (img.closest(".lightbox")) return false;
   const container = img.closest("p, li, td, th, .cm-line");
   if (!container) return false;
-  if (!container.matches(".cm-line")) return !isStandaloneImageContainer(container);
-  return !container.hasAttribute(STANDALONE_IMAGE_ATTR) && !container.hasAttribute(STANDALONE_CONTEXT_IMAGE_ATTR);
+  if (container.matches(".cm-line")) {
+    if (container.closest(TABLE)) return !container.hasAttribute(STANDALONE_CONTEXT_IMAGE_ATTR);
+    return !EDITOR_ATTRIBUTES.some((name) => container.hasAttribute(name));
+  }
+  const cell = container.closest(CELL);
+  if (cell) return !pureCellLayer(cell)?.contains(img);
+  if (img.closest(`[${STANDALONE_LINE_IMAGE_ATTR}]`)) return false;
+  return !isStandaloneImageContainer(container);
 }
-function nextFence(line, fence) {
-  const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
-  if (!match) return fence;
-  const marker = match[1];
-  const tail = match[2];
-  if (fence) return marker.startsWith(fence) && !tail.trim() ? "" : fence;
-  return marker[0] === "`" && tail.includes("`") ? "" : marker;
-}
-var FencePrefix = class {
+var MarkdownContext = class _MarkdownContext {
+  constructor() {
+    this.depth = 0;
+    this.items = [];
+    this.fence = "";
+  }
+  copy() {
+    const state = new _MarkdownContext();
+    state.depth = this.depth;
+    state.fence = this.fence;
+    state.items = this.items.slice();
+    return state;
+  }
+  get item() {
+    return this.items[this.items.length - 1]?.line ?? 0;
+  }
+  scan(line, number, classify) {
+    let depth = 0;
+    let quote;
+    while (quote = QUOTE.exec(line)) {
+      depth++;
+      line = line.slice(quote[0].length);
+    }
+    if (this.fence) {
+      if (depth >= this.depth) {
+        const close = depth === this.depth && /^\s*(`{3,}|~{3,})\s*$/.exec(line);
+        if (close && close[1].startsWith(this.fence)) this.fence = "";
+        return "none";
+      }
+      this.fence = "";
+    }
+    if (this.depth !== depth) {
+      this.depth = depth;
+      this.items.length = 0;
+    }
+    let text = line.trimStart();
+    if (!text) return "none";
+    let indent = 0;
+    for (let i = 0; i < line.length - text.length; i++) indent += line[i] === "	" ? 4 - indent % 4 : 1;
+    while (this.items.length && indent < this.items[this.items.length - 1].indent) this.items.pop();
+    if (/^(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$/.test(text)) return "none";
+    let marker;
+    while (marker = LIST.exec(text)) {
+      indent += marker[1].length + 1;
+      this.items.push({ indent, line: number });
+      text = text.slice(marker[0].length).replace(/^\[[ xX]\][ \t]+/, "");
+    }
+    if (!this.item && indent >= 4) return "none";
+    const fence = /^(`{3,}|~{3,})(.*)$/.exec(text);
+    if (fence && !(fence[1][0] === "`" && fence[2].includes("`"))) {
+      this.fence = fence[1];
+      return "none";
+    }
+    if (!classify || !text) return "none";
+    if (isStandaloneImageMarkdownLine(text)) return this.item ? "list" : depth ? "quote" : "standalone";
+    if (/^(?:#{1,6}(?:\s|$)|\[![^\]]+\]|={3,}\s*$)/.test(text) || text.includes("|") && /(?:^\||\|\s*$|\s\|\s)/.test(text)) return "none";
+    return "text";
+  }
+};
+var MarkdownPrefix = class {
   constructor() {
     this.line = 1;
     this.from = 0;
-    this.fence = "";
+    this.context = new MarkdownContext();
   }
   invalidate(from) {
     if (from >= this.from) return;
     this.line = 1;
     this.from = 0;
-    this.fence = "";
+    this.context = new MarkdownContext();
   }
   before(doc, line) {
     this.invalidate(line.from);
     if (line.number > this.line) {
       const lines = doc.iterLines(this.line, line.number);
-      while (!lines.next().done) this.fence = nextFence(lines.value, this.fence);
-      this.line = line.number;
+      while (!lines.next().done) this.context.scan(lines.value, this.line++, false);
       this.from = line.from;
     }
-    return this.fence;
+    return this.context.copy();
   }
 };
-function createImageLayoutExtension() {
+function createImageLayoutExtension(getSettings) {
   const host = Obsidian;
   const livePreviewField = host.editorLivePreviewField;
-  const standalone = import_view2.Decoration.line({ attributes: { [STANDALONE_IMAGE_ATTR]: "" } });
-  const context = import_view2.Decoration.line({ attributes: { [STANDALONE_CONTEXT_IMAGE_ATTR]: "" } });
+  const views = /* @__PURE__ */ new Set();
+  const mark = (name) => import_view2.Decoration.line({ attributes: { [name]: "" } });
+  const marks = {
+    standalone: mark(STANDALONE_IMAGE_ATTR),
+    quote: mark(STANDALONE_QUOTE_IMAGE_ATTR),
+    list: mark(STANDALONE_LIST_IMAGE_ATTR),
+    table: mark(STANDALONE_CONTEXT_IMAGE_ATTR)
+  };
   function livePreview(view) {
     const field = livePreviewField ? view.state.field(livePreviewField, false) : void 0;
     if (typeof field === "boolean") return field;
     const source = view.dom.closest(".markdown-source-view");
     return !source || source.classList.contains("is-live-preview");
   }
-  function build(view, prefix, live) {
-    if (!live || view.dom.closest(EXCLUDED2) || !view.visibleRanges.length) return import_view2.Decoration.none;
-    const table = !!view.dom.closest(".cm-table-widget");
+  function context(view, previous) {
+    const connected = view.dom.isConnected;
+    const inTable = !!view.dom.closest(TABLE);
+    const excluded = !!view.dom.closest(EXCLUDED2);
+    const live = livePreview(view);
+    const lineBreaks = getSettings?.().edit.embeds.lineBreakImagesEnabled ?? true;
+    if (previous && previous.connected === connected && previous.inTable === inTable && previous.excluded === excluded && previous.live === live && previous.lineBreaks === lineBreaks) return previous;
+    return { connected, inTable, excluded, live, lineBreaks };
+  }
+  function build(view, prefix, scope) {
+    if (!scope.connected || !scope.live || scope.excluded) return import_view2.Decoration.none;
     const doc = view.state.doc;
     const ranges = [];
-    const first = doc.lineAt(view.visibleRanges[0].from);
-    let next = first.number;
-    let fence = prefix.before(doc, first);
+    if (scope.inTable) {
+      const lines = doc.iterLines();
+      let from = 0;
+      while (!lines.next().done) {
+        const text = lines.value;
+        if (text.trim()) {
+          if (!isStandaloneImageMarkdownLine(text)) return import_view2.Decoration.none;
+          ranges.push(marks.table.range(from));
+        }
+        from += text.length + 1;
+      }
+      return ranges.length ? import_view2.Decoration.set(ranges) : import_view2.Decoration.none;
+    }
+    if (!view.visibleRanges.length) return import_view2.Decoration.none;
+    const checkNeighbors = !scope.lineBreaks;
+    const first = doc.lineAt(view.visibleRanges[0].from).number;
+    let next = checkNeighbors ? Math.max(1, first - 1) : first;
+    const state = prefix.before(doc, doc.line(next));
+    let previous = "none";
+    let previousFrom = 0;
+    let pending;
+    let last = 0;
     for (const { from, to } of view.visibleRanges) {
-      const start = doc.lineAt(from).number;
+      const start = Math.max(last + 1, doc.lineAt(from).number);
       const end = doc.lineAt(to).number;
-      if (start > next) {
-        const skipped = doc.iterLines(next, start);
-        while (!skipped.next().done) fence = nextFence(skipped.value, fence);
-        next = start;
+      if (end < start) continue;
+      last = end;
+      const skipTo = checkNeighbors ? start - 1 : start;
+      if (next < skipTo) {
+        const skipped = doc.iterLines(next, skipTo);
+        while (!skipped.next().done) state.scan(skipped.value, next++, false);
       }
       for (; next <= end; next++) {
         const line = doc.line(next);
-        fence = nextFence(line.text, fence);
-        if (fence || !/^[ \t]*[!<>*+\d-]/.test(line.text)) continue;
-        const kind = classifyImageMarkdownLine(line.text);
-        if (kind !== "none") ranges.push((table || kind === "context-standalone" ? context : standalone).range(line.from));
+        const { depth, item } = state;
+        const kind = state.scan(line.text, next, true);
+        const same = depth === state.depth && item === state.item;
+        if (pending && !(same && kind === "text")) ranges.push(pending.range(previousFrom));
+        pending = void 0;
+        if (next >= start && kind !== "none" && kind !== "text") {
+          if (!checkNeighbors) ranges.push(marks[kind].range(line.from));
+          else if (!same || previous !== "text") pending = marks[kind];
+        }
+        previous = kind;
+        previousFrom = line.from;
+      }
+      if (pending) {
+        const after = state.copy();
+        if (end === doc.lines || after.scan(doc.line(end + 1).text, end + 1, true) !== "text" || after.depth !== state.depth || after.item !== state.item) ranges.push(pending.range(previousFrom));
+        pending = void 0;
       }
     }
     return ranges.length ? import_view2.Decoration.set(ranges) : import_view2.Decoration.none;
   }
-  return import_view2.ViewPlugin.define((view) => {
-    const prefix = new FencePrefix();
-    let live = livePreview(view);
+  function refreshView(view) {
+    const plugin = view.plugin(extension);
+    if (plugin && context(view, plugin.scope) !== plugin.scope) view.dispatch({});
+  }
+  const extension = import_view2.ViewPlugin.define((view) => {
+    const prefix = new MarkdownPrefix();
+    const scope = context(view);
+    views.add(view);
+    const win = view.dom.ownerDocument.defaultView;
+    const frame = !scope.connected && win ? win.requestAnimationFrame(() => refreshView(view)) : void 0;
     return {
-      decorations: build(view, prefix, live),
+      scope,
+      decorations: build(view, prefix, scope),
+      destroy() {
+        if (frame !== void 0) win?.cancelAnimationFrame(frame);
+        views.delete(view);
+      },
       update(update) {
-        const active = livePreview(update.view);
-        if (!update.docChanged && !update.viewportChanged && active === live) return;
-        live = active;
+        const next = context(update.view, this.scope);
+        if (!update.docChanged && !update.viewportChanged && next === this.scope) return;
+        this.scope = next;
         if (update.docChanged) update.changes.iterChangedRanges((from) => prefix.invalidate(from));
-        const decorations = build(update.view, prefix, live);
+        const decorations = build(update.view, prefix, next);
         if (this.decorations !== decorations && !import_state2.RangeSet.eq([this.decorations], [decorations])) {
           this.decorations = decorations;
           update.view.requestMeasure();
@@ -464,13 +612,63 @@ function createImageLayoutExtension() {
       }
     };
   }, { decorations: (plugin) => plugin.decorations });
+  return {
+    extension,
+    refresh() {
+      for (const view of views) refreshView(view);
+    }
+  };
 }
-var MARKED = `p[${STANDALONE_IMAGE_ATTR}]:not(.cm-line)`;
-var CANDIDATES = `${MARKED}, p:has(> img[src], > .image-embed)`;
-var SCOPE_CLASS = /(?:^|\s)(?:markdown-preview-view|markdown-rendered|markdown-preview-section|markdown-source-view|mod-cm6|cm-callout|callout|callout-content|canvas-wrapper|canvas-node|canvas-embed|mermaid|block-language-dataviewjs|block-language-dataview|pdf-embed|metadata-container|view-header|embedded-backlinks)(?:\s|$)/;
+var MARKED = `:is(p, li)[${STANDALONE_IMAGE_ATTR}]:not(.cm-line)`;
+var LINE_MARKS = `[${STANDALONE_LINE_IMAGE_ATTR}], [${STANDALONE_LINE_BREAK_ATTR}]`;
+var TABLE_MARKED = `[${STANDALONE_TABLE_IMAGE_ATTR}]`;
+var CANDIDATES = `${MARKED}, ${TABLE_MARKED}, :is(${CELL_CONTENT}):has(> img[src], > .image-embed), :is(p, li):has(> img[src], > .image-embed, > :is(${LINE_MARKS}))`;
+var SCOPE_CLASS = /(?:^|\s)(?:markdown-preview-view|markdown-rendered|markdown-preview-section|markdown-source-view|mod-cm6|cm-content|cm-callout|callout|callout-content|el-p|cm-table-widget|canvas-wrapper|canvas-node|canvas-embed|mermaid|block-language-dataviewjs|block-language-dataview|pdf-embed|metadata-container|view-header|embedded-backlinks)(?:\s|$)/;
+function updateLineImages(container, enabled) {
+  let changed = false;
+  let candidate = null;
+  let mixed = false;
+  const list = container.tagName === "LI";
+  function toggle(element, name, value) {
+    if (element.hasAttribute(name) === value) return;
+    element.toggleAttribute(name, value);
+    changed = true;
+  }
+  for (const node of container.childNodes) {
+    if (ignorable(node)) continue;
+    if (node.nodeType !== 1) {
+      mixed = true;
+      continue;
+    }
+    const element = node;
+    if (element.tagName === "BR") {
+      if (candidate) toggle(candidate, STANDALONE_LINE_IMAGE_ATTR, !mixed);
+      let hide = false;
+      if (candidate && !mixed) {
+        let before = node.previousSibling;
+        let after = node.nextSibling;
+        while (before && ignorable(before)) before = before.previousSibling;
+        while (after && ignorable(after)) after = after.nextSibling;
+        hide = before === candidate && !!after;
+      }
+      toggle(element, STANDALONE_LINE_BREAK_ATTR, hide);
+      candidate = null;
+      mixed = false;
+    } else if (enabled && element.matches(IMAGE) && !mixed && !candidate) {
+      candidate = element;
+    } else {
+      toggle(element, STANDALONE_LINE_IMAGE_ATTR, false);
+      if (!list || !element.matches(LIST_CHROME)) mixed = true;
+    }
+  }
+  if (candidate) toggle(candidate, STANDALONE_LINE_IMAGE_ATTR, !mixed);
+  return changed;
+}
 var ImageLayoutClassifier = class {
-  constructor(requestMeasure) {
+  constructor(requestMeasure, getSettings, refreshEditors) {
     this.requestMeasure = requestMeasure;
+    this.getSettings = getSettings;
+    this.refreshEditors = refreshEditors;
     this.observers = /* @__PURE__ */ new Map();
     this.measureFrames = /* @__PURE__ */ new Map();
   }
@@ -479,28 +677,50 @@ var ImageLayoutClassifier = class {
   }
   attachDocument(doc) {
     if (this.observers.has(doc)) return;
+    const candidates = this.refreshEditors ? `${CANDIDATES}, .cm-editor` : CANDIDATES;
     const observer = new MutationObserver((records) => {
-      const paragraphs = /* @__PURE__ */ new Set();
+      const containers = /* @__PURE__ */ new Set();
+      let editorsChanged = false;
       const collect = (node) => {
         if (node.nodeType !== 1) return;
         const element = node;
-        if (element.matches(CANDIDATES)) paragraphs.add(element);
-        for (const p of element.querySelectorAll(CANDIDATES)) paragraphs.add(p);
+        if (element.matches(".cm-editor")) editorsChanged = true;
+        else if (element.matches(CANDIDATES)) containers.add(element);
+        for (const item of element.querySelectorAll(candidates)) {
+          if (item.matches(".cm-editor")) editorsChanged = true;
+          else containers.add(item);
+        }
       };
       for (const record of records) {
         const target = record.type === "characterData" ? record.target.parentElement : record.target;
         if (!target) continue;
-        if (target.tagName === "P") paragraphs.add(target);
+        if (target.matches("p, li")) containers.add(target);
+        const parent = target.parentElement;
+        const cell = target.closest(CELL);
+        if (cell && !containers.has(cell) && !target.closest(".table-cell-wrapper .cm-editor .cm-content")) {
+          containers.add(cell);
+          for (const child of cell.children) {
+            if (child.matches(`${CELL_WRAPPER}, ${TABLE_MARKED}`)) containers.add(child);
+          }
+        }
         if (record.type === "attributes") {
-          const parent = target.parentElement;
-          if (parent?.tagName === "P") paragraphs.add(parent);
+          if (parent?.matches("p, li")) containers.add(parent);
           if (record.attributeName === "class" && (SCOPE_CLASS.test(target.getAttribute("class") ?? "") || SCOPE_CLASS.test(record.oldValue ?? ""))) collect(target);
         } else if (record.type === "childList") {
           for (const node of record.addedNodes) collect(node);
-          for (const node of record.removedNodes) collect(node);
+          for (const node of record.removedNodes) {
+            if (node.nodeType !== 1) continue;
+            const element = node;
+            if (element.matches(LINE_MARKS) && !element.parentElement?.matches("p, li")) {
+              element.removeAttribute(STANDALONE_LINE_IMAGE_ATTR);
+              element.removeAttribute(STANDALONE_LINE_BREAK_ATTR);
+            }
+            collect(element);
+          }
         }
       }
-      if (paragraphs.size) this.update(doc, paragraphs);
+      if (editorsChanged) this.refreshEditors?.();
+      if (containers.size) this.update(doc, containers);
     });
     observer.observe(doc.body, {
       childList: true,
@@ -511,6 +731,7 @@ var ImageLayoutClassifier = class {
       attributeFilter: ["src", "class"]
     });
     this.observers.set(doc, observer);
+    this.refreshEditors?.();
     this.refresh(doc);
   }
   refresh(doc) {
@@ -518,15 +739,29 @@ var ImageLayoutClassifier = class {
       for (const attached of this.observers.keys()) this.refresh(attached);
     } else if (this.observers.has(doc)) this.update(doc, doc.querySelectorAll(CANDIDATES));
   }
-  update(doc, paragraphs) {
+  update(doc, containers) {
     let measure = false;
-    for (const p of paragraphs) {
+    const settings = this.getSettings?.();
+    for (const p of containers) {
       if (p.ownerDocument !== doc || p.matches(".cm-line")) continue;
+      if (p.matches(`${CELL_CONTENT}, ${TABLE_MARKED}`)) {
+        const edit2 = p.closest(EDIT_TABLE);
+        const cell = p.closest(CELL);
+        const pure = !!cell && p.isConnected && !!(edit2 || p.closest(READ_CONTENT)) && !p.closest(EXCLUDED2) && pureCellLayer(cell) === p;
+        if (p.hasAttribute(STANDALONE_TABLE_IMAGE_ATTR) !== pure) {
+          p.toggleAttribute(STANDALONE_TABLE_IMAGE_ATTR, pure);
+          if (edit2 && p.isConnected) measure = true;
+        }
+        continue;
+      }
       const edit = p.closest(EDIT_CALLOUT);
-      const standalone = p.isConnected && !!(edit || p.closest(READ_CONTENT)) && !p.closest(EXCLUDED2) && isStandaloneImageParagraph(p);
-      if (p.hasAttribute(STANDALONE_IMAGE_ATTR) === standalone) continue;
-      p.toggleAttribute(STANDALONE_IMAGE_ATTR, standalone);
-      if (edit && p.isConnected) measure = true;
+      const eligible = p.isConnected && !!(edit || p.closest(READ_CONTENT)) && !p.closest(`${EXCLUDED2}, ${TABLE}`);
+      const standalone = eligible && isStandaloneImageParagraph(p);
+      const changed = p.hasAttribute(STANDALONE_IMAGE_ATTR) !== standalone;
+      if (changed) p.toggleAttribute(STANDALONE_IMAGE_ATTR, standalone);
+      const lines = eligible && !standalone && (settings?.[edit ? "edit" : "read"].embeds.lineBreakImagesEnabled ?? true) && p.matches(".el-p > p, blockquote p, .callout-content p, li, li > p") && !!p.querySelector(":scope > br");
+      const lineChanged = (lines || !!p.querySelector(`:scope > :is(${LINE_MARKS})`)) && updateLineImages(p, lines);
+      if ((changed || lineChanged) && edit && p.isConnected) measure = true;
     }
     const win = doc.defaultView;
     if (measure && win && this.requestMeasure && !this.measureFrames.has(doc)) {
@@ -545,6 +780,11 @@ var ImageLayoutClassifier = class {
     if (frame !== void 0) doc.defaultView?.cancelAnimationFrame(frame);
     this.measureFrames.delete(doc);
     for (const p of doc.querySelectorAll(MARKED)) p.removeAttribute(STANDALONE_IMAGE_ATTR);
+    for (const layer of doc.querySelectorAll(TABLE_MARKED)) layer.removeAttribute(STANDALONE_TABLE_IMAGE_ATTR);
+    for (const element of doc.querySelectorAll(LINE_MARKS)) {
+      element.removeAttribute(STANDALONE_LINE_IMAGE_ATTR);
+      element.removeAttribute(STANDALONE_LINE_BREAK_ATTR);
+    }
   }
   stop() {
     for (const doc of this.observers.keys()) this.detachDocument(doc);
@@ -631,7 +871,7 @@ function normalizeImageBackgroundOverrides(candidate) {
   }
   return overrides;
 }
-var EDIT_TABLE = {
+var EDIT_TABLE2 = {
   fontSizePx: 16,
   lineHeight: 1.3,
   emptyLineHeightEm: 0.45,
@@ -785,7 +1025,7 @@ var DEFAULT_SETTINGS = {
       },
       headings: EDIT_CALLOUT_HEADINGS,
       image: { ...EDIT_IMAGE },
-      table: { ...EDIT_TABLE, cellPaddingPx: 8 }
+      table: { ...EDIT_TABLE2, cellPaddingPx: 8 }
     },
     blockquote: {
       paragraphLineHeight: 1.735,
@@ -795,13 +1035,16 @@ var DEFAULT_SETTINGS = {
       listBlockStartEm: 0,
       listBlockEndEm: 0,
       headings: EDIT_BLOCKQUOTE_HEADINGS,
-      table: { ...EDIT_TABLE }
+      image: { ...EDIT_IMAGE },
+      embedMarginTopPx: 0,
+      embedMarginBottomPx: 0,
+      table: { ...EDIT_TABLE2 }
     },
     image: { ...EDIT_IMAGE, maxWidthPct: 75, marginTopPx: 5, marginBottomPx: 10 },
-    embeds: { mediaEnabled: true, genericEnabled: false },
+    embeds: { mediaEnabled: true, genericEnabled: false, lineBreakImagesEnabled: true },
     imageBackground: defaultImageBackground(),
     mermaid: { ...DEFAULT_MERMAID },
-    table: { ...EDIT_TABLE, fontSizePx: 15, lineHeight: 1.5, emptyLineHeightEm: 0.3 },
+    table: { ...EDIT_TABLE2, fontSizePx: 15, lineHeight: 1.5, emptyLineHeightEm: 0.3 },
     codeBlock: {
       lineHeight: 1.62,
       innerSpacingEm: 0.2,
@@ -916,10 +1159,13 @@ var DEFAULT_SETTINGS = {
       listBlockStartEm: 0,
       listBlockEndEm: 0,
       headings: READ_BLOCKQUOTE_HEADINGS,
+      image: { ...READ_IMAGE },
+      embedMarginTopPx: 0,
+      embedMarginBottomPx: 0,
       table: { ...READ_TABLE }
     },
     image: { ...READ_IMAGE, maxWidthPct: 65, marginTopPx: 9, marginBottomPx: 15 },
-    embeds: { mediaEnabled: true, genericEnabled: false },
+    embeds: { mediaEnabled: true, genericEnabled: false, lineBreakImagesEnabled: true },
     imageBackground: defaultImageBackground(),
     mermaid: { ...DEFAULT_MERMAID },
     table: { ...READ_TABLE, fontSizePx: 15, lineHeight: 1.5, emptyLineHeightEm: 0.3 },
@@ -980,7 +1226,7 @@ function getNumberOptions(mode, path) {
   const unit = lengthUnit(key);
   if (unit === "%") return { unit, min: 10, max: 100, step: 1 };
   if (!unit && /lineHeight/i.test(key)) return { unit: "ratio", min: 0.5, max: 3, step: 0.01 };
-  const sourcePadding = mode === "edit" && (/^(body|blockquote)\.list/.test(name) || /^(blockquote\.)?headings\.h[1-6]\.(top|bottom)Em$/.test(name) || /^headingGap\.(body|callout|blockquote)\.emptyLineEm$/.test(name) || /^headingGap\.body\.(paragraph|list|quote|code|image)Em$/.test(name) || /^headingGap\.blockquote\.(paragraph|list|quote|code)Px$/.test(name));
+  const sourcePadding = mode === "edit" && (/^(body|blockquote)\.list/.test(name) || /^blockquote\.embedMargin(Top|Bottom)Px$/.test(name) || /^(blockquote\.)?headings\.h[1-6]\.(top|bottom)Em$/.test(name) || /^headingGap\.(body|callout|blockquote)\.emptyLineEm$/.test(name) || /^headingGap\.body\.(paragraph|list|quote|code|image)Em$/.test(name) || /^headingGap\.blockquote\.(paragraph|list|quote|code)Px$/.test(name));
   const marginSpacing = key === "paragraphSpacingEm" && (mode === "read" || path[0] === "callout") || /^spacing(Top|Bottom)Px$/.test(key) && (mode === "read" || path[0] !== "table");
   const negative = !sourcePadding && (marginSpacing || /margin|offset|headingGap|list/i.test(name) || /^(topEm|bottomEm|bottomPx|leftPx)$/.test(key) || name === "callout.lastEmbedEndPx" || name === "callout.lastTableEndPx" || name === "callout.mermaid.lastEndPx");
   if (unit === "em") return { unit, min: negative ? -5 : 0, max: 10, step: 0.01 };
@@ -1561,7 +1807,7 @@ var ImageBackgroundController = class {
   analyze(img, file) {
     const { naturalWidth: width, naturalHeight: height } = img;
     if (!img.complete || width <= 0 || height <= 0) return PENDING;
-    const key = `${img.currentSrc || img.src}|${width}x${height}|${file?.stat?.mtime ?? ""}`;
+    const key = `${img.currentSrc || img.src}|${img.crossOrigin ?? "no-cors"}|${width}x${height}|${file?.stat?.mtime ?? ""}`;
     const cached = this.cache.get(key);
     if (cached) return cached;
     const pending = this.pending.get(key);
@@ -1627,7 +1873,7 @@ var ImageBackgroundController = class {
   hasEffectiveInversion(img) {
     const win = img.ownerDocument?.defaultView;
     if (!win?.getComputedStyle) return false;
-    const boundary = img.closest(".internal-embed.image-embed") ?? img.closest(".lightbox .media-wrapper");
+    const boundary = img.closest(".image-embed") ?? img.closest(".lightbox .media-wrapper");
     let inverted = false;
     let element = img;
     for (let depth = 0; element && depth <= 4; depth++) {
@@ -1777,7 +2023,7 @@ var ImageBackgroundController = class {
       for (const record of records) {
         const target = record.type === "characterData" ? record.target.parentElement : record.target;
         if (!target) continue;
-        if (record.attributeName === STANDALONE_IMAGE_ATTR || record.attributeName === STANDALONE_CONTEXT_IMAGE_ATTR || target.matches("img, .internal-embed, .image-wrapper") || target.closest(".lightbox") || record.type !== "attributes" && target.matches("p, li, td, th")) collect(target);
+        if (record.attributeName && IMAGE_LAYOUT_ATTRIBUTES.includes(record.attributeName) || target.matches("img, .internal-embed, .image-embed, .image-wrapper") || target.closest(".lightbox") || record.type !== "attributes" && target.matches("p, li, td, th, .table-cell-wrapper")) collect(target);
         for (const node of record.addedNodes) collect(node);
       }
       for (const img of images) {
@@ -1791,7 +2037,7 @@ var ImageBackgroundController = class {
       subtree: true,
       characterData: true,
       attributes: true,
-      attributeFilter: ["src", "class", STANDALONE_IMAGE_ATTR, STANDALONE_CONTEXT_IMAGE_ATTR]
+      attributeFilter: ["src", "class", ...IMAGE_LAYOUT_ATTRIBUTES]
     });
     this.observers.set(doc, observer);
     doc.addEventListener("load", this.onLoad, true);
@@ -1880,7 +2126,7 @@ var en = {
   "tabs.headingDecorationDesc": "Position, size, and offset of heading decorations provided by the theme. Shares the Headings module switch.",
   "tabs.calloutDesc": "Appearance, title bar, body, and inner elements of Callout cards.",
   "context.blockquote": "Blockquote",
-  "tabs.blockquoteDesc": "Body text, tables, and headings inside blockquotes.",
+  "tabs.blockquoteDesc": "Body text, embedded content, tables, and headings inside blockquotes.",
   "tabs.image": "Embedded content",
   "tabs.imageDesc": "Unified sizing, corner radius, spacing, and scope switches for images, videos, audio, and standalone web embeds.",
   "tabs.mermaid": "Mermaid diagrams",
@@ -2050,6 +2296,9 @@ var en = {
   "blockquote.listItemBottomDesc": "Space between each blockquote list item and the next item.",
   "blockquote.listBlockTopDesc": "Space between the first blockquote list item and the preceding content.",
   "blockquote.listBlockBottomDesc": "Space between the last blockquote list item and the following content.",
+  "blockquote.image": "Blockquote embedded content",
+  "blockquote.embedMarginTopDesc": "Space above images or enabled embed cards inside blockquotes. Does not override heading-to-content spacing.",
+  "blockquote.embedMarginBottomDesc": "Space below images or enabled embed cards inside blockquotes.",
   "blockquote.table": "Blockquote tables",
   "context.headings": "Headings inside {context} (H1\u2013H6)",
   "context.headingLineHeightDesc": "Line height of inner headings.",
@@ -2067,11 +2316,13 @@ var en = {
   "image.radius": "Corner radius",
   "image.radiusDesc": "Corner radius for images and embed cards. Respects inline card radii (such as Spotify) and native audio bars; set to 0 to leave unrounded cards untouched.",
   "embeds.group": "Embed switches",
-  "embeds.groupDesc": "Toggle layout styling for audio/video media and other standalone web embeds across body, Callouts, and heading gaps.",
+  "embeds.groupDesc": "Toggle layout behavior for line-break images, audio/video media, and other standalone web embeds across body, Callouts, blockquotes, and heading gaps.",
   "embeds.media": "Video, audio & local media",
   "embeds.mediaDesc": "Style local audio/video, external videos, and supported video, music, and podcast embeds. Does not affect images.",
   "embeds.generic": "Other standalone embeds",
   "embeds.genericDesc": "Style other standalone web iframes (maps, calendars, posts, documents) with centering, maximum width cap, corner radius, and spacing.",
+  "embeds.lineBreakImages": "Standalone layout for line-break images",
+  "embeds.lineBreakImagesDesc": "Apply standalone image alignment, radius, and width limits to single images placed on their own line right after text without a blank line (across body, Callouts, and blockquotes). When strict line breaks are enabled, Obsidian's native inline flow is respected.",
   "imageBg.group": "Transparent image background",
   "imageBg.groupDesc": "Detect transparent images (including embedded SVG files) and add a backdrop when foreground details blend into the theme background.",
   "imageBg.enabled": "Automatic transparent image backdrop",
@@ -2205,7 +2456,7 @@ var translations = {
   "tabs.headingDecorationDesc": "\u4E3B\u9898\u6807\u9898\u88C5\u9970\u7EBF\u7684\u4F4D\u7F6E\u3001\u5C3A\u5BF8\u548C\u504F\u79FB\u3002\u4E0E\u300C\u6B63\u6587\u6807\u9898 H1\u2013H6\u300D\u5171\u7528\u540C\u4E00\u4E2A\u6A21\u5757\u5F00\u5173\u3002",
   "tabs.calloutDesc": "Callout \u5361\u7247\u5916\u89C2\u3001\u6807\u9898\u680F\u3001\u6B63\u6587\u53CA\u5185\u90E8\u5143\u7D20\u6392\u7248\u3002",
   "context.blockquote": "\u5F15\u7528\u5757",
-  "tabs.blockquoteDesc": "\u5F15\u7528\u5757\u5185\u90E8\u6B63\u6587\u3001\u8868\u683C\u548C\u5404\u7EA7\u6807\u9898\u6392\u7248\u3002",
+  "tabs.blockquoteDesc": "\u5F15\u7528\u5757\u5185\u90E8\u6B63\u6587\u3001\u5D4C\u5165\u5F0F\u5185\u5BB9\u3001\u8868\u683C\u548C\u5404\u7EA7\u6807\u9898\u6392\u7248\u3002",
   "tabs.image": "\u5D4C\u5165\u5F0F\u5185\u5BB9",
   "tabs.imageDesc": "\u7EDF\u4E00\u8BBE\u7F6E\u6B63\u6587\u56FE\u7247\u3001\u89C6\u9891\u3001\u97F3\u4E50\u4E0E\u72EC\u7ACB\u7F51\u9875\u5D4C\u5165\u7684\u5C3A\u5BF8\u3001\u5706\u89D2\u3001\u95F4\u8DDD\u548C\u542F\u7528\u5F00\u5173\u3002",
   "tabs.mermaid": "Mermaid \u56FE\u8868",
@@ -2375,6 +2626,9 @@ var translations = {
   "blockquote.listItemBottomDesc": "\u5F15\u7528\u5757\u5217\u8868\u4E2D\uFF0C\u6BCF\u4E2A\u6761\u76EE\u4E0E\u4E0B\u4E00\u4E2A\u6761\u76EE\u7684\u95F4\u8DDD\u3002",
   "blockquote.listBlockTopDesc": "\u5F15\u7528\u5757\u5217\u8868\u9996\u9879\u4E0E\u524D\u65B9\u5185\u5BB9\u7684\u8DDD\u79BB\u3002",
   "blockquote.listBlockBottomDesc": "\u5F15\u7528\u5757\u5217\u8868\u672B\u9879\u4E0E\u540E\u65B9\u5185\u5BB9\u7684\u8DDD\u79BB\u3002",
+  "blockquote.image": "\u5F15\u7528\u5757\u5185\u90E8\u5D4C\u5165\u5F0F\u5185\u5BB9",
+  "blockquote.embedMarginTopDesc": "\u5F15\u7528\u5757\u5185\u56FE\u7247\u6216\u5DF2\u542F\u7528\u7684\u5D4C\u5165\u5361\u7247\u4E0E\u4E0A\u65B9\u5185\u5BB9\u7684\u8DDD\u79BB\uFF1B\u4E0D\u4F1A\u8986\u76D6\u6807\u9898\u7D27\u90BB\u5143\u7D20\u7684\u4E13\u5C5E\u95F4\u8DDD\u3002",
+  "blockquote.embedMarginBottomDesc": "\u5F15\u7528\u5757\u5185\u56FE\u7247\u6216\u5DF2\u542F\u7528\u7684\u5D4C\u5165\u5361\u7247\u4E0E\u4E0B\u65B9\u5185\u5BB9\u7684\u8DDD\u79BB\u3002",
   "blockquote.table": "\u5F15\u7528\u5757\u5185\u90E8\u8868\u683C",
   "context.headings": "{context} \u5185\u90E8\u5404\u7EA7\u6807\u9898 (H1\u2013H6)",
   "context.headingLineHeightDesc": "\u5185\u90E8\u6807\u9898\u884C\u9AD8\u3002",
@@ -2392,11 +2646,13 @@ var translations = {
   "image.radius": "\u5706\u89D2",
   "image.radiusDesc": "\u56FE\u7247\u4E0E\u5D4C\u5165\u5361\u7247\u7684\u5706\u89D2\u534A\u5F84\u3002\u5C0A\u91CD\u5361\u7247\u81EA\u5E26\u7684\u5185\u8054\u5706\u89D2\uFF08\u5982 Spotify\uFF09\u53CA\u539F\u751F\u97F3\u9891\u64AD\u653E\u6761\uFF1B\u8BBE\u4E3A 0 \u65F6\u4E0D\u5E72\u9884\u672A\u5E26\u5706\u89D2\u7684\u5361\u7247\uFF0C\u56FE\u7247\u4E0E\u89C6\u9891\u53D8\u4E3A\u76F4\u89D2\u3002",
   "embeds.group": "\u5D4C\u5165\u7C7B\u578B\u5F00\u5173",
-  "embeds.groupDesc": "\u5206\u522B\u63A7\u5236\u97F3\u89C6\u9891\u5A92\u4F53\u5361\u7247\u548C\u5176\u4ED6\u72EC\u7ACB\u7F51\u9875\u5D4C\u5165\u5361\u7247\u7684\u6392\u7248\uFF0C\u8DE8\u6B63\u6587\u3001Callout \u4E0E\u6807\u9898\u540E\u95F4\u8DDD\u751F\u6548\u3002",
+  "embeds.groupDesc": "\u5206\u522B\u63A7\u5236\u6362\u884C\u72EC\u7ACB\u56FE\u7247\u3001\u97F3\u89C6\u9891\u5A92\u4F53\u5361\u7247\u548C\u5176\u4ED6\u72EC\u7ACB\u7F51\u9875\u5D4C\u5165\u5361\u7247\u7684\u6392\u7248\uFF0C\u8DE8\u6B63\u6587\u3001Callout\u3001\u5F15\u7528\u5757\u4E0E\u6807\u9898\u540E\u95F4\u8DDD\u751F\u6548\u3002",
   "embeds.media": "\u97F3\u89C6\u9891\u4E0E\u672C\u5730\u5A92\u4F53\u6392\u7248",
   "embeds.mediaDesc": "\u542F\u7528\u672C\u5730\u97F3\u89C6\u9891\u3001\u5916\u94FE\u89C6\u9891\u4EE5\u53CA\u4E3B\u6D41\u89C6\u9891\u3001\u97F3\u4E50\u548C\u64AD\u5BA2\u5E73\u53F0\u5D4C\u5165\u5361\u7247\u7684\u6392\u7248\u3002\u5173\u95ED\u540E\u4E0D\u5F71\u54CD\u666E\u901A\u56FE\u7247\u3002",
   "embeds.generic": "\u5176\u4ED6\u72EC\u7ACB\u5D4C\u5165\u5361\u7247\u6392\u7248",
   "embeds.genericDesc": "\u542F\u7528\u72EC\u5360\u4E00\u884C\u7684\u5176\u4ED6\u7F51\u9875 iframe\uFF08\u5982\u5730\u56FE\u3001\u65E5\u5386\u3001\u63A8\u6587\u3001\u6587\u6863\u7B49\uFF09\u7684\u5C45\u4E2D\u3001\u6700\u5927\u5BBD\u5EA6\u4E0A\u9650\u3001\u5706\u89D2\u548C\u95F4\u8DDD\u8BBE\u7F6E\u3002",
+  "embeds.lineBreakImages": "\u6362\u884C\u540E\u72EC\u7ACB\u56FE\u7247\u6392\u7248",
+  "embeds.lineBreakImagesDesc": "\u5C06\u6587\u5B57\u540E\u76F4\u63A5\u6362\u884C\uFF08\u672A\u9694\u7A7A\u884C\uFF09\u4E14\u72EC\u5360\u4E00\u884C\u7684\u5355\u5F20\u56FE\u7247\u6309\u72EC\u7ACB\u56FE\u7247\u6392\u7248\uFF08\u5C45\u4E2D\u3001\u5706\u89D2\u4E0E\u6700\u5927\u5BBD\u5EA6\u4E0A\u9650\uFF09\uFF0C\u8DE8\u6B63\u6587\u3001Callout \u548C\u5F15\u7528\u5757\u751F\u6548\u3002\u5F00\u542F\u4E25\u683C\u6362\u884C\u65F6\u5C0A\u91CD Obsidian \u539F\u751F\u884C\u5185\u6392\u7248\u3002",
   "imageBg.group": "\u900F\u660E\u56FE\u7247\u80CC\u666F",
   "imageBg.groupDesc": "\u81EA\u52A8\u68C0\u6D4B\u5305\u542B SVG \u6587\u4EF6\u5728\u5185\u7684\u900F\u660E\u5E95\u56FE\u7247\uFF0C\u5728\u524D\u666F\u6587\u5B57\u6216\u7EBF\u6761\u4E0E\u5F53\u524D\u4E3B\u9898\u80CC\u666F\u63A5\u8FD1\u65F6\u8865\u5145\u67D4\u548C\u5E95\u8272\u3002",
   "imageBg.enabled": "\u542F\u7528\u900F\u660E\u5E95\u56FE\u7247\u81EA\u52A8\u57AB\u5E95",
@@ -2530,7 +2786,7 @@ var translations2 = {
   "tabs.headingDecorationDesc": "\u4F48\u666F\u4E3B\u984C\u6A19\u984C\u88DD\u98FE\u7DDA\u7684\u4F4D\u7F6E\u3001\u5C3A\u5BF8\u8207\u504F\u79FB\u3002\u8207\u300C\u5167\u6587\u6A19\u984C H1\u2013H6\u300D\u5171\u7528\u540C\u4E00\u500B\u6A21\u7D44\u958B\u95DC\u3002",
   "tabs.calloutDesc": "Callout \u5361\u7247\u5916\u89C0\u3001\u6A19\u984C\u5217\u3001\u5167\u6587\u8207\u5167\u90E8\u5143\u7D20\u6392\u7248\u3002",
   "context.blockquote": "\u5F15\u7528\u5340\u584A",
-  "tabs.blockquoteDesc": "\u5F15\u7528\u5340\u584A\u5167\u7684\u5167\u6587\u3001\u8868\u683C\u8207\u5404\u5C64\u7D1A\u6A19\u984C\u6392\u7248\u3002",
+  "tabs.blockquoteDesc": "\u5F15\u7528\u5340\u584A\u5167\u7684\u5167\u6587\u3001\u5D4C\u5165\u5F0F\u5167\u5BB9\u3001\u8868\u683C\u8207\u5404\u5C64\u7D1A\u6A19\u984C\u6392\u7248\u3002",
   "tabs.image": "\u5D4C\u5165\u5F0F\u5167\u5BB9",
   "tabs.imageDesc": "\u7D71\u4E00\u8A2D\u5B9A\u5167\u6587\u5716\u7247\u3001\u5F71\u7247\u3001\u97F3\u6A02\u8207\u7368\u7ACB\u7DB2\u9801\u5D4C\u5165\u7684\u5C3A\u5BF8\u3001\u5713\u89D2\u3001\u9593\u8DDD\u8207\u555F\u7528\u958B\u95DC\u3002",
   "tabs.mermaid": "Mermaid \u5716\u8868",
@@ -2700,6 +2956,9 @@ var translations2 = {
   "blockquote.listItemBottomDesc": "\u5F15\u7528\u5340\u584A\u6E05\u55AE\u4E2D\uFF0C\u5404\u9805\u76EE\u8207\u4E0B\u4E00\u9805\u7684\u9593\u8DDD\u3002",
   "blockquote.listBlockTopDesc": "\u5F15\u7528\u5340\u584A\u6E05\u55AE\u9996\u9805\u8207\u524D\u65B9\u5167\u5BB9\u7684\u8DDD\u96E2\u3002",
   "blockquote.listBlockBottomDesc": "\u5F15\u7528\u5340\u584A\u6E05\u55AE\u672B\u9805\u8207\u5F8C\u65B9\u5167\u5BB9\u7684\u8DDD\u96E2\u3002",
+  "blockquote.image": "\u5F15\u7528\u5340\u584A\u5167\u90E8\u5D4C\u5165\u5F0F\u5167\u5BB9",
+  "blockquote.embedMarginTopDesc": "\u5F15\u7528\u5340\u584A\u5167\u5716\u7247\u6216\u5DF2\u555F\u7528\u7684\u5D4C\u5165\u5361\u7247\u8207\u4E0A\u65B9\u5167\u5BB9\u7684\u8DDD\u96E2\uFF1B\u4E0D\u6703\u8986\u5BEB\u6A19\u984C\u7DCA\u9130\u5143\u7D20\u7684\u5C08\u5C6C\u9593\u8DDD\u3002",
+  "blockquote.embedMarginBottomDesc": "\u5F15\u7528\u5340\u584A\u5167\u5716\u7247\u6216\u5DF2\u555F\u7528\u7684\u5D4C\u5165\u5361\u7247\u8207\u4E0B\u65B9\u5167\u5BB9\u7684\u8DDD\u96E2\u3002",
   "blockquote.table": "\u5F15\u7528\u5340\u584A\u5167\u90E8\u8868\u683C",
   "context.headings": "{context} \u5167\u90E8\u5404\u5C64\u7D1A\u6A19\u984C (H1\u2013H6)",
   "context.headingLineHeightDesc": "\u5167\u90E8\u6A19\u984C\u884C\u9AD8\u3002",
@@ -2717,11 +2976,13 @@ var translations2 = {
   "image.radius": "\u5713\u89D2",
   "image.radiusDesc": "\u5716\u7247\u8207\u5D4C\u5165\u5361\u7247\u7684\u5713\u89D2\u534A\u5F91\u3002\u5C0A\u91CD\u5361\u7247\u5167\u5EFA\u7684\u884C\u5167\u5713\u89D2\uFF08\u5982 Spotify\uFF09\u53CA\u539F\u751F\u97F3\u8A0A\u64AD\u653E\u689D\uFF1B\u8A2D\u70BA 0 \u6642\u4E0D\u5E72\u9810\u672A\u5E36\u5713\u89D2\u7684\u5361\u7247\uFF0C\u5716\u7247\u8207\u5F71\u7247\u8B8A\u70BA\u76F4\u89D2\u3002",
   "embeds.group": "\u5D4C\u5165\u985E\u578B\u958B\u95DC",
-  "embeds.groupDesc": "\u5206\u5225\u63A7\u5236\u5F71\u97F3\u5A92\u9AD4\u5361\u7247\u8207\u5176\u4ED6\u7368\u7ACB\u7DB2\u9801\u5D4C\u5165\u5361\u7247\u7684\u6392\u7248\uFF0C\u8DE8\u5167\u6587\u3001Callout \u8207\u6A19\u984C\u5F8C\u9593\u8DDD\u751F\u6548\u3002",
+  "embeds.groupDesc": "\u5206\u5225\u63A7\u5236\u63DB\u884C\u7368\u7ACB\u5716\u7247\u3001\u5F71\u97F3\u5A92\u9AD4\u5361\u7247\u8207\u5176\u4ED6\u7368\u7ACB\u7DB2\u9801\u5D4C\u5165\u5361\u7247\u7684\u6392\u7248\uFF0C\u8DE8\u5167\u6587\u3001Callout\u3001\u5F15\u7528\u5340\u584A\u8207\u6A19\u984C\u5F8C\u9593\u8DDD\u751F\u6548\u3002",
   "embeds.media": "\u5F71\u97F3\u8207\u672C\u5730\u5A92\u9AD4\u6392\u7248",
   "embeds.mediaDesc": "\u555F\u7528\u672C\u5730\u5F71\u97F3\u3001\u5916\u9023\u5F71\u7247\u4EE5\u53CA\u4E3B\u6D41\u5F71\u7247\u3001\u97F3\u6A02\u8207 Podcast \u5E73\u53F0\u5D4C\u5165\u5361\u7247\u7684\u6392\u7248\u3002\u95DC\u9589\u5F8C\u4E0D\u5F71\u97FF\u4E00\u822C\u5716\u7247\u3002",
   "embeds.generic": "\u5176\u4ED6\u7368\u7ACB\u5D4C\u5165\u5361\u7247\u6392\u7248",
   "embeds.genericDesc": "\u555F\u7528\u7368\u5360\u4E00\u884C\u7684\u5176\u4ED6\u7DB2\u9801 iframe\uFF08\u5982\u5730\u5716\u3001\u65E5\u66C6\u3001\u8CBC\u6587\u3001\u6587\u4EF6\u7B49\uFF09\u7684\u7F6E\u4E2D\u3001\u6700\u5927\u5BEC\u5EA6\u4E0A\u9650\u3001\u5713\u89D2\u8207\u9593\u8DDD\u8A2D\u5B9A\u3002",
+  "embeds.lineBreakImages": "\u63DB\u884C\u5F8C\u7368\u7ACB\u5716\u7247\u6392\u7248",
+  "embeds.lineBreakImagesDesc": "\u5C07\u6587\u5B57\u5F8C\u76F4\u63A5\u63DB\u884C\uFF08\u672A\u9694\u7A7A\u884C\uFF09\u4E14\u7368\u5360\u4E00\u884C\u7684\u55AE\u5F35\u5716\u7247\u5957\u7528\u7368\u7ACB\u5716\u7247\u6392\u7248\uFF08\u7F6E\u4E2D\u3001\u5713\u89D2\u8207\u6700\u5927\u5BEC\u5EA6\u4E0A\u9650\uFF09\uFF0C\u8DE8\u5167\u6587\u3001Callout \u8207\u5F15\u7528\u5340\u584A\u751F\u6548\u3002\u958B\u555F\u56B4\u683C\u63DB\u884C\u6642\u5C0A\u91CD Obsidian \u539F\u751F\u884C\u5167\u6392\u7248\u3002",
   "imageBg.group": "\u900F\u660E\u5716\u7247\u80CC\u666F",
   "imageBg.groupDesc": "\u81EA\u52D5\u5075\u6E2C\u5305\u542B SVG \u6A94\u6848\u5728\u5167\u7684\u900F\u660E\u5E95\u5716\u7247\uFF0C\u5728\u524D\u666F\u6587\u5B57\u6216\u7DDA\u689D\u8207\u76EE\u524D\u4E3B\u984C\u80CC\u666F\u63A5\u8FD1\u6642\u88DC\u5145\u67D4\u548C\u5E95\u8272\u3002",
   "imageBg.enabled": "\u555F\u7528\u900F\u660E\u5E95\u5716\u7247\u81EA\u52D5\u588A\u5E95",
@@ -2855,7 +3116,7 @@ var translations3 = {
   "tabs.headingDecorationDesc": "\u30C6\u30FC\u30DE\u304C\u63D0\u4F9B\u3059\u308B\u898B\u51FA\u3057\u306E\u88C5\u98FE\u7DDA\u306E\u4F4D\u7F6E\u3001\u30B5\u30A4\u30BA\u3001\u30AA\u30D5\u30BB\u30C3\u30C8\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002\u300C\u898B\u51FA\u3057 H1\u2013H6\u300D\u3068\u30E2\u30B8\u30E5\u30FC\u30EB\u5207\u308A\u66FF\u3048\u3092\u5171\u6709\u3057\u307E\u3059\u3002",
   "tabs.calloutDesc": "Callout \u30AB\u30FC\u30C9\u306E\u5916\u89B3\u3001\u30BF\u30A4\u30C8\u30EB\u30D0\u30FC\u3001\u672C\u6587\u3001\u5185\u90E8\u8981\u7D20\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
   "context.blockquote": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF",
-  "tabs.blockquoteDesc": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF\u5185\u306E\u672C\u6587\u3001\u8868\u3001\u5404\u30EC\u30D9\u30EB\u306E\u898B\u51FA\u3057\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
+  "tabs.blockquoteDesc": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF\u5185\u306E\u672C\u6587\u3001\u57CB\u3081\u8FBC\u307F\u30B3\u30F3\u30C6\u30F3\u30C4\u3001\u8868\u3001\u5404\u30EC\u30D9\u30EB\u306E\u898B\u51FA\u3057\u3092\u8A2D\u5B9A\u3057\u307E\u3059\u3002",
   "tabs.image": "\u57CB\u3081\u8FBC\u307F\u30B3\u30F3\u30C6\u30F3\u30C4",
   "tabs.imageDesc": "\u672C\u6587\u306E\u753B\u50CF\u3001\u52D5\u753B\u3001\u97F3\u58F0\u3001\u305D\u306E\u4ED6\u306E\u72EC\u7ACB Web \u57CB\u3081\u8FBC\u307F\u306E\u30B5\u30A4\u30BA\u3001\u89D2\u306E\u4E38\u307F\u3001\u9593\u9694\u3001\u5207\u308A\u66FF\u3048\u8A2D\u5B9A\u3092\u307E\u3068\u3081\u3066\u8ABF\u6574\u3057\u307E\u3059\u3002",
   "tabs.mermaid": "Mermaid \u56F3",
@@ -3025,6 +3286,9 @@ var translations3 = {
   "blockquote.listItemBottomDesc": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF\u5185\u306E\u30EA\u30B9\u30C8\u3067\u3001\u5404\u9805\u76EE\u3068\u6B21\u306E\u9805\u76EE\u3068\u306E\u9593\u9694\u3002",
   "blockquote.listBlockTopDesc": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF\u5185\u306E\u30EA\u30B9\u30C8\u306E\u5148\u982D\u9805\u76EE\u3068\u305D\u306E\u524D\u306E\u5185\u5BB9\u3068\u306E\u8DDD\u96E2\u3002",
   "blockquote.listBlockBottomDesc": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF\u5185\u306E\u30EA\u30B9\u30C8\u306E\u672B\u5C3E\u9805\u76EE\u3068\u305D\u306E\u5F8C\u306E\u5185\u5BB9\u3068\u306E\u8DDD\u96E2\u3002",
+  "blockquote.image": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF\u5185\u306E\u57CB\u3081\u8FBC\u307F\u30B3\u30F3\u30C6\u30F3\u30C4",
+  "blockquote.embedMarginTopDesc": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF\u5185\u306E\u753B\u50CF\u3084\u6709\u52B9\u5316\u3057\u305F\u57CB\u3081\u8FBC\u307F\u30AB\u30FC\u30C9\u3068\u305D\u306E\u4E0A\u306E\u5185\u5BB9\u3068\u306E\u8DDD\u96E2\u3002\u898B\u51FA\u3057\u76F4\u5F8C\u306E\u9593\u9694\u306F\u4E0A\u66F8\u304D\u3057\u307E\u305B\u3093\u3002",
+  "blockquote.embedMarginBottomDesc": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF\u5185\u306E\u753B\u50CF\u3084\u6709\u52B9\u5316\u3057\u305F\u57CB\u3081\u8FBC\u307F\u30AB\u30FC\u30C9\u3068\u305D\u306E\u4E0B\u306E\u5185\u5BB9\u3068\u306E\u8DDD\u96E2\u3002",
   "blockquote.table": "\u5F15\u7528\u30D6\u30ED\u30C3\u30AF\u5185\u306E\u8868",
   "context.headings": "{context} \u5185\u306E\u898B\u51FA\u3057 (H1\u2013H6)",
   "context.headingLineHeightDesc": "\u5185\u90E8\u306E\u898B\u51FA\u3057\u306E\u884C\u306E\u9AD8\u3055\u3002",
@@ -3042,11 +3306,13 @@ var translations3 = {
   "image.radius": "\u89D2\u306E\u4E38\u307F",
   "image.radiusDesc": "\u753B\u50CF\u3068\u57CB\u3081\u8FBC\u307F\u30AB\u30FC\u30C9\u306E\u89D2\u306E\u534A\u5F84\u3002\u30AB\u30FC\u30C9\u5074\u306E\u30A4\u30F3\u30E9\u30A4\u30F3\u89D2\u4E38\uFF08Spotify \u306A\u3069\uFF09\u3084\u6A19\u6E96\u306E\u97F3\u58F0\u30D0\u30FC\u3092\u5C0A\u91CD\u3057\u30010 \u306B\u3059\u308B\u3068\u672A\u8A2D\u5B9A\u306E\u30AB\u30FC\u30C9\u306F\u5143\u306E\u5916\u89B3\u3092\u4FDD\u3061\u307E\u3059\uFF08\u753B\u50CF\u30FB\u52D5\u753B\u306F\u89D2\u4E38\u306A\u3057\u306B\u306A\u308A\u307E\u3059\uFF09\u3002",
   "embeds.group": "\u57CB\u3081\u8FBC\u307F\u306E\u5207\u308A\u66FF\u3048",
-  "embeds.groupDesc": "\u672C\u6587\u30FBCallout\u30FB\u898B\u51FA\u3057\u76F4\u5F8C\u306E\u9593\u9694\u306B\u308F\u305F\u308A\u3001\u30E1\u30C7\u30A3\u30A2\u30AB\u30FC\u30C9\u3068\u305D\u306E\u4ED6\u306E\u72EC\u7ACB\u57CB\u3081\u8FBC\u307F\u306E\u66F8\u5F0F\u3092\u500B\u5225\u306B\u5207\u308A\u66FF\u3048\u307E\u3059\u3002",
+  "embeds.groupDesc": "\u672C\u6587\u30FBCallout\u30FB\u5F15\u7528\u30D6\u30ED\u30C3\u30AF\u30FB\u898B\u51FA\u3057\u76F4\u5F8C\u306E\u9593\u9694\u306B\u308F\u305F\u308A\u3001\u6539\u884C\u76F4\u5F8C\u306E\u72EC\u7ACB\u753B\u50CF\u3001\u30E1\u30C7\u30A3\u30A2\u30AB\u30FC\u30C9\u3001\u305D\u306E\u4ED6\u306E\u72EC\u7ACB\u57CB\u3081\u8FBC\u307F\u306E\u66F8\u5F0F\u3092\u500B\u5225\u306B\u5207\u308A\u66FF\u3048\u307E\u3059\u3002",
   "embeds.media": "\u52D5\u753B\u30FB\u97F3\u58F0\u30FB\u30ED\u30FC\u30AB\u30EB\u30E1\u30C7\u30A3\u30A2",
   "embeds.mediaDesc": "\u30ED\u30FC\u30AB\u30EB\u52D5\u753B\u30FB\u97F3\u58F0\u3001\u5916\u90E8\u52D5\u753B\u3001\u5BFE\u5FDC\u3059\u308B\u52D5\u753B\u30FB\u97F3\u697D\u30FB\u30DD\u30C3\u30C9\u30AD\u30E3\u30B9\u30C8\u57CB\u3081\u8FBC\u307F\u306E\u66F8\u5F0F\u3092\u6709\u52B9\u306B\u3057\u307E\u3059\u3002\u753B\u50CF\u306B\u306F\u5F71\u97FF\u3057\u307E\u305B\u3093\u3002",
   "embeds.generic": "\u305D\u306E\u4ED6\u306E\u72EC\u7ACB\u57CB\u3081\u8FBC\u307F\u306E\u66F8\u5F0F",
   "embeds.genericDesc": "\u5358\u72EC\u884C\u306E\u305D\u306E\u4ED6\u306E Web iframe\uFF08\u5730\u56F3\u30FB\u30AB\u30EC\u30F3\u30C0\u30FC\u30FB\u6295\u7A3F\u30FB\u6587\u66F8\u306A\u3069\uFF09\u306E\u4E2D\u592E\u63C3\u3048\u3001\u6700\u5927\u5E45\u4E0A\u9650\u3001\u89D2\u306E\u4E38\u307F\u3001\u9593\u9694\u3092\u6709\u52B9\u306B\u3057\u307E\u3059\u3002",
+  "embeds.lineBreakImages": "\u6539\u884C\u76F4\u5F8C\u306E\u72EC\u7ACB\u753B\u50CF\u30EC\u30A4\u30A2\u30A6\u30C8",
+  "embeds.lineBreakImagesDesc": "\u6587\u7AE0\u306E\u76F4\u5F8C\u306B\u7A7A\u884C\u306A\u3057\u3067\u6539\u884C\u3057\u5358\u72EC\u3067\u914D\u7F6E\u3055\u308C\u305F 1 \u679A\u306E\u753B\u50CF\u306B\u3082\u3001\u72EC\u7ACB\u753B\u50CF\u306E\u30EC\u30A4\u30A2\u30A6\u30C8\uFF08\u4E2D\u592E\u63C3\u3048\u30FB\u89D2\u306E\u4E38\u307F\u30FB\u6700\u5927\u5E45\u4E0A\u9650\uFF09\u3092\u672C\u6587\u30FBCallout\u30FB\u5F15\u7528\u30D6\u30ED\u30C3\u30AF\u3067\u9069\u7528\u3057\u307E\u3059\u3002\u53B3\u5BC6\u306A\u6539\u884C\u304C\u6709\u52B9\u306A\u5834\u5408\u306F Obsidian \u6A19\u6E96\u306E\u30A4\u30F3\u30E9\u30A4\u30F3\u8868\u793A\u3092\u7DAD\u6301\u3057\u307E\u3059\u3002",
   "imageBg.group": "\u900F\u904E\u753B\u50CF\u306E\u80CC\u666F",
   "imageBg.groupDesc": "SVG \u30D5\u30A1\u30A4\u30EB\u3092\u542B\u3080\u900F\u904E\u753B\u50CF\u3092\u81EA\u52D5\u5224\u5B9A\u3057\u3001\u6587\u5B57\u3084\u7DDA\u306A\u3069\u304C\u30C6\u30FC\u30DE\u80CC\u666F\u306B\u6EB6\u3051\u8FBC\u3080\u5834\u5408\u306B\u80CC\u666F\u8272\u3092\u88DC\u3044\u307E\u3059\u3002",
   "imageBg.enabled": "\u900F\u904E\u753B\u50CF\u306E\u81EA\u52D5\u80CC\u666F\u3092\u6709\u52B9\u306B\u3059\u308B",
@@ -3882,6 +4148,7 @@ var SettingsCatalog = class {
     this.addNumber(bodyCard, ["blockquote", "listItemEndEm"], this.t("list.itemBottom"), this.t("blockquote.listItemBottomDesc"));
     this.addNumber(bodyCard, ["blockquote", "listBlockStartEm"], this.t("list.blockTop"), this.t("blockquote.listBlockTopDesc"));
     this.addNumber(bodyCard, ["blockquote", "listBlockEndEm"], this.t("list.blockBottom"), this.t("blockquote.listBlockBottomDesc"));
+    this.renderBlockquoteEmbedFields(content);
     this.renderTableFields(
       content,
       "table",
@@ -3914,12 +4181,22 @@ var SettingsCatalog = class {
     const embedsCard = this.addGroup(content, "embeds", this.t("embeds.group"), { infoBoxes: [this.t("embeds.groupDesc")] });
     this.addToggle(embedsCard, ["embeds", "mediaEnabled"], this.t("embeds.media"), this.t("embeds.mediaDesc"));
     this.addToggle(embedsCard, ["embeds", "genericEnabled"], this.t("embeds.generic"), this.t("embeds.genericDesc"));
+    this.addToggle(embedsCard, ["embeds", "lineBreakImagesEnabled"], this.t("embeds.lineBreakImages"), this.t("embeds.lineBreakImagesDesc"));
     const imageBgCard = this.addGroup(content, "imageBackground", this.t("imageBg.group"), { infoBoxes: [this.t("imageBg.groupDesc")] });
     this.addToggle(imageBgCard, ["imageBackground", "enabled"], this.t("imageBg.enabled"), this.t("imageBg.enabledDesc"));
     this.addToggle(imageBgCard, ["imageBackground", "inlineEnabled"], this.t("imageBg.inlineEnabled"), this.t("imageBg.inlineEnabledDesc"));
     this.addImageBackgroundSlot(imageBgCard, "dark", this.t("imageBg.dark"), this.t("imageBg.darkDesc"));
     this.addImageBackgroundSlot(imageBgCard, "light", this.t("imageBg.light"), this.t("imageBg.lightDesc"));
     this.addImageBackgroundSlot(imageBgCard, "corsFallback", this.t("imageBg.corsFallback"), this.t("imageBg.corsFallbackDesc"));
+  }
+  renderBlockquoteEmbedFields(container) {
+    const card = this.addGroup(container, "embeds", this.t("blockquote.image"), {
+      shortLabel: this.t("short.calloutEmbeds")
+    });
+    this.addNumber(card, ["blockquote", "image", "maxWidthPct"], this.t("image.maxWidth"), this.t("image.maxWidthDesc"));
+    this.addNumber(card, ["blockquote", "image", "radiusPx"], this.t("image.radius"), this.t("image.radiusDesc"));
+    this.addNumber(card, ["blockquote", "embedMarginTopPx"], this.t("callout.embedMarginTop"), this.t("blockquote.embedMarginTopDesc"));
+    this.addNumber(card, ["blockquote", "embedMarginBottomPx"], this.t("callout.embedMarginBottom"), this.t("blockquote.embedMarginBottomDesc"));
   }
   renderCalloutEmbedFields(container) {
     const card = this.addGroup(container, "embeds", this.t("callout.image"), {
@@ -5739,10 +6016,10 @@ var RefinedLayoutSettingTab = class extends import_obsidian5.PluginSettingTab {
     if (Boolean(field.disabled) || !this.plugin.settings[mode].modules[tab.module]) {
       return true;
     }
-    const [root, second, third] = field.path;
+    const [root, , third] = field.path;
     if (root === "headingGap" && (third === "videoEm" || third === "videoPx")) {
       const { mediaEnabled, genericEnabled } = this.plugin.settings[mode].embeds;
-      return second === "blockquote" ? !mediaEnabled : !mediaEnabled && !genericEnabled;
+      return !mediaEnabled && !genericEnabled;
     }
     return false;
   }
@@ -6491,8 +6768,13 @@ function readIframeAspectRatio(iframe) {
 }
 var FRAME_HOST = "iframe, .webview-frame:not(webview)";
 var FRAME_TARGETS = `${FRAME_HOST}, [${VIDEO_EMBED_ATTRIBUTE}], [${KIND}]`;
-var TARGETS = `${FRAME_TARGETS}, audio, .audio-embed, [${AUDIO}], [${WRAPPER}]`;
-var BLOCKS = ".cm-line, .cm-html-embed, .el-p, .el-iframe, .el-audio, .el-div, .audio-embed, .callout-content > p";
+var LOCAL_VIDEO = "video, .video-embed";
+var TARGETS = `${FRAME_TARGETS}, ${LOCAL_VIDEO}, audio, .audio-embed, [${AUDIO}], [${WRAPPER}]`;
+var BLOCKS = ".cm-line, .cm-html-embed, .el-p, .el-iframe, .el-audio, .el-div, .audio-embed, .video-embed, .callout-content > p, blockquote, blockquote > p";
+var QUOTE_LINE = ".cm-content > .cm-line.HyperMD-quote:not(.HyperMD-list-line, .HyperMD-header, .HyperMD-codeblock)";
+var READ_QUOTE = ".markdown-preview-section > .el-blockquote blockquote";
+var QUOTE_BLOCK = "p, div, blockquote, h1, h2, h3, h4, h5, h6, ol, ul, pre, hr, table, iframe, video, audio, .video-embed, .audio-embed, .webview-frame";
+var QUOTE_WRAPPER = ":is(blockquote, .cm-line.HyperMD-quote, .cm-line.HyperMD-quote > .cm-html-embed) > div:not(.webview-frame, .cm-html-embed, .audio-embed, .video-embed)";
 var MULTI_BLOCK = ".cm-content, .callout-content";
 var EDIT_LINE = ".cm-content > .cm-line:not(.HyperMD-header, .HyperMD-list-line, .HyperMD-quote, .HyperMD-codeblock)";
 var INLINE_HTML = `${EDIT_LINE} > .cm-html-embed`;
@@ -6524,11 +6806,17 @@ function isBlockEmbedChrome(parent, el) {
   return true;
 }
 function onlyContent(parent, child, allowBuffers = true) {
+  let prefix = parent.matches(QUOTE_LINE);
   for (const node of parent.childNodes) {
-    if (node === child || ignorableNode(node)) continue;
+    if (node === child) {
+      prefix = false;
+      continue;
+    }
+    if (ignorableNode(node)) continue;
     if (node.nodeType !== Node.ELEMENT_NODE) return false;
     const sibling = node;
     if (allowBuffers && sibling.matches('img.cm-widgetBuffer[aria-hidden="true"]')) continue;
+    if (prefix && sibling.matches("span.cm-formatting-quote") && /^[>\s]+$/.test(sibling.textContent ?? "") && !sibling.querySelector("img, iframe, webview, video, audio, .webview-frame")) continue;
     if (isBlockEmbedChrome(parent, sibling)) continue;
     return false;
   }
@@ -6571,10 +6859,40 @@ function mediaWrapper(wrapper, frame, edit) {
   const standalone = html.matches(edit ? ".cm-content > .cm-html-embed" : ".markdown-preview-section > .el-div");
   return (standalone ? onlyContent(html, wrapper, false) : edit && independentInlineHtml(html, wrapper)) && plainWrapper(wrapper);
 }
+function quoteSlot(element, edit) {
+  if (element.closest("li, .callout, .cm-callout")) return false;
+  let content = element;
+  let parent = content.parentElement;
+  if (parent?.matches(QUOTE_WRAPPER)) {
+    if (!onlyContent(parent, content, false) || !plainWrapper(parent)) return false;
+    content = parent;
+    parent = content.parentElement;
+  } else if (parent?.matches("p")) {
+    if (!onlyContent(parent, content, false) || !ordinaryLayout(parent)) return false;
+    content = parent;
+    parent = content.parentElement;
+  }
+  if (edit && parent?.matches(".cm-html-embed")) {
+    if (!onlyContent(parent, content, false) || !ordinaryLayout(parent)) return false;
+    content = parent;
+    parent = content.parentElement;
+  }
+  if (!parent || !ordinaryLayout(parent)) return false;
+  if (edit) return parent.matches(QUOTE_LINE) && onlyContent(parent, content);
+  if (!parent.matches(READ_QUOTE)) return false;
+  if (content !== element) return true;
+  for (const sibling of parent.childNodes) {
+    if (sibling === content || ignorableNode(sibling)) continue;
+    if (sibling.nodeType !== Node.ELEMENT_NODE || !sibling.matches(QUOTE_BLOCK)) return false;
+  }
+  return true;
+}
 function supportedSlot(element, kind, isFrame) {
   const parent = element.parentElement;
   if (!parent) return false;
   const edit = element.closest(NOTE_VIEWS)?.matches(EDIT_VIEW2) === true;
+  if (element.closest("li, .HyperMD-list-line")) return false;
+  if (element.closest("blockquote, .cm-line.HyperMD-quote")) return quoteSlot(element, edit) && visiblePlayer(element);
   const outer = parent.parentElement;
   if (parent.matches(MEDIA_WRAPPER)) {
     if (kind === "generic" || !isFrame && !element.matches("audio[controls]")) return false;
@@ -6585,7 +6903,7 @@ function supportedSlot(element, kind, isFrame) {
     if (!onlyContent(parent, element, false) || !independentInlineHtml(outer, parent)) return false;
   } else {
     const slot = edit ? `.cm-content, ${EDIT_LINE}, .cm-content > .cm-html-embed, .cm-content > .cm-html-embed > p` : isFrame ? ".markdown-preview-section > .el-p > p, .markdown-preview-section > .el-iframe" : ".markdown-preview-section > .el-p > p, .markdown-preview-section > .el-audio";
-    if (!parent.matches(slot) && !parent.matches(".callout-content, .callout-content > p")) return false;
+    if (!parent.matches(slot) && !parent.matches(".callout-content, .callout-content > p") && !(kind === "video" && !edit && parent.matches(".markdown-preview-section > .el-div"))) return false;
     if (parent.matches(MULTI_BLOCK)) {
       for (const node of parent.childNodes) {
         if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim()) return false;
@@ -6616,8 +6934,14 @@ function frameKind(host) {
       if (style.display === "none" || style.visibility === "hidden") return null;
     }
   }
-  if (kind === "video") return visiblePlayer(host) ? kind : null;
   return supportedSlot(host, kind, true) ? kind : null;
+}
+function quoteVideo(element) {
+  if (!element.closest("blockquote, .cm-line.HyperMD-quote")) return false;
+  const wrapped = element.matches(".video-embed");
+  if (!wrapped && element.closest(".video-embed")) return false;
+  const player = wrapped ? element.querySelector("video") : element;
+  return !!player && supportedSlot(element, "video", false) && (!wrapped || visiblePlayer(player));
 }
 function nativePlayer(element) {
   const wrapped = element.matches(".audio-embed");
@@ -6677,19 +7001,25 @@ var VideoEmbedClassifier = class {
         }
         if (record.type === "childList" && target.classList.contains("webview-frame")) targets.add(target);
         if (record.attributeName === "class") {
-          if (!target.closest(NOTE_VIEWS)) continue;
+          if (!target.closest(NOTE_VIEWS)) {
+            if (record.oldValue?.split(/\s+/).some((name) => name === "markdown-source-view" || name === "mod-cm6" || name === "markdown-rendered" || name === "markdown-preview-view")) blocks.add(target);
+            continue;
+          }
+          const quote = target.closest("blockquote, .cm-line.HyperMD-quote");
+          if (quote) blocks.add(quote);
           const host = target.parentElement?.closest(".cm-html-embed");
           if (host && (target.matches(".cm-html-embed > div") || ACTION_CLASS.test(target.classList.value) || ACTION_CLASS.test(record.oldValue ?? ""))) blocks.add(host);
           if (target.matches(TARGETS) || target.matches(".el-div > div")) {
             blocks.add(target.closest(".audio-embed") ?? target);
-          } else if ((target.matches(`${EXCLUDED5}, .cm-line, .callout, .callout-content, .cm-line > .cm-html-embed, .cm-html-embed > p, ${BLOCK_HTML}`) || record.oldValue?.split(/\s+/).some((name) => EXCLUDED_CLASSES.has(name) || name === "cm-html-embed" || name === "cm-line" || name === "cm-embed-block" && target.matches(".cm-content > .cm-html-embed"))) && target.querySelector(TARGETS)) {
+          } else if ((target.matches(`${EXCLUDED5}, ${NOTE_VIEWS}, .cm-line, .callout, .cm-callout, .callout-content, .el-blockquote, .markdown-preview-section, .cm-content, .cm-line > .cm-html-embed, .cm-html-embed > p, ${BLOCK_HTML}`) || record.oldValue?.split(/\s+/).some((name) => EXCLUDED_CLASSES.has(name) || name === "cm-html-embed" || name === "cm-line" || name === "callout" || name === "cm-callout" || name === "el-blockquote" || name === "cm-content" || name === "markdown-preview-section" || name === "cm-embed-block" && target.matches(".cm-content > .cm-html-embed"))) && target.querySelector(TARGETS)) {
             blocks.add(target);
           }
           continue;
         }
         if (record.type === "attributes") {
+          if (target.matches(QUOTE_WRAPPER)) blocks.add(target);
           if (target.matches(TARGETS)) {
-            blocks.add(target.closest(".audio-embed") ?? target);
+            blocks.add(target.closest(".audio-embed, .video-embed") ?? target);
             continue;
           }
           if ((record.attributeName === "aria-hidden" || record.attributeName === "hidden") && target.closest(NOTE_VIEWS)) {
@@ -6740,21 +7070,30 @@ var VideoEmbedClassifier = class {
       const view = element.isConnected && element.closest(NOTE_VIEWS);
       const eligible = view && !element.closest(EXCLUDED5);
       let changed = false;
-      const frame = element.matches(FRAME_TARGETS);
-      if (frame) {
+      const localVideo = element.matches(LOCAL_VIDEO);
+      const frame = !localVideo && element.matches(FRAME_TARGETS);
+      if (localVideo) {
+        changed = attribute(element, VIDEO_EMBED_ATTRIBUTE, eligible && quoteVideo(element) ? "" : null);
+      } else if (frame) {
         const kind = eligible && element.matches(FRAME_HOST) ? frameKind(element) : null;
         changed = markFrame(element, kind);
       } else if (element.matches(`audio, .audio-embed, [${AUDIO}]`)) {
         changed = attribute(element, AUDIO, eligible && nativePlayer(element) ? "" : null);
       }
       const parent = element.parentElement;
-      if ((frame || element.tagName === "AUDIO") && parent?.matches(MEDIA_WRAPPER)) wrappers.add(parent);
+      if (parent?.matches(QUOTE_WRAPPER) || (frame || element.tagName === "AUDIO") && parent?.matches(MEDIA_WRAPPER)) wrappers.add(parent);
       if (changed && view && view.matches(EDIT_VIEW2)) measure = true;
     }
     for (const wrapper of wrappers) {
-      const mediaNode = wrapper.querySelector(`:scope > :is(${FRAME_HOST}):is([${VIDEO_EMBED_ATTRIBUTE}], [${KIND}]:not([${KIND}="generic"])), :scope > audio[${AUDIO}]`);
-      const active = mediaNode && mediaWrapper(wrapper, mediaNode, !!wrapper.closest(EDIT_VIEW2));
-      if (attribute(wrapper, WRAPPER, active ? "media" : null) && wrapper.closest(EDIT_VIEW2)) measure = true;
+      const mediaNode = wrapper.querySelector(`:scope > :is([${VIDEO_EMBED_ATTRIBUTE}], [${KIND}], [${AUDIO}])`);
+      let value = null;
+      if (mediaNode) {
+        const generic = mediaNode.getAttribute(KIND) === "generic";
+        const edit = !!wrapper.closest(EDIT_VIEW2);
+        if (wrapper.matches(QUOTE_WRAPPER) && quoteSlot(mediaNode, edit)) value = generic ? "generic" : "media";
+        else if (!generic && mediaWrapper(wrapper, mediaNode, edit)) value = "media";
+      }
+      if (attribute(wrapper, WRAPPER, value) && wrapper.closest(EDIT_VIEW2)) measure = true;
     }
     if (measure && this.requestMeasure && !this.measureFrames.has(doc)) {
       const win = doc.defaultView ?? window;
@@ -6787,7 +7126,8 @@ var VideoEmbedClassifier = class {
     observer.disconnect();
     this.observers.delete(doc);
     for (const element of doc.querySelectorAll(TARGETS)) {
-      if (element.matches(FRAME_TARGETS)) markFrame(element, null);
+      if (element.matches(LOCAL_VIDEO)) element.removeAttribute(VIDEO_EMBED_ATTRIBUTE);
+      else if (element.matches(FRAME_TARGETS)) markFrame(element, null);
       attribute(element, AUDIO, null);
       attribute(element, WRAPPER, null);
     }
@@ -6840,7 +7180,12 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
     this.blankLineNavigation = createBlankLineNavigation();
     this.tableTypography = new TableTypography(() => this.settings);
     this.videoEmbeds = new VideoEmbedClassifier(() => this.blankLineNavigation.requestMeasure());
-    this.imageLayout = new ImageLayoutClassifier(() => this.blankLineNavigation.requestMeasure());
+    this.imageEditor = createImageLayoutExtension(() => this.settings);
+    this.imageLayout = new ImageLayoutClassifier(
+      () => this.blankLineNavigation.requestMeasure(),
+      () => this.settings,
+      this.imageEditor.refresh
+    );
     this.imageBackgrounds = new ImageBackgroundController(this.app, () => this.settings, () => this.blankLineNavigation.requestMeasure());
     this.imageContextMenu = new ImageContextMenu(this.app, this);
     this.hadPersistedDataOnLoad = false;
@@ -6857,7 +7202,7 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
       this.lastSeenUpdateNotesId = data.lastSeenUpdateNotesId;
     }
     this.registerEditorExtension(this.blankLineNavigation.extension);
-    this.registerEditorExtension(createImageLayoutExtension());
+    this.registerEditorExtension(this.imageEditor.extension);
     if (typeof window !== "undefined" && window.document?.body) this.attachDocument(window.document);
     this.app.workspace.iterateAllLeaves?.((leaf) => {
       const doc = leaf.view?.containerEl?.ownerDocument;
@@ -6939,6 +7284,7 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
     return this.settings[mode].embeds[key];
   }
   setEmbedEnabled(mode, key, enabled) {
+    if (this.settings[mode].embeds[key] === enabled) return;
     this.settings[mode].embeds[key] = enabled;
     this.applyAndScheduleSave();
   }
@@ -7116,7 +7462,7 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
   currentStyles() {
     const classes = /* @__PURE__ */ new Set([ROOT_CLASS]);
     for (const mode of MODE_KEYS) {
-      const { modules, embeds, image, callout } = this.settings[mode];
+      const { modules, embeds, image, callout, blockquote } = this.settings[mode];
       for (const module2 of MODULE_KEYS) {
         if (modules[module2]) classes.add(`rl-${mode}-${toKebabCase(module2)}`);
       }
@@ -7124,6 +7470,7 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
       if (embeds.genericEnabled) classes.add(`rl-${mode}-generic-embeds`);
       if (image.radiusPx > 0) classes.add(`rl-${mode}-image-radius`);
       if (callout.image.radiusPx > 0) classes.add(`rl-${mode}-callout-image-radius`);
+      if (blockquote.image.radiusPx > 0) classes.add(`rl-${mode}-blockquote-image-radius`);
     }
     return { classes, variables: collectActiveCssVariables(this.settings) };
   }
@@ -7148,6 +7495,7 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
     }
     this.tableTypography.refresh();
     this.videoEmbeds.refresh();
+    this.imageEditor.refresh();
     this.imageLayout.refresh();
     this.imageBackgrounds.refresh();
     this.blankLineNavigation.requestMeasure();

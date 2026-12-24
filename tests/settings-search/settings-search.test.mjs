@@ -555,7 +555,7 @@ test("catalog covers every applicable numeric setting, including all heading lev
     const toggleFields = fields.filter((field) => field.kind === "toggle");
     assert.deepEqual(
       toggleFields.map((field) => field.path.join(".")).sort(),
-      ["embeds.genericEnabled", "embeds.mediaEnabled", "imageBackground.enabled", "imageBackground.inlineEnabled"],
+      ["embeds.genericEnabled", "embeds.lineBreakImagesEnabled", "embeds.mediaEnabled", "imageBackground.enabled", "imageBackground.inlineEnabled"],
       mode,
     );
     const imageBgSlotFields = fields.filter((field) => field.kind === "imageBackgroundSlot");
@@ -1163,8 +1163,26 @@ for (const mode of ["edit", "read"]) {
     const [body, switches, imageBgGroup] = groups;
     const aliases = (group) => group.items.map((item) => item.aliases.at(-1));
     assert.deepEqual(aliases(body), ["image maxWidthPct", "image radiusPx", "image marginTopPx", "image marginBottomPx"]);
-    assert.deepEqual(aliases(switches), ["embeds mediaEnabled", "embeds genericEnabled"]);
+    assert.deepEqual(aliases(switches), ["embeds mediaEnabled", "embeds genericEnabled", "embeds lineBreakImagesEnabled"]);
     assert.deepEqual(aliases(imageBgGroup), ["imageBackground enabled", "imageBackground inlineEnabled", "imageBackground dark", "imageBackground light", "imageBackground corsFallback"]);
+
+    const quotePage = pages.find((p) => p.id === "blockquote");
+    const quoteGroups = getModeGroups(quotePage, mode);
+    const quoteEmbeds = quoteGroups.filter((group) => group.heading === t("blockquote.image"));
+    assert.equal(quoteEmbeds.length, 1);
+    const [quoteCard] = quoteEmbeds;
+    assert.deepEqual(aliases(quoteCard), ["blockquote image maxWidthPct", "blockquote image radiusPx", "blockquote embedMarginTopPx", "blockquote embedMarginBottomPx"]);
+    for (const [index, key, sibling] of [[2, "embedMarginTopPx", "embedMarginBottomPx"], [3, "embedMarginBottomPx", "embedMarginTopPx"]]) {
+      const field = renderField(quoteCard.items[index]);
+      const { min, max, step } = field.text.inputEl;
+      assert.deepEqual({ unit: field.unit, min, max, step }, { unit: "px", min: mode === "edit" ? "0" : "-64", max: "256", step: "0.5" });
+      const unchanged = current.blockquote[sibling];
+      for (const value of mode === "edit" ? [0, 12.5] : [-4, 0, 12.5]) {
+        field.text.change(String(value));
+        assert.equal(current.blockquote[key], value);
+        assert.equal(current.blockquote[sibling], unchanged);
+      }
+    }
 
     const calloutPage = pages.find((p) => p.id === "callout");
     const calloutGroups = getModeGroups(calloutPage, mode);
@@ -1211,24 +1229,30 @@ for (const mode of ["edit", "read"]) {
     };
     for (const media of [true, false]) {
       for (const generic of [true, false]) {
-        current.embeds = { mediaEnabled: media, genericEnabled: generic };
+        current.embeds = { mediaEnabled: media, genericEnabled: generic, lineBreakImagesEnabled: true };
         checkDisabled(body, false);
         checkDisabled(card, false);
+        checkDisabled(quoteCard, false);
         assert.equal(renderField(bodyGap).disabled, !media && !generic);
         assert.equal(renderField(calloutGap).disabled, !media && !generic);
-        assert.equal(renderField(quoteGap).disabled, !media);
+        assert.equal(renderField(quoteGap).disabled, !media && !generic);
       }
     }
     current.modules.images = false;
     checkDisabled(body, true);
     checkDisabled(imageBgGroup, true);
     checkDisabled(card, false);
+    checkDisabled(quoteCard, false);
     for (const item of switches.items) {
       const setting = renderField(item);
       assert.notEqual(setting.disabled, true);
       setting.toggle.change(true);
     }
-    assert.deepEqual(current.embeds, { mediaEnabled: true, genericEnabled: true });
+    assert.deepEqual(current.embeds, { mediaEnabled: true, genericEnabled: true, lineBreakImagesEnabled: true });
+    renderField(switches.items[2]).toggle.change(false);
+    assert.equal(current.embeds.lineBreakImagesEnabled, false);
+    assert.equal(plugin.settings[otherMode].embeds.lineBreakImagesEnabled, true);
+    renderField(switches.items[2]).toggle.change(true);
     current.modules.images = true;
     checkDisabled(imageBgGroup, false);
 
@@ -1265,22 +1289,32 @@ for (const mode of ["edit", "read"]) {
     checkDisabled(card, true);
     checkDisabled(body, false);
     current.modules.callouts = true;
+    current.modules.blockquotes = false;
+    checkDisabled(quoteCard, true);
+    checkDisabled(body, false);
+    current.modules.blockquotes = true;
 
     const defaults = cloneDefaultSettings();
     current.image = { maxWidthPct: 63, radiusPx: 0, marginTopPx: 9, marginBottomPx: 15 };
     current.embeds.mediaEnabled = false;
+    current.embeds.lineBreakImagesEnabled = false;
     current.body.lineHeight = 2.1;
     current.callout.image = { maxWidthPct: 74, radiusPx: 12 };
     current.callout.mermaid = { portraitMaxWidthPct: 70, portraitAspectRatio: 1.2, landscapeMinWidthPx: 600, marginTopPx: 20, marginBottomPx: 18, lastEndPx: 2 };
+    current.blockquote.image = { maxWidthPct: 72, radiusPx: 14 };
+    current.blockquote.embedMarginTopPx = 11;
+    current.blockquote.embedMarginBottomPx = 13;
     plugin.settings[otherMode].callout.embedMarginTopPx = 31;
     plugin.settings[otherMode].callout.embedMarginBottomPx = -4;
     const otherBefore = structuredClone(plugin.settings[otherMode]);
     const calloutBefore = structuredClone(current.callout);
+    const quoteBefore = structuredClone(current.blockquote);
     renderField(getModuleRow(page)).extraButton.click();
     assert.deepEqual(current.image, defaults[mode].image);
     assert.deepEqual(current.embeds, defaults[mode].embeds);
     assert.deepEqual(current.imageBackground, defaults[mode].imageBackground);
     assert.deepEqual(current.callout, calloutBefore);
+    assert.deepEqual(current.blockquote, quoteBefore);
     assert.equal(current.body.lineHeight, 2.1);
     renderField(getModuleRow(calloutPage)).extraButton.click();
     assert.deepEqual(current.callout.image, defaults[mode].callout.image);
@@ -1289,6 +1323,10 @@ for (const mode of ["edit", "read"]) {
     assert.equal(current.callout.embedMarginBottomPx, defaults[mode].callout.embedMarginBottomPx);
     assert.equal(current.callout.lastEmbedEndPx, defaults[mode].callout.lastEmbedEndPx);
     assert.equal(current.callout.lastTableEndPx, defaults[mode].callout.lastTableEndPx);
+    renderField(getModuleRow(quotePage)).extraButton.click();
+    assert.deepEqual(current.blockquote.image, defaults[mode].blockquote.image);
+    assert.equal(current.blockquote.embedMarginTopPx, defaults[mode].blockquote.embedMarginTopPx);
+    assert.equal(current.blockquote.embedMarginBottomPx, defaults[mode].blockquote.embedMarginBottomPx);
     assert.deepEqual(plugin.settings[otherMode], otherBefore);
   });
 }

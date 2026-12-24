@@ -1,24 +1,158 @@
+/* global document, window */
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { after } from "node:test";
 import { build } from "esbuild";
 import { fileURLToPath } from "node:url";
+import { chromium } from "playwright-core";
 
-async function loadSource(name) {
-  const result = await build({
-    entryPoints: [fileURLToPath(new URL(`../../src/${name}.ts`, import.meta.url))],
-    bundle: true,
-    format: "esm",
-    platform: "node",
-    target: "es2021",
-    write: false,
-  });
-  return import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString("base64")}`);
-}
+const result = await build({
+  entryPoints: [fileURLToPath(new URL("../../src/video-embed.ts", import.meta.url))],
+  bundle: true, format: "esm", target: "es2021", write: false,
+});
+const moduleUrl = `data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`;
 
 const {
   classifyIframeSource, classifyKnownIframeSrc, hasCustomAuthorCap, isVideoIframeSrc, readIframeAspectRatio,
   readIframeAuthorMaxWidth, readIframeOriginalWidth, resolveBandcampKind,
-} = await loadSource("video-embed");
+} = await import(moduleUrl);
+
+let browser;
+after(() => browser?.close());
+
+async function quoteFixture(t, read, edit = "") {
+  browser ??= await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+    ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH }
+    : { channel: process.env.PLAYWRIGHT_CHANNEL || (process.platform === "win32" ? "msedge" : "chrome") });
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  await page.route("**/*", route => route.abort());
+  await page.setContent(`<div class="markdown-preview-view markdown-rendered"><div class="markdown-preview-section">
+    <div class="el-blockquote"><blockquote id="quote">${read}</blockquote></div></div></div>
+    <div class="markdown-source-view mod-cm6"><div class="cm-content">${edit}</div></div>`);
+  await page.evaluate(async url => {
+    const { VideoEmbedClassifier } = await import(url);
+    window.classifier = new VideoEmbedClassifier();
+    window.classifier.start();
+    window.markers = () => [...document.querySelectorAll("[data-rl-video-embed], [data-rl-embed-kind], [data-rl-audio-embed], [data-rl-embed-wrapper]")]
+      .map(el => [el.id, el.dataset.rlEmbedWrapper ? `wrapper:${el.dataset.rlEmbedWrapper}`
+        : el.dataset.rlEmbedKind ?? (el.hasAttribute("data-rl-video-embed") ? "video" : "audio")]);
+  }, moduleUrl);
+  return page;
+}
+
+const youtube = "https://www.youtube.com/embed/abc";
+const spotify = "https://open.spotify.com/embed/track/123";
+const fixed = "https://music.163.com/outchain/player?id=123&type=2";
+const podcast = "https://embed.podcasts.apple.com/us/podcast/title/id123";
+const web = "https://example.org/document";
+const frame = (id, src) => `<iframe id="${id}" sandbox src="${src}" width="560" height="315"></iframe>`;
+const desktop = (id, src) => `<div id="${id}" class="webview-frame" style="--frame-width:330px;--frame-height:86px"><webview src="${src}"></webview></div>`;
+const line = (content, cls = "") => `<div class="cm-line HyperMD-quote ${cls}"><span class="cm-formatting-quote"><span>&gt;</span> </span><img class="cm-widgetBuffer" aria-hidden="true">${content}<img class="cm-widgetBuffer" aria-hidden="true"></div>`;
+
+test("separate direct players share a reading quote with wrapped players, nested blocks and Callouts", async t => {
+  const page = await quoteFixture(t, `<p>Introduction</p>${frame("yt", youtube)}${frame("sp", spotify)}
+    ${desktop("podcast", podcast)}${desktop("fixed", fixed)}${desktop("web", web)}
+    <div class="callout"><div class="callout-content"><p>${frame("nested-card", spotify)}</p></div></div>
+    <div id="clip">${frame("clipped", youtube)}</div><div id="article">${desktop("page", web)}</div>
+    <blockquote><p>${frame("nested", podcast)}</p></blockquote><hr>
+    <span class="video-embed" id="movie"><video></video></span><video id="bare"></video>
+    <span id="song" class="audio-embed"><audio controls></audio></span><audio id="audio" controls></audio>`);
+  assert.deepEqual(await page.evaluate(() => window.markers()), [
+    ["yt", "video"], ["sp", "responsive-audio"], ["podcast", "responsive-audio"], ["fixed", "fixed-audio"], ["web", "generic"],
+    ["clip", "wrapper:media"], ["clipped", "video"], ["article", "wrapper:generic"], ["page", "generic"],
+    ["nested", "responsive-audio"], ["movie", "video"], ["bare", "video"], ["song", "audio"], ["audio", "audio"],
+  ]);
+  assert.deepEqual(await page.evaluate(() => [document.getElementById("yt").style.getPropertyValue("--rl-video-aspect-ratio"),
+    document.getElementById("fixed").style.getPropertyValue("--rl-embed-original-width")]), ["560 / 315", "330px"]);
+});
+
+test("quote prefixes and caret buffers allow one player per CM line; mixed and excluded slots stay native", async t => {
+  const page = await quoteFixture(t, `<p>${frame("single", web)}</p>
+    <p>${frame("pair-a", youtube)} ${frame("pair-b", spotify)}</p>
+    <p>caption ${frame("caption", youtube)}</p><p><video></video> text</p>
+    <p>text <span class="video-embed"><video></video></span></p><div>${desktop("a", youtube)}${desktop("b", web)}</div>
+    <ul><li><p>${frame("li", youtube)}</p></li></ul><table><tr><td>${frame("cell", spotify)}</td></tr></table>
+    <div class="cm-table-widget">${desktop("widget", youtube)}</div>`, [
+    line(frame("youtube", youtube)), line(desktop("desktop", youtube)),
+    line(`<span class="cm-html-embed"><p>${frame("podcast", podcast)}</p></span>`),
+    line(`<span class="cm-html-embed">${desktop("fixed", fixed)}</span>`),
+    line(`<div id="clip">${frame("spotify", spotify)}</div>`),
+    line(`<div class="cm-html-embed"><div id="article">${desktop("page", web)}</div></div>`),
+    line('<div id="local" class="video-embed"><video></video></div>'), line('<video id="bare"></video>'),
+    line('<div id="wrapped-audio" class="audio-embed"><audio controls></audio></div>'), line('<audio id="audio" controls></audio>'),
+    line(`text ${desktop("inline", youtube)}`), line(`${frame("one", youtube)} ${frame("two", youtube)}`),
+    line(`<span>caption</span>${frame("label", web)}`), line('text<video></video>'),
+    line('<div class="video-embed"><video></video></div>caption'), line(frame("list", youtube), "HyperMD-list-line"),
+    line(frame("header", web), "HyperMD-header"), line(desktop("code", podcast), "HyperMD-codeblock"),
+    `<div class="cm-table-widget">${line(frame("table", youtube))}</div>`,
+  ].join(""));
+  assert.deepEqual(await page.evaluate(() => window.markers()), [
+    ["single", "generic"], ["youtube", "video"], ["desktop", "video"], ["podcast", "responsive-audio"],
+    ["fixed", "fixed-audio"], ["clip", "wrapper:media"], ["spotify", "responsive-audio"], ["article", "wrapper:generic"],
+    ["page", "generic"], ["local", "video"], ["bare", "video"], ["wrapped-audio", "audio"], ["audio", "audio"],
+  ]);
+});
+
+test("direct quote siblings reclassify on inline text, guest, scope and wrapper changes and clean up on detach", async t => {
+  const page = await quoteFixture(t, frame("first", youtube), line(desktop("edit", spotify)));
+  const states = await page.evaluate(async ({ second, guestSrc }) => {
+    const quote = document.getElementById("quote");
+    const rows = [];
+    const record = async () => { await Promise.resolve(); rows.push(window.markers()); };
+    quote.insertAdjacentHTML("beforeend", second);
+    await record();
+    const caption = document.createTextNode("caption");
+    quote.prepend(caption);
+    await record();
+    caption.data = " ";
+    await record();
+    for (const tag of ["span", "a", "img", "em", "strong", "br"]) {
+      const el = quote.appendChild(document.createElement(tag));
+      await record();
+      el.remove();
+      await record();
+    }
+    const host = document.getElementById("second");
+    const guest = host.firstElementChild;
+    guest.remove();
+    await record();
+    guest.setAttribute("src", guestSrc);
+    host.append(guest);
+    await record();
+    const wrapper = document.createElement("div");
+    wrapper.id = "clip";
+    quote.append(wrapper);
+    wrapper.append(host);
+    await record();
+    wrapper.style.display = "flex";
+    await record();
+    // Even an explicit block display is author-owned. Only a plain wrapper qualifies.
+    wrapper.style.display = "block";
+    await record();
+    wrapper.style.removeProperty("display");
+    await record();
+    document.getElementById("edit").parentElement.classList.add("HyperMD-list-line");
+    await record();
+    quote.parentElement.classList.remove("el-blockquote");
+    await record();
+    quote.parentElement.classList.add("el-blockquote");
+    await record();
+    window.classifier.detachDocument(document);
+    await record();
+    window.classifier.start();
+    await record();
+    window.classifier.stop();
+    await record();
+    return [rows, document.getElementById("first").style.getPropertyValue("--rl-video-aspect-ratio"),
+      host.style.getPropertyValue("--rl-embed-original-width")];
+  }, { second: desktop("second", spotify), guestSrc: fixed });
+  const first = ["first", "video"], edit = ["edit", "responsive-audio"], music = ["second", "fixed-audio"];
+  const both = [first, ["second", "responsive-audio"], edit];
+  const wrapped = [first, ["clip", "wrapper:media"], music];
+  assert.deepEqual(states, [[both, [edit], both, ...Array.from({ length: 6 }, () => [[edit], both]).flat(),
+    [first, edit], [first, music, edit], [...wrapped, edit], [first, edit], [first, edit], [...wrapped, edit],
+    wrapped, [], wrapped, [], wrapped, []], "", ""]);
+});
 
 test("isVideoIframeSrc matches supported external and web video embeds", () => {
   const positiveUrls = [

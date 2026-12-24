@@ -1241,10 +1241,10 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
     if (Boolean(field.disabled) || !this.plugin.settings[mode].modules[tab.module]) {
       return true;
     }
-    const [root, second, third] = field.path;
+    const [root, , third] = field.path;
     if (root === "headingGap" && (third === "videoEm" || third === "videoPx")) {
       const { mediaEnabled, genericEnabled } = this.plugin.settings[mode].embeds;
-      return second === "blockquote" ? !mediaEnabled : !mediaEnabled && !genericEnabled;
+      return !mediaEnabled && !genericEnabled;
     }
     return false;
   }

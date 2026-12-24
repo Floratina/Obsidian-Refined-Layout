@@ -116,6 +116,9 @@ export interface CalloutSettings {
 }
 
 export interface BlockquoteSettings {
+  image: ImageSettings;
+  embedMarginTopPx: number;
+  embedMarginBottomPx: number;
   paragraphLineHeight: number;
   paragraphSpacingEm: number;
   listItemStartEm: number;
@@ -139,6 +142,7 @@ export interface BodyImageSettings extends ImageSettings {
 export interface EmbedSettings {
   mediaEnabled: boolean;
   genericEnabled: boolean;
+  lineBreakImagesEnabled: boolean;
 }
 
 export interface MermaidSettings {
@@ -467,10 +471,13 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
       listBlockStartEm: 0,
       listBlockEndEm: 0,
       headings: EDIT_BLOCKQUOTE_HEADINGS,
+      image: { ...EDIT_IMAGE },
+      embedMarginTopPx: 0,
+      embedMarginBottomPx: 0,
       table: { ...EDIT_TABLE },
     },
     image: { ...EDIT_IMAGE, maxWidthPct: 75, marginTopPx: 5, marginBottomPx: 10 },
-    embeds: { mediaEnabled: true, genericEnabled: false },
+    embeds: { mediaEnabled: true, genericEnabled: false, lineBreakImagesEnabled: true },
     imageBackground: defaultImageBackground(),
     mermaid: { ...DEFAULT_MERMAID },
     table: { ...EDIT_TABLE, fontSizePx: 15, lineHeight: 1.5, emptyLineHeightEm: 0.3 },
@@ -588,10 +595,13 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
       listBlockStartEm: 0,
       listBlockEndEm: 0,
       headings: READ_BLOCKQUOTE_HEADINGS,
+      image: { ...READ_IMAGE },
+      embedMarginTopPx: 0,
+      embedMarginBottomPx: 0,
       table: { ...READ_TABLE },
     },
     image: { ...READ_IMAGE, maxWidthPct: 65, marginTopPx: 9, marginBottomPx: 15 },
-    embeds: { mediaEnabled: true, genericEnabled: false },
+    embeds: { mediaEnabled: true, genericEnabled: false, lineBreakImagesEnabled: true },
     imageBackground: defaultImageBackground(),
     mermaid: { ...DEFAULT_MERMAID },
     table: { ...READ_TABLE, fontSizePx: 15, lineHeight: 1.5, emptyLineHeightEm: 0.3 },
@@ -665,6 +675,7 @@ export function getNumberOptions(mode: ModeKey, path: readonly string[]): Requir
   // CM6 uses padding or line-height here; rendered Callouts use margins.
   const sourcePadding = mode === "edit" && (
     /^(body|blockquote)\.list/.test(name)
+    || /^blockquote\.embedMargin(Top|Bottom)Px$/.test(name)
     || /^(blockquote\.)?headings\.h[1-6]\.(top|bottom)Em$/.test(name)
     || /^headingGap\.(body|callout|blockquote)\.emptyLineEm$/.test(name)
     || /^headingGap\.body\.(paragraph|list|quote|code|image)Em$/.test(name)

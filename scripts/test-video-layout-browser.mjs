@@ -8,9 +8,14 @@ const runnerCode = `
   import { VideoEmbedClassifier } from "./src/video-embed";
   import { ImageLayoutClassifier } from "./src/image-layout";
 
+  let lineBreakEdit = true;
+  let lineBreakRead = true;
   const classifier = new VideoEmbedClassifier();
   classifier.start();
-  const imageLayout = new ImageLayoutClassifier();
+  const imageLayout = new ImageLayoutClassifier(undefined, () => ({
+    edit: { embeds: { lineBreakImagesEnabled: lineBreakEdit } },
+    read: { embeds: { lineBreakImagesEnabled: lineBreakRead } },
+  }));
   imageLayout.start();
 
   const rect = (id) => document.getElementById(id).getBoundingClientRect();
@@ -1277,6 +1282,338 @@ const runnerCode = `
       }
     });
 
+    await check("Reading body and edit/read Callout standalone external images preserve explicit widths while capping oversized images", async () => {
+      for (const id of ["read-ext-sized-img", "read-ext-oversized-img", "edit-callout-ext-sized-img", "read-callout-ext-sized-img"]) {
+        await document.getElementById(id).decode();
+      }
+      const bodyP = rect("read-ext-sized-p");
+      const bodyImg = rect("read-ext-sized-img");
+      near(bodyImg.width, 380, "Read external image preserves width=380");
+      near(bodyImg.left - bodyP.left, (bodyP.width - 380) / 2, "Read external image centered");
+      near(parseFloat(style("read-ext-sized-img").borderRadius), 14, "Read external image radius");
+
+      near(rect("read-ext-oversized-img").width, 800 * 0.80, "Read oversized external image width=1600 capped at 80%");
+
+      const editCalloutP = rect("edit-callout-ext-sized-p");
+      const editCalloutImg = rect("edit-callout-ext-sized-img");
+      near(editCalloutImg.width, 360, "Edit Callout external image preserves width=360");
+      near(editCalloutImg.left - editCalloutP.left, (editCalloutP.width - 360) / 2, "Edit Callout external image centered");
+      near(parseFloat(style("edit-callout-ext-sized-img").borderRadius), 9, "Edit Callout external image radius");
+
+      const readCalloutP = rect("read-callout-ext-sized-p");
+      const readCalloutImg = rect("read-callout-ext-sized-img");
+      near(readCalloutImg.width, 360, "Read Callout external image preserves width=360");
+      near(readCalloutImg.left - readCalloutP.left, (readCalloutP.width - 360) / 2, "Read Callout external image centered");
+      near(parseFloat(style("read-callout-ext-sized-img").borderRadius), 10, "Read Callout external image radius");
+    });
+
+    await check("Edit blockquote images and embeds center cleanly without ghost wrapping, respect independent switches and heading gaps", async () => {
+      for (const id of ["edit-quote-img", "edit-quote-after-heading-img"]) {
+        await document.getElementById(id).decode();
+      }
+      const imgLine = rect("edit-quote-img-line");
+      const img = rect("edit-quote-img");
+      near(img.width, 420, "Edit quote image preserves width=420");
+      near(img.left - (imgLine.left + 11), (imgLine.width - 11 - img.width) / 2, "Edit quote image centered in blockquote content box despite hanging indent", 1.5);
+      near(parseFloat(style("edit-quote-img").borderRadius), 11, "Edit quote image radius");
+      near(parseFloat(style("edit-quote-img-line").paddingTop), 10, "Edit quote image top padding");
+      near(parseFloat(style("edit-quote-img-line").paddingBottom), 14, "Edit quote image bottom padding");
+      near(imgLine.height, img.height + 10 + 14, "Edit quote image has no ghost line wrap or extra buffer rows");
+
+      // Independent from rl-edit-images module switch
+      document.body.classList.remove("rl-edit-images");
+      try {
+        near(parseFloat(style("edit-quote-img").borderRadius), 11, "Edit quote image unaffected when rl-edit-images is off");
+      } finally {
+        document.body.classList.add("rl-edit-images");
+      }
+
+      // Edit quote heading gap overrides both embed top padding and blockquote paragraph gap (20px)
+      near(parseFloat(style("edit-quote-after-heading-img-line").paddingTop), 7, "Edit quote heading -> image gap 7px");
+      near(parseFloat(style("edit-quote-after-heading-video-line").paddingTop), 8, "Edit quote heading -> video gap 8px");
+      document.body.classList.add("rl-edit-generic-embeds");
+      try {
+        near(parseFloat(style("edit-quote-after-heading-generic-line").paddingTop), 8, "Edit quote heading -> generic gap 8px overrides 20px paragraph gap");
+      } finally {
+        document.body.classList.remove("rl-edit-generic-embeds");
+      }
+
+      // Edit quote WebView YouTube (hanging indent 11px vs 11.6px span must NOT wrap)
+      const ytLine = rect("edit-quote-wv-yt-line");
+      const yt = rect("edit-quote-wv-yt");
+      const ytInnerWidth = ytLine.width - 11;
+      near(yt.width, ytInnerWidth * 0.72, "Edit quote WebView YouTube 72% width", 2);
+      near(yt.height, yt.width * 315 / 560, "Edit quote WebView YouTube aspect ratio", 2);
+      near(ytLine.height, yt.height + 10 + 14, "Edit quote WebView YouTube has no ghost line wrap", 2);
+      near(parseFloat(style("edit-quote-wv-yt").borderRadius), 11, "Edit quote WebView YouTube radius");
+      near(parseFloat(style("edit-quote-wv-yt-guest").borderRadius), 11, "Edit quote WebView guest inherits radius");
+
+      // Edit quote wrapped Spotify & blockquote radius switch isolation
+      if (document.getElementById("edit-quote-sp-wrapper").getAttribute("data-rl-embed-wrapper") !== "media") {
+        throw new Error("Edit quote Spotify wrapper missing data-rl-embed-wrapper=media");
+      }
+      const sp = rect("edit-quote-sp");
+      near(sp.width, (rect("edit-quote-sp-wrap-line").width - 11) * 0.72, "Edit quote wrapped Spotify 72% width", 2);
+      near(parseFloat(style("edit-quote-sp").borderRadius), 11, "Edit quote audio gets blockquote radius");
+      document.body.classList.remove("rl-edit-blockquote-image-radius");
+      try {
+        near(parseFloat(style("edit-quote-sp").borderRadius), 0, "Edit quote audio unrounded when blockquote radius is 0", 0);
+      } finally {
+        document.body.classList.add("rl-edit-blockquote-image-radius");
+      }
+
+      // Edit quote generic wrapper
+      if (document.getElementById("edit-quote-gen-wrapper").getAttribute("data-rl-embed-wrapper") !== "generic") {
+        throw new Error("Edit quote generic wrapper missing data-rl-embed-wrapper=generic");
+      }
+      document.body.classList.add("rl-edit-generic-embeds");
+      try {
+        const genLine = rect("edit-quote-gen-wrap-line");
+        const gen = rect("edit-quote-gen");
+        near(gen.width, 440, "Edit quote generic keeps 440px below 72% cap");
+        near(genLine.height, 220 + 10 + 14, "Edit quote generic has no ghost wrap", 2);
+        near(parseFloat(style("edit-quote-gen").borderRadius), 11, "Edit quote generic radius");
+      } finally {
+        document.body.classList.remove("rl-edit-generic-embeds");
+      }
+
+      // Standalone local blockquote video vs mixed-text blockquote video
+      if (!document.getElementById("edit-quote-local-video-embed").hasAttribute("data-rl-video-embed")) {
+        throw new Error("Standalone edit quote .video-embed must get data-rl-video-embed");
+      }
+      near(parseFloat(style("edit-quote-local-video").borderRadius), 11, "Edit quote standalone local video radius");
+      if (document.getElementById("edit-quote-mixed-video").hasAttribute("data-rl-video-embed")) {
+        throw new Error("Mixed-text edit quote <video> must not get data-rl-video-embed");
+      }
+      near(parseFloat(style("edit-quote-mixed-video").borderRadius), 0, "Mixed-text edit quote <video> stays unstyled");
+      near(parseFloat(style("edit-quote-mixed-video-line").paddingTop), 0, "Mixed-text edit quote line gets no embed padding");
+    });
+
+    await check("Read blockquote images, multi-embed coexistence, generic wrapper, heading gaps, and switch isolation work", async () => {
+      for (const id of ["read-quote-img", "read-quote-local-img", "read-quote-after-heading-img"]) {
+        await document.getElementById(id).decode();
+      }
+      const quoteBox = rect("read-quote-main");
+      const img = rect("read-quote-img");
+      near(img.width, 420, "Read quote online image preserves width=420");
+      near(img.left - quoteBox.left, (quoteBox.width - 420) / 2, "Read quote online image centered", 2);
+      near(parseFloat(style("read-quote-img").borderRadius), 13, "Read quote online image radius");
+      near(parseFloat(style("read-quote-img-p").marginTop), 11, "Read quote image top margin");
+      near(parseFloat(style("read-quote-img-p").marginBottom), 15, "Read quote image bottom margin");
+
+      const localImg = rect("read-quote-local-img");
+      near(localImg.width, 320, "Read quote local image preserves width=320");
+      near(localImg.left - quoteBox.left, (quoteBox.width - 320) / 2, "Read quote local image centered", 2);
+      near(parseFloat(style("read-quote-local-img").borderRadius), 13, "Read quote local image radius");
+
+      // Multiple direct embed cards in the same reading blockquote both classify cleanly
+      if (!document.getElementById("read-quote-wv-yt").hasAttribute("data-rl-video-embed")) {
+        throw new Error("Read quote YouTube webview-frame missing data-rl-video-embed alongside sibling embeds");
+      }
+      if (document.getElementById("read-quote-wv-sp").getAttribute("data-rl-embed-kind") !== "responsive-audio") {
+        throw new Error("Read quote Spotify webview-frame missing responsive-audio alongside sibling embeds");
+      }
+      const yt = rect("read-quote-wv-yt");
+      near(yt.width, quoteBox.width * 0.74, "Read quote WebView YouTube 74% width", 2);
+      near(yt.left - quoteBox.left, (quoteBox.width - yt.width) / 2, "Read quote WebView YouTube centered", 2);
+      near(parseFloat(style("read-quote-wv-yt").borderRadius), 13, "Read quote WebView YouTube radius");
+      near(parseFloat(style("read-quote-wv-yt-guest").borderRadius), 13, "Read quote WebView guest inherits radius");
+
+      const sp = rect("read-quote-wv-sp");
+      near(sp.width, quoteBox.width * 0.74, "Read quote WebView Spotify 74% width", 2);
+      near(parseFloat(style("read-quote-wv-sp").borderRadius), 13, "Read quote WebView Spotify radius");
+
+      // Generic wrapper in reading blockquote + heading gap
+      if (document.getElementById("read-quote-gen-wrapper").getAttribute("data-rl-embed-wrapper") !== "generic") {
+        throw new Error("Read quote generic wrapper missing data-rl-embed-wrapper=generic");
+      }
+      document.body.classList.add("rl-read-generic-embeds");
+      try {
+        const gen = rect("read-quote-gen");
+        near(gen.width, 460, "Read quote generic keeps 460px below 74% cap");
+        near(gen.left - quoteBox.left, (quoteBox.width - 460) / 2, "Read quote generic centered", 2);
+        near(parseFloat(style("read-quote-gen").borderRadius), 13, "Read quote generic radius");
+        near(parseFloat(style("read-quote-gen-wrapper").marginTop), 11, "Read quote generic wrapper top margin");
+        near(parseFloat(style("read-quote-gen-wrapper").marginBottom), 15, "Read quote generic wrapper bottom margin");
+        near(parseFloat(style("read-quote-after-heading-gen-wrapper").marginTop), 12, "Read quote heading -> generic wrapper gap 12px");
+      } finally {
+        document.body.classList.remove("rl-read-generic-embeds");
+      }
+
+      // Standalone local video vs mixed-text video in reading blockquote
+      if (!document.getElementById("read-quote-local-video-embed").hasAttribute("data-rl-video-embed")) {
+        throw new Error("Read quote standalone .video-embed must get data-rl-video-embed");
+      }
+      near(parseFloat(style("read-quote-local-video").borderRadius), 13, "Read quote local video radius");
+      if (document.getElementById("read-quote-mixed-video").hasAttribute("data-rl-video-embed")) {
+        throw new Error("Read quote mixed <video> must not get data-rl-video-embed");
+      }
+      near(parseFloat(style("read-quote-mixed-video").borderRadius), 0, "Read quote mixed <video> stays unstyled");
+
+      // Read quote heading -> image gap & isolation from rl-read-images
+      near(parseFloat(style("read-quote-after-heading-img-p").marginTop), 9, "Read quote heading -> image gap 9px");
+      document.body.classList.remove("rl-read-images");
+      try {
+        near(parseFloat(style("read-quote-img").borderRadius), 13, "Read quote image unaffected when rl-read-images is off");
+      } finally {
+        document.body.classList.add("rl-read-images");
+      }
+    });
+
+    await check("Line-break standalone images center, collapse single redundant <br>, preserve double <br>, and toggle cleanly", async () => {
+      for (const id of ["read-line-br-img", "read-double-br-img", "edit-callout-br-img", "read-callout-br-img", "read-quote-br-img"]) {
+        await document.getElementById(id).decode();
+      }
+      // Body single <br> vs double <br>
+      const bodyImg = rect("read-line-br-img");
+      const bodyP = rect("read-line-br-p");
+      if (!document.getElementById("read-line-br-img").hasAttribute("data-rl-standalone-line-image")) {
+        throw new Error("Body <br> standalone image missing data-rl-standalone-line-image");
+      }
+      if (!document.getElementById("read-line-br-after-break").hasAttribute("data-rl-standalone-image-break")) {
+        throw new Error("Body redundant trailing <br> missing data-rl-standalone-image-break");
+      }
+      if (style("read-line-br-after-break").display !== "none") {
+        throw new Error("Body redundant <br> must be display:none");
+      }
+      near(bodyImg.left - bodyP.left, (bodyP.width - bodyImg.width) / 2, "Body <br> image centered");
+      near(parseFloat(style("read-line-br-img").borderRadius), 14, "Body <br> image radius");
+      const singleGap = rect("read-line-br-after").top - bodyImg.bottom;
+      near(singleGap, 24, "Single <br> leaves only margin-block-end (24px) with no extra blank line", 5);
+
+      if (style("read-double-br-break-1").display !== "none" || style("read-double-br-break-2").display === "none") {
+        throw new Error("Double <br><br> must collapse only the first break and keep the second");
+      }
+      const doubleGap = rect("read-double-br-after").top - rect("read-double-br-img").bottom;
+      if (doubleGap - singleGap < 15) {
+        throw new Error(\`Double <br><br> should preserve manual blank line (\${doubleGap} vs \${singleGap})\`);
+      }
+
+      // Edit Callout, Read Callout, and Read Blockquote <br> standalone images
+      for (const [imgId, pId, brId, radius] of [
+        ["edit-callout-br-img", "edit-callout-br-p", "edit-callout-br-after-break", 9],
+        ["read-callout-br-img", "read-callout-br-p", "read-callout-br-after-break", 10],
+        ["read-quote-br-img", "read-quote-br-p", "read-quote-br-after-break", 13],
+      ]) {
+        const imgEl = document.getElementById(imgId);
+        if (!imgEl.hasAttribute("data-rl-standalone-line-image")) throw new Error(imgId + " missing line-image marker");
+        if (style(brId).display !== "none") throw new Error(brId + " must collapse redundant <br>");
+        const box = rect(imgId);
+        const parent = rect(pId);
+        near(box.left - parent.left, (parent.width - box.width) / 2, imgId + " centered", 2);
+        near(parseFloat(style(imgId).borderRadius), radius, imgId + " radius");
+      }
+
+      // Toggle OFF -> removes markers, centering, radius, and restores <br>
+      lineBreakEdit = false;
+      lineBreakRead = false;
+      imageLayout.refresh();
+      try {
+        for (const imgId of ["read-line-br-img", "edit-callout-br-img", "read-callout-br-img", "read-quote-br-img"]) {
+          if (document.getElementById(imgId).hasAttribute("data-rl-standalone-line-image")) {
+            throw new Error(imgId + " kept line-image marker when toggle off");
+          }
+          near(parseFloat(style(imgId).borderRadius), 0, imgId + " drops radius when toggle off");
+        }
+        if (style("read-line-br-after-break").display === "none") {
+          throw new Error("Redundant <br> must restore display when toggle off");
+        }
+      } finally {
+        lineBreakEdit = true;
+        lineBreakRead = true;
+        imageLayout.refresh();
+      }
+    });
+
+    await check("Standalone list images stay left-aligned with unified container radius, pure-image table cells get container radius, and mixed cells/table embeds stay isolated", async () => {
+      for (const id of [
+        "edit-list-tab-img", "edit-quote-list-img", "edit-callout-list-img", "read-callout-list-img",
+        "read-quote-list-img", "read-list-p-img", "read-list-br-img", "read-list-inline-img",
+        "edit-table-img", "edit-table-local-img", "edit-table-br-img", "edit-table-mixed-img", "edit-table-active-img",
+        "edit-callout-table-img", "edit-quote-table-img",
+        "read-table-img", "read-table-local-img", "read-table-br-img", "read-table-mixed-img",
+        "read-callout-table-img", "read-quote-table-img",
+      ]) {
+        await document.getElementById(id).decode();
+      }
+      // Edit body Tab-indented list image & blockquote list image: left-aligned + container radius
+      const tabLine = rect("edit-list-tab-img-line");
+      const tabImg = rect("edit-list-tab-img");
+      if (tabImg.left - tabLine.left > 80) throw new Error("Edit Tab-indented list image must stay left-aligned, not centered");
+      near(parseFloat(style("edit-list-tab-img").borderRadius), 10, "Edit body list image radius");
+
+      const quoteListLine = rect("edit-quote-list-img-line");
+      const quoteListImg = rect("edit-quote-list-img");
+      if (quoteListImg.left - quoteListLine.left > 80) throw new Error("Edit quote list image must stay left-aligned");
+      near(parseFloat(style("edit-quote-list-img").borderRadius), 11, "Edit quote list image radius");
+
+      // Read body, Callout (edit & read), and blockquote list images: left-aligned + container radius
+      for (const [imgId, liId, radius] of [
+        ["read-list-p-img", "read-list-p-li", 14],
+        ["read-list-br-img", "read-list-br-li", 14],
+        ["edit-callout-list-img", "edit-callout-list-li", 9],
+        ["read-callout-list-img", "read-callout-list-li", 10],
+        ["read-quote-list-img", "read-quote-list-li", 13],
+      ]) {
+        const imgBox = rect(imgId);
+        const liBox = rect(liId);
+        if (imgBox.left - liBox.left > 60) throw new Error(imgId + " must stay left-aligned inside list item");
+        near(parseFloat(style(imgId).borderRadius), radius, imgId + " radius");
+      }
+      // List <br> after standalone line-image stays visible because list image stays inline
+      if (style("read-list-br-after-break").display === "none") {
+        throw new Error("List <br> after inline list image must NOT be hidden");
+      }
+      if (rect("read-list-br-after").top < rect("read-list-br-img").bottom - 1) {
+        throw new Error("List text after <br> must remain on the next line");
+      }
+      // Inline mixed list image stays untouched
+      near(parseFloat(style("read-list-inline-img").borderRadius), 0, "Inline mixed list image keeps 0px radius");
+
+      // Table embed cards stay completely excluded
+      for (const id of ["edit-table-empty-wv", "read-table-empty-wv"]) {
+        const el = document.getElementById(id);
+        if (el.hasAttribute("data-rl-video-embed") || el.hasAttribute("data-rl-embed-kind")) {
+          throw new Error(id + " inside table must stay untouched");
+        }
+      }
+      // Pure-image table cells get data-rl-standalone-table-image and inherit enclosing container radius without breaking explicit widths
+      for (const id of [
+        "edit-table-img-wrapper", "edit-table-local-wrapper", "edit-callout-table-wrapper", "edit-quote-table-img-wrapper",
+        "read-table-img-td", "read-table-local-td", "read-callout-table-td", "read-quote-table-img-td",
+      ]) {
+        if (!document.getElementById(id).hasAttribute("data-rl-standalone-table-image")) {
+          throw new Error(id + " pure-image table container missing data-rl-standalone-table-image");
+        }
+      }
+      for (const [imgId, radius, width] of [
+        ["edit-table-img", 10, 250],
+        ["edit-table-local-img", 10, 200],
+        ["edit-table-active-img", 10, 180],
+        ["edit-callout-table-img", 9, 160],
+        ["edit-quote-table-img", 11, 160],
+        ["read-table-img", 14, 250],
+        ["read-table-local-img", 14, 200],
+        ["read-callout-table-img", 10, 160],
+        ["read-quote-table-img", 13, 160],
+      ]) {
+        near(parseFloat(style(imgId).borderRadius), radius, imgId + " radius");
+        near(rect(imgId).width, width, imgId + " preserves explicit width", 2);
+      }
+      // Mixed-text and text+<br>+image table cells stay inline (unmarked, 0px radius, no line-image marker)
+      for (const id of ["edit-table-br-wrapper", "edit-table-mixed-wrapper", "read-table-br-td", "read-table-mixed-td"]) {
+        if (document.getElementById(id).hasAttribute("data-rl-standalone-table-image")) {
+          throw new Error(id + " mixed table cell must NOT get data-rl-standalone-table-image");
+        }
+      }
+      for (const imgId of ["edit-table-br-img", "edit-table-mixed-img", "read-table-br-img", "read-table-mixed-img"]) {
+        if (document.getElementById(imgId).hasAttribute("data-rl-standalone-line-image")) {
+          throw new Error(imgId + " inside table must NOT get data-rl-standalone-line-image");
+        }
+        near(parseFloat(style(imgId).borderRadius), 0, imgId + " mixed table image keeps 0px radius");
+      }
+    });
+
     await check("Canvas and DataviewJS iframes remain untouched", () => {
       if (document.getElementById("canvas-iframe").hasAttribute("data-rl-video-embed")) {
         throw new Error("Canvas iframe must be excluded");
@@ -1289,7 +1626,7 @@ const runnerCode = `
     await check("Classifier stop() cleans up all attributes and inline custom properties", () => {
       classifier.stop();
       imageLayout.stop();
-      const residuals = document.querySelectorAll("[data-rl-video-embed], [data-rl-embed-kind], [data-rl-embed-sized], [data-rl-embed-author-cap], [data-rl-audio-embed], [data-rl-embed-wrapper], p[data-rl-standalone-image]");
+      const residuals = document.querySelectorAll("[data-rl-video-embed], [data-rl-embed-kind], [data-rl-embed-sized], [data-rl-embed-author-cap], [data-rl-audio-embed], [data-rl-embed-wrapper], p[data-rl-standalone-image], li[data-rl-standalone-image], [data-rl-standalone-table-image], [data-rl-standalone-line-image], [data-rl-standalone-image-break]");
       if (residuals.length !== 0) {
         throw new Error(\`Residual classifier attributes after stop(): \${residuals.length}\`);
       }

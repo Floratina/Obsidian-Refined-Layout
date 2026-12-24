@@ -1,15 +1,32 @@
 import { RangeSet, type Line, type StateField, type Text } from "@codemirror/state";
 import { Decoration, type DecorationSet, type EditorView, ViewPlugin } from "@codemirror/view";
 import * as Obsidian from "obsidian";
+import type { RefinedLayoutSettings } from "./settings";
 
 export const STANDALONE_IMAGE_ATTR = "data-rl-standalone-image";
+export const STANDALONE_QUOTE_IMAGE_ATTR = "data-rl-standalone-quote-image";
+export const STANDALONE_LIST_IMAGE_ATTR = "data-rl-standalone-list-image";
 export const STANDALONE_CONTEXT_IMAGE_ATTR = "data-rl-standalone-context-image";
+export const STANDALONE_TABLE_IMAGE_ATTR = "data-rl-standalone-table-image";
+export const STANDALONE_LINE_IMAGE_ATTR = "data-rl-standalone-line-image";
+export const STANDALONE_LINE_BREAK_ATTR = "data-rl-standalone-image-break";
+const EDITOR_ATTRIBUTES = [STANDALONE_IMAGE_ATTR, STANDALONE_QUOTE_IMAGE_ATTR, STANDALONE_LIST_IMAGE_ATTR, STANDALONE_CONTEXT_IMAGE_ATTR];
+export const IMAGE_LAYOUT_ATTRIBUTES = [...EDITOR_ATTRIBUTES, STANDALONE_LINE_IMAGE_ATTR, STANDALONE_TABLE_IMAGE_ATTR];
+type GetSettings = () => RefinedLayoutSettings;
 
 const IMAGE_EXTENSION = /\.(?:png|jpe?g|jfif|gif|webp|svg|bmp|avif|ico|tiff?|heic|heif)$/i;
-const CONTEXT_PREFIX = /^[ \t]*(?:>[ \t]?|(?:[-*+]|\d{1,9}[.)])[ \t]+(?:\[[ xX]\][ \t]+)?)/;
+const QUOTE = /^[ \t]*>[ \t]?/;
+const LIST = /^([-*+]|\d{1,9}[.)])(?:[ \t]+|$)/;
+const TABLE = "table, td, th, .cm-table-widget";
+const CELL = "td, th";
+const CELL_WRAPPER = ".table-cell-wrapper";
+const CELL_CONTENT = `${CELL}, ${CELL_WRAPPER}`;
+const LIST_CHROME = ".list-bullet, .list-collapse-indicator, input.task-list-item-checkbox, ul, ol";
+const IMAGE = "img[src], .image-embed";
 const EXCLUDED = ".canvas-wrapper, .canvas-node, .canvas-embed, .mermaid, .block-language-dataviewjs, .block-language-dataview, .pdf-embed, .metadata-container, .view-header, .embedded-backlinks";
 const READ_CONTENT = ".markdown-preview-view.markdown-rendered .markdown-preview-section";
 const EDIT_CALLOUT = ".markdown-source-view.mod-cm6 :is(.callout, .cm-callout) .callout-content";
+const EDIT_TABLE = `.markdown-source-view.mod-cm6 .cm-content, ${EDIT_CALLOUT}`;
 
 function wikiImage(text: string): boolean {
   let end = text.length - 2;
@@ -97,12 +114,8 @@ export function isStandaloneImageMarkdownLine(line: string): boolean {
   return markdownImage(text);
 }
 
-export function classifyImageMarkdownLine(line: string): "standalone" | "context-standalone" | "none" {
-  let rest = line;
-  let prefix;
-  while ((prefix = CONTEXT_PREFIX.exec(rest))) rest = rest.slice(prefix[0].length);
-  if (!isStandaloneImageMarkdownLine(rest)) return "none";
-  return rest === line ? "standalone" : "context-standalone";
+function ignorable(node: Node): boolean {
+  return node.nodeType === 8 || (node.nodeType === 3 && !node.textContent?.trim());
 }
 
 export function isStandaloneImageParagraph(paragraph: Element): boolean {
@@ -110,71 +123,179 @@ export function isStandaloneImageParagraph(paragraph: Element): boolean {
   let found = false;
   let onLine = false;
   for (const node of paragraph.childNodes) {
-    if (node.nodeType === 8 || (node.nodeType === 3 && !node.textContent?.trim())) continue;
+    if (ignorable(node)) continue;
     if (node.nodeType !== 1) return false;
     const element = node as Element;
-    if (element.tagName === "BR") {
+    // The table typography module wraps consecutive breaks to measure blank lines.
+    if (element.tagName === "BR" || (element.classList.contains("rl-table-blank-line") && paragraph.matches(CELL_CONTENT)
+      && element.childNodes.length === 1 && element.firstElementChild?.tagName === "BR")) {
       onLine = false;
       continue;
     }
-    if (list && element.matches(".list-bullet, .list-collapse-indicator, input.task-list-item-checkbox, ul, ol")) continue;
-    if (onLine || !element.matches("img[src], .image-embed")) return false;
+    if (list && element.matches(LIST_CHROME)) continue;
+    if (onLine || !element.matches(IMAGE)) return false;
     found = onLine = true;
   }
   return found;
 }
 
+// Entering a cell leaves its hidden rendered layer next to a live CM editor.
+// Only the rendered layer participates in the cell's DOM content check.
+function pureCellLayer(cell: Element): Element | null {
+  if (!cell.querySelector(":scope > .table-cell-wrapper")) {
+    return isStandaloneImageParagraph(cell) && !cell.querySelector(".cm-editor") ? cell : null;
+  }
+  let rendered: Element | null = null;
+  for (const node of cell.childNodes) {
+    if (ignorable(node)) continue;
+    if (node.nodeType !== 1) return null;
+    const layer = node as Element;
+    if (layer.matches(".table-row-drag-handle, .table-col-drag-handle")) continue;
+    if (!layer.matches(CELL_WRAPPER)) return null;
+    if (layer.matches(".cm-editor") || layer.querySelector(".cm-editor")) continue;
+    if (rendered) return null;
+    rendered = layer;
+  }
+  return rendered && isStandaloneImageParagraph(rendered) ? rendered : null;
+}
+
 export function isStandaloneImageContainer(container: Element): boolean {
-  return container.matches("p, li, td, th") && isStandaloneImageParagraph(container);
+  if (container.matches(CELL)) return !!pureCellLayer(container);
+  if (container.matches(CELL_WRAPPER)) {
+    const cell = container.parentElement;
+    return !!cell?.matches(CELL) && pureCellLayer(cell) === container;
+  }
+  return container.matches("p, li") && isStandaloneImageParagraph(container);
 }
 
 export function isInlineNoteImage(img: HTMLImageElement): boolean {
   if (img.closest(".lightbox")) return false;
   const container = img.closest("p, li, td, th, .cm-line");
   if (!container) return false;
-  if (!container.matches(".cm-line")) return !isStandaloneImageContainer(container);
-  return !container.hasAttribute(STANDALONE_IMAGE_ATTR) && !container.hasAttribute(STANDALONE_CONTEXT_IMAGE_ATTR);
+  if (container.matches(".cm-line")) {
+    // A moved editor may still have the previous host's line decorations.
+    if (container.closest(TABLE)) return !container.hasAttribute(STANDALONE_CONTEXT_IMAGE_ATTR);
+    return !EDITOR_ATTRIBUTES.some(name => container.hasAttribute(name));
+  }
+  // Nested paragraphs cannot opt one image out of a mixed cell.
+  const cell = container.closest(CELL);
+  if (cell) return !pureCellLayer(cell)?.contains(img);
+  if (img.closest(`[${STANDALONE_LINE_IMAGE_ATTR}]`)) return false;
+  return !isStandaloneImageContainer(container);
 }
 
-function nextFence(line: string, fence: string): string {
-  const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
-  if (!match) return fence;
-  const marker = match[1]!;
-  const tail = match[2]!;
-  if (fence) return marker.startsWith(fence) && !tail.trim() ? "" : fence;
-  return marker[0] === "`" && tail.includes("`") ? "" : marker;
+type LineKind = "standalone" | "quote" | "list" | "text" | "none";
+interface Item { indent: number; line: number }
+
+// Quote depth and the opening line of the list item identify a paragraph's container.
+// Blank lines separate paragraphs but do not terminate a list item.
+class MarkdownContext {
+  depth = 0;
+  items: Item[] = [];
+  fence = "";
+
+  copy(): MarkdownContext {
+    const state = new MarkdownContext();
+    state.depth = this.depth;
+    state.fence = this.fence;
+    state.items = this.items.slice();
+    return state;
+  }
+
+  get item(): number { return this.items[this.items.length - 1]?.line ?? 0; }
+
+  scan(line: string, number: number, classify: boolean): LineKind {
+    let depth = 0;
+    let quote;
+    while ((quote = QUOTE.exec(line))) {
+      depth++;
+      line = line.slice(quote[0].length);
+    }
+    if (this.fence) {
+      // Greater quote depth inside a fence is literal code, not a new quote.
+      if (depth >= this.depth) {
+        const close = depth === this.depth && /^\s*(`{3,}|~{3,})\s*$/.exec(line);
+        if (close && close[1]!.startsWith(this.fence)) this.fence = "";
+        return "none";
+      }
+      this.fence = "";
+    }
+    if (this.depth !== depth) {
+      this.depth = depth;
+      this.items.length = 0;
+    }
+    let text = line.trimStart();
+    if (!text) return "none";
+    let indent = 0;
+    for (let i = 0; i < line.length - text.length; i++) indent += line[i] === "\t" ? 4 - indent % 4 : 1;
+    while (this.items.length && indent < this.items[this.items.length - 1]!.indent) this.items.pop();
+    if (/^(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$/.test(text)) return "none";
+    let marker;
+    while ((marker = LIST.exec(text))) {
+      indent += marker[1]!.length + 1;
+      this.items.push({ indent, line: number });
+      text = text.slice(marker[0].length).replace(/^\[[ xX]\][ \t]+/, "");
+    }
+    if (!this.item && indent >= 4) return "none";
+    const fence = /^(`{3,}|~{3,})(.*)$/.exec(text);
+    if (fence && !(fence[1]![0] === "`" && fence[2]!.includes("`"))) {
+      this.fence = fence[1]!;
+      return "none";
+    }
+    if (!classify || !text) return "none";
+    if (isStandaloneImageMarkdownLine(text)) return this.item ? "list" : depth ? "quote" : "standalone";
+    if (/^(?:#{1,6}(?:\s|$)|\[![^\]]+\]|={3,}\s*$)/.test(text)
+      || (text.includes("|") && /(?:^\||\|\s*$|\s\|\s)/.test(text))) return "none";
+    return "text";
+  }
 }
 
-// Cache the fence state before the viewport. Typing within it does not rescan the note prefix.
-class FencePrefix {
+export function classifyImageMarkdownLine(line: string): Exclude<LineKind, "text"> {
+  const kind = new MarkdownContext().scan(line, 1, true);
+  return kind === "text" ? "none" : kind;
+}
+
+// Cache only the context before the viewport. Edits within it never rescan the note prefix.
+class MarkdownPrefix {
   private line = 1;
   private from = 0;
-  private fence = "";
+  private context = new MarkdownContext();
 
   invalidate(from: number): void {
     if (from >= this.from) return;
     this.line = 1;
     this.from = 0;
-    this.fence = "";
+    this.context = new MarkdownContext();
   }
 
-  before(doc: Text, line: Line): string {
+  before(doc: Text, line: Line): MarkdownContext {
     this.invalidate(line.from);
     if (line.number > this.line) {
       const lines = doc.iterLines(this.line, line.number);
-      while (!lines.next().done) this.fence = nextFence(lines.value, this.fence);
-      this.line = line.number;
+      while (!lines.next().done) this.context.scan(lines.value, this.line++, false);
       this.from = line.from;
     }
-    return this.fence;
+    return this.context.copy();
   }
 }
 
-export function createImageLayoutExtension() {
+interface EditorContext {
+  connected: boolean;
+  inTable: boolean;
+  excluded: boolean;
+  live: boolean;
+  lineBreaks: boolean;
+}
+
+export function createImageLayoutExtension(getSettings?: GetSettings) {
   const host: { editorLivePreviewField?: StateField<boolean> } = Obsidian;
   const livePreviewField = host.editorLivePreviewField;
-  const standalone = Decoration.line({ attributes: { [STANDALONE_IMAGE_ATTR]: "" } });
-  const context = Decoration.line({ attributes: { [STANDALONE_CONTEXT_IMAGE_ATTR]: "" } });
+  const views = new Set<EditorView>();
+  const mark = (name: string) => Decoration.line({ attributes: { [name]: "" } });
+  const marks = {
+    standalone: mark(STANDALONE_IMAGE_ATTR), quote: mark(STANDALONE_QUOTE_IMAGE_ATTR),
+    list: mark(STANDALONE_LIST_IMAGE_ATTR), table: mark(STANDALONE_CONTEXT_IMAGE_ATTR),
+  };
   function livePreview(view: EditorView): boolean {
     const field = livePreviewField ? view.state.field(livePreviewField, false) : undefined;
     if (typeof field === "boolean") return field;
@@ -182,45 +303,107 @@ export function createImageLayoutExtension() {
     return !source || source.classList.contains("is-live-preview");
   }
 
-  function build(view: EditorView, prefix: FencePrefix, live: boolean): DecorationSet {
-    if (!live || view.dom.closest(EXCLUDED) || !view.visibleRanges.length) return Decoration.none;
-    const table = !!view.dom.closest(".cm-table-widget");
+  function context(view: EditorView, previous?: EditorContext): EditorContext {
+    const connected = view.dom.isConnected;
+    const inTable = !!view.dom.closest(TABLE);
+    const excluded = !!view.dom.closest(EXCLUDED);
+    const live = livePreview(view);
+    const lineBreaks = getSettings?.().edit.embeds.lineBreakImagesEnabled ?? true;
+    if (previous && previous.connected === connected && previous.inTable === inTable && previous.excluded === excluded
+      && previous.live === live && previous.lineBreaks === lineBreaks) return previous;
+    return { connected, inTable, excluded, live, lineBreaks };
+  }
+
+  function build(view: EditorView, prefix: MarkdownPrefix, scope: EditorContext): DecorationSet {
+    if (!scope.connected || !scope.live || scope.excluded) return Decoration.none;
     const doc = view.state.doc;
     const ranges = [];
-    const first = doc.lineAt(view.visibleRanges[0]!.from);
-    let next = first.number;
-    let fence = prefix.before(doc, first);
+    if (scope.inTable) {
+      // A widget may replace the entire cell, leaving no visible text ranges.
+      // A caption anywhere in the cell, even offscreen, makes every photo inline.
+      const lines = doc.iterLines();
+      let from = 0;
+      while (!lines.next().done) {
+        const text = lines.value;
+        if (text.trim()) {
+          if (!isStandaloneImageMarkdownLine(text)) return Decoration.none;
+          ranges.push(marks.table.range(from));
+        }
+        from += text.length + 1;
+      }
+      return ranges.length ? Decoration.set(ranges) : Decoration.none;
+    }
+    if (!view.visibleRanges.length) return Decoration.none;
+    const checkNeighbors = !scope.lineBreaks;
+    const first = doc.lineAt(view.visibleRanges[0]!.from).number;
+    let next = checkNeighbors ? Math.max(1, first - 1) : first;
+    const state = prefix.before(doc, doc.line(next));
+    let previous: LineKind = "none";
+    let previousFrom = 0;
+    let pending: Decoration | undefined;
+    let last = 0;
     for (const { from, to } of view.visibleRanges) {
-      const start = doc.lineAt(from).number;
+      const start = Math.max(last + 1, doc.lineAt(from).number);
       const end = doc.lineAt(to).number;
-      // Collapsed ranges can contain the opening or closing fence.
-      if (start > next) {
-        const skipped = doc.iterLines(next, start);
-        while (!skipped.next().done) fence = nextFence(skipped.value, fence);
-        next = start;
+      if (end < start) continue;
+      last = end;
+      // Advance across folded regions without decorating hidden lines.
+      const skipTo = checkNeighbors ? start - 1 : start;
+      if (next < skipTo) {
+        const skipped = doc.iterLines(next, skipTo);
+        while (!skipped.next().done) state.scan(skipped.value, next++, false);
       }
       for (; next <= end; next++) {
         const line = doc.line(next);
-        fence = nextFence(line.text, fence);
-        if (fence || !/^[ \t]*[!<>*+\d-]/.test(line.text)) continue;
-        const kind = classifyImageMarkdownLine(line.text);
-        if (kind !== "none") ranges.push((table || kind === "context-standalone" ? context : standalone).range(line.from));
+        const { depth, item } = state;
+        const kind = state.scan(line.text, next, true);
+        const same = depth === state.depth && item === state.item;
+        if (pending && !(same && kind === "text")) ranges.push(pending.range(previousFrom));
+        pending = undefined;
+        if (next >= start && kind !== "none" && kind !== "text") {
+          if (!checkNeighbors) ranges.push(marks[kind].range(line.from));
+          else if (!same || previous !== "text") pending = marks[kind];
+        }
+        previous = kind;
+        previousFrom = line.from;
+      }
+      // The next paragraph line may be just outside the viewport or folded.
+      if (pending) {
+        const after = state.copy();
+        if (end === doc.lines || after.scan(doc.line(end + 1).text, end + 1, true) !== "text"
+          || after.depth !== state.depth || after.item !== state.item) ranges.push(pending.range(previousFrom));
+        pending = undefined;
       }
     }
     return ranges.length ? Decoration.set(ranges) : Decoration.none;
   }
 
-  return ViewPlugin.define(view => {
-    const prefix = new FencePrefix();
-    let live = livePreview(view);
+  function refreshView(view: EditorView): void {
+    const plugin = view.plugin(extension);
+    if (plugin && context(view, plugin.scope) !== plugin.scope) view.dispatch({});
+  }
+
+  const extension = ViewPlugin.define(view => {
+    const prefix = new MarkdownPrefix();
+    const scope = context(view);
+    views.add(view);
+    // Obsidian may mount a cell editor before the document observer starts.
+    // Never dispatch from the plugin constructor or its update callback.
+    const win = view.dom.ownerDocument.defaultView;
+    const frame = !scope.connected && win ? win.requestAnimationFrame(() => refreshView(view)) : undefined;
     return {
-      decorations: build(view, prefix, live),
+      scope,
+      decorations: build(view, prefix, scope),
+      destroy() {
+        if (frame !== undefined) win?.cancelAnimationFrame(frame);
+        views.delete(view);
+      },
       update(update) {
-        const active = livePreview(update.view);
-        if (!update.docChanged && !update.viewportChanged && active === live) return;
-        live = active;
+        const next = context(update.view, this.scope);
+        if (!update.docChanged && !update.viewportChanged && next === this.scope) return;
+        this.scope = next;
         if (update.docChanged) update.changes.iterChangedRanges(from => prefix.invalidate(from));
-        const decorations = build(update.view, prefix, live);
+        const decorations = build(update.view, prefix, next);
         if (this.decorations !== decorations && !RangeSet.eq([this.decorations], [decorations])) {
           this.decorations = decorations;
           update.view.requestMeasure();
@@ -228,17 +411,72 @@ export function createImageLayoutExtension() {
       },
     };
   }, { decorations: plugin => plugin.decorations });
+  return {
+    extension,
+    refresh() {
+      for (const view of views) refreshView(view);
+    },
+  };
 }
 
-const MARKED = `p[${STANDALONE_IMAGE_ATTR}]:not(.cm-line)`;
-const CANDIDATES = `${MARKED}, p:has(> img[src], > .image-embed)`;
-const SCOPE_CLASS = /(?:^|\s)(?:markdown-preview-view|markdown-rendered|markdown-preview-section|markdown-source-view|mod-cm6|cm-callout|callout|callout-content|canvas-wrapper|canvas-node|canvas-embed|mermaid|block-language-dataviewjs|block-language-dataview|pdf-embed|metadata-container|view-header|embedded-backlinks)(?:\s|$)/;
+const MARKED = `:is(p, li)[${STANDALONE_IMAGE_ATTR}]:not(.cm-line)`;
+const LINE_MARKS = `[${STANDALONE_LINE_IMAGE_ATTR}], [${STANDALONE_LINE_BREAK_ATTR}]`;
+const TABLE_MARKED = `[${STANDALONE_TABLE_IMAGE_ATTR}]`;
+const CANDIDATES = `${MARKED}, ${TABLE_MARKED}, :is(${CELL_CONTENT}):has(> img[src], > .image-embed), :is(p, li):has(> img[src], > .image-embed, > :is(${LINE_MARKS}))`;
+const SCOPE_CLASS = /(?:^|\s)(?:markdown-preview-view|markdown-rendered|markdown-preview-section|markdown-source-view|mod-cm6|cm-content|cm-callout|callout|callout-content|el-p|cm-table-widget|canvas-wrapper|canvas-node|canvas-embed|mermaid|block-language-dataviewjs|block-language-dataview|pdf-embed|metadata-container|view-header|embedded-backlinks)(?:\s|$)/;
+
+// A block image already ends its line. Keep the preceding break and any extra
+// breaks after the first one, including a trailing break with no following line.
+function updateLineImages(container: Element, enabled: boolean): boolean {
+  let changed = false;
+  let candidate: Element | null = null;
+  let mixed = false;
+  const list = container.tagName === "LI";
+  function toggle(element: Element, name: string, value: boolean) {
+    if (element.hasAttribute(name) === value) return;
+    element.toggleAttribute(name, value);
+    changed = true;
+  }
+  for (const node of container.childNodes) {
+    if (ignorable(node)) continue;
+    if (node.nodeType !== 1) {
+      mixed = true;
+      continue;
+    }
+    const element = node as Element;
+    if (element.tagName === "BR") {
+      if (candidate) toggle(candidate, STANDALONE_LINE_IMAGE_ATTR, !mixed);
+      let hide = false;
+      if (candidate && !mixed) {
+        let before = node.previousSibling;
+        let after = node.nextSibling;
+        while (before && ignorable(before)) before = before.previousSibling;
+        while (after && ignorable(after)) after = after.nextSibling;
+        hide = before === candidate && !!after;
+      }
+      toggle(element, STANDALONE_LINE_BREAK_ATTR, hide);
+      candidate = null;
+      mixed = false;
+    } else if (enabled && element.matches(IMAGE) && !mixed && !candidate) {
+      candidate = element;
+    } else {
+      toggle(element, STANDALONE_LINE_IMAGE_ATTR, false);
+      if (!list || !element.matches(LIST_CHROME)) mixed = true;
+    }
+  }
+  if (candidate) toggle(candidate, STANDALONE_LINE_IMAGE_ATTR, !mixed);
+  return changed;
+}
 
 export class ImageLayoutClassifier {
   private readonly observers = new Map<Document, MutationObserver>();
   private readonly measureFrames = new Map<Document, number>();
 
-  constructor(private readonly requestMeasure?: () => void) {}
+  constructor(
+    private readonly requestMeasure?: () => void,
+    private readonly getSettings?: GetSettings,
+    private readonly refreshEditors?: () => void,
+  ) {}
 
   start(): void {
     this.attachDocument(document);
@@ -246,35 +484,59 @@ export class ImageLayoutClassifier {
 
   attachDocument(doc: Document): void {
     if (this.observers.has(doc)) return;
+    const candidates = this.refreshEditors ? `${CANDIDATES}, .cm-editor` : CANDIDATES;
     const observer = new MutationObserver(records => {
-      const paragraphs = new Set<Element>();
+      const containers = new Set<Element>();
+      let editorsChanged = false;
       const collect = (node: Node): void => {
         if (node.nodeType !== 1) return;
         const element = node as Element;
-        if (element.matches(CANDIDATES)) paragraphs.add(element);
-        for (const p of element.querySelectorAll(CANDIDATES)) paragraphs.add(p);
+        if (element.matches(".cm-editor")) editorsChanged = true;
+        else if (element.matches(CANDIDATES)) containers.add(element);
+        for (const item of element.querySelectorAll(candidates)) {
+          if (item.matches(".cm-editor")) editorsChanged = true;
+          else containers.add(item);
+        }
       };
       for (const record of records) {
         const target = record.type === "characterData" ? record.target.parentElement : record.target as Element;
         if (!target) continue;
-        if (target.tagName === "P") paragraphs.add(target);
+        if (target.matches("p, li")) containers.add(target);
+        const parent = target.parentElement;
+        const cell = target.closest(CELL);
+        if (cell && !containers.has(cell) && !target.closest(".table-cell-wrapper .cm-editor .cm-content")) {
+          containers.add(cell);
+          for (const child of cell.children) {
+            if (child.matches(`${CELL_WRAPPER}, ${TABLE_MARKED}`)) containers.add(child);
+          }
+        }
         if (record.type === "attributes") {
-          const parent = target.parentElement;
-          if (parent?.tagName === "P") paragraphs.add(parent);
+          if (parent?.matches("p, li")) containers.add(parent);
           if (record.attributeName === "class" && (SCOPE_CLASS.test(target.getAttribute("class") ?? "")
             || SCOPE_CLASS.test(record.oldValue ?? ""))) collect(target);
         } else if (record.type === "childList") {
           for (const node of record.addedNodes) collect(node);
-          for (const node of record.removedNodes) collect(node);
+          for (const node of record.removedNodes) {
+            if (node.nodeType !== 1) continue;
+            const element = node as Element;
+            // A removed image or break may be reused outside a paragraph.
+            if (element.matches(LINE_MARKS) && !element.parentElement?.matches("p, li")) {
+              element.removeAttribute(STANDALONE_LINE_IMAGE_ATTR);
+              element.removeAttribute(STANDALONE_LINE_BREAK_ATTR);
+            }
+            collect(element);
+          }
         }
       }
-      if (paragraphs.size) this.update(doc, paragraphs);
+      if (editorsChanged) this.refreshEditors?.();
+      if (containers.size) this.update(doc, containers);
     });
     observer.observe(doc.body, {
       childList: true, subtree: true, characterData: true, attributes: true,
       attributeOldValue: true, attributeFilter: ["src", "class"],
     });
     this.observers.set(doc, observer);
+    this.refreshEditors?.();
     this.refresh(doc);
   }
 
@@ -284,16 +546,31 @@ export class ImageLayoutClassifier {
     } else if (this.observers.has(doc)) this.update(doc, doc.querySelectorAll(CANDIDATES));
   }
 
-  private update(doc: Document, paragraphs: Iterable<Element>): void {
+  private update(doc: Document, containers: Iterable<Element>): void {
     let measure = false;
-    for (const p of paragraphs) {
+    const settings = this.getSettings?.();
+    for (const p of containers) {
       if (p.ownerDocument !== doc || p.matches(".cm-line")) continue;
+      if (p.matches(`${CELL_CONTENT}, ${TABLE_MARKED}`)) {
+        const edit = p.closest(EDIT_TABLE);
+        const cell = p.closest(CELL);
+        const pure = !!cell && p.isConnected && !!(edit || p.closest(READ_CONTENT)) && !p.closest(EXCLUDED)
+          && pureCellLayer(cell) === p;
+        if (p.hasAttribute(STANDALONE_TABLE_IMAGE_ATTR) !== pure) {
+          p.toggleAttribute(STANDALONE_TABLE_IMAGE_ATTR, pure);
+          if (edit && p.isConnected) measure = true;
+        }
+        continue;
+      }
       const edit = p.closest(EDIT_CALLOUT);
-      const standalone = p.isConnected && !!(edit || p.closest(READ_CONTENT))
-        && !p.closest(EXCLUDED) && isStandaloneImageParagraph(p);
-      if (p.hasAttribute(STANDALONE_IMAGE_ATTR) === standalone) continue;
-      p.toggleAttribute(STANDALONE_IMAGE_ATTR, standalone);
-      if (edit && p.isConnected) measure = true;
+      const eligible = p.isConnected && !!(edit || p.closest(READ_CONTENT)) && !p.closest(`${EXCLUDED}, ${TABLE}`);
+      const standalone = eligible && isStandaloneImageParagraph(p);
+      const changed = p.hasAttribute(STANDALONE_IMAGE_ATTR) !== standalone;
+      if (changed) p.toggleAttribute(STANDALONE_IMAGE_ATTR, standalone);
+      const lines = eligible && !standalone && (settings?.[edit ? "edit" : "read"].embeds.lineBreakImagesEnabled ?? true)
+        && p.matches(".el-p > p, blockquote p, .callout-content p, li, li > p") && !!p.querySelector(":scope > br");
+      const lineChanged = (lines || !!p.querySelector(`:scope > :is(${LINE_MARKS})`)) && updateLineImages(p, lines);
+      if ((changed || lineChanged) && edit && p.isConnected) measure = true;
     }
     const win = doc.defaultView;
     if (measure && win && this.requestMeasure && !this.measureFrames.has(doc)) {
@@ -313,6 +590,11 @@ export class ImageLayoutClassifier {
     if (frame !== undefined) doc.defaultView?.cancelAnimationFrame(frame);
     this.measureFrames.delete(doc);
     for (const p of doc.querySelectorAll(MARKED)) p.removeAttribute(STANDALONE_IMAGE_ATTR);
+    for (const layer of doc.querySelectorAll(TABLE_MARKED)) layer.removeAttribute(STANDALONE_TABLE_IMAGE_ATTR);
+    for (const element of doc.querySelectorAll(LINE_MARKS)) {
+      element.removeAttribute(STANDALONE_LINE_IMAGE_ATTR);
+      element.removeAttribute(STANDALONE_LINE_BREAK_ATTR);
+    }
   }
 
   stop(): void {

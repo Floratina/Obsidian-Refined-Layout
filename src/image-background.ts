@@ -1,5 +1,5 @@
 import type { App, MarkdownView, TFile } from "obsidian";
-import { isInlineNoteImage, STANDALONE_CONTEXT_IMAGE_ATTR, STANDALONE_IMAGE_ATTR } from "./image-layout";
+import { isInlineNoteImage, IMAGE_LAYOUT_ATTRIBUTES } from "./image-layout";
 import {
   NEUTRAL_LIGHT_GRAY_HEX, normalizeHexColor,
   type ImageBackgroundOverride, type ImageBackgroundSettings,
@@ -433,7 +433,8 @@ export class ImageBackgroundController {
   private analyze(img: HTMLImageElement, file: TFile | null): Measurement {
     const { naturalWidth: width, naturalHeight: height } = img;
     if (!img.complete || width <= 0 || height <= 0) return PENDING;
-    const key = `${img.currentSrc || img.src}|${width}x${height}|${file?.stat?.mtime ?? ""}`;
+    // The same URL can be canvas-readable in one layer and tainted in another.
+    const key = `${img.currentSrc || img.src}|${img.crossOrigin ?? "no-cors"}|${width}x${height}|${file?.stat?.mtime ?? ""}`;
     const cached = this.cache.get(key);
     if (cached) return cached;
     const pending = this.pending.get(key);
@@ -504,7 +505,7 @@ export class ImageBackgroundController {
   private hasEffectiveInversion(img: HTMLImageElement): boolean {
     const win = img.ownerDocument?.defaultView;
     if (!win?.getComputedStyle) return false;
-    const boundary = img.closest(".internal-embed.image-embed") ?? img.closest(".lightbox .media-wrapper");
+    const boundary = img.closest(".image-embed") ?? img.closest(".lightbox .media-wrapper");
     let inverted = false;
     let element: Element | null = img;
     for (let depth = 0; element && depth <= 4; depth++) {
@@ -658,10 +659,9 @@ export class ImageBackgroundController {
       for (const record of records) {
         const target = record.type === "characterData" ? record.target.parentElement : record.target as Element;
         if (!target) continue;
-        // Tight lists and table cells have no paragraph marker to signal a change of layout.
-        if (record.attributeName === STANDALONE_IMAGE_ATTR || record.attributeName === STANDALONE_CONTEXT_IMAGE_ATTR
-          || target.matches("img, .internal-embed, .image-wrapper") || target.closest(".lightbox")
-          || (record.type !== "attributes" && target.matches("p, li, td, th"))) collect(target);
+        if ((record.attributeName && IMAGE_LAYOUT_ATTRIBUTES.includes(record.attributeName))
+          || target.matches("img, .internal-embed, .image-embed, .image-wrapper") || target.closest(".lightbox")
+          || (record.type !== "attributes" && target.matches("p, li, td, th, .table-cell-wrapper"))) collect(target);
         for (const node of record.addedNodes) collect(node);
       }
       for (const img of images) {
@@ -672,7 +672,7 @@ export class ImageBackgroundController {
     });
     observer.observe(doc.body, {
       childList: true, subtree: true, characterData: true, attributes: true,
-      attributeFilter: ["src", "class", STANDALONE_IMAGE_ATTR, STANDALONE_CONTEXT_IMAGE_ATTR],
+      attributeFilter: ["src", "class", ...IMAGE_LAYOUT_ATTRIBUTES],
     });
     this.observers.set(doc, observer);
     doc.addEventListener("load", this.onLoad, true);

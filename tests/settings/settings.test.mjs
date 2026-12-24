@@ -7,7 +7,7 @@ const bundle = await build({
   entryPoints: [fileURLToPath(new URL("../../src/settings.ts", import.meta.url))],
   bundle: true, platform: "node", format: "esm", write: false,
 });
-const { DEFAULT_SETTINGS, getNumberOptions, mergeSettings, parseSettingsJson, SettingsImportError } =
+const { DEFAULT_SETTINGS, collectActiveCssVariables, getNumberOptions, mergeSettings, parseSettingsJson, SettingsImportError } =
   await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString("base64")}`);
 
 const importSettings = value => parseSettingsJson(JSON.stringify(value));
@@ -34,6 +34,35 @@ test("margin bounds survive load and import while editor-only padding stays nonn
   }
   assert.deepEqual(mergeSettings(saved), saved);
   assert.deepEqual(importSettings(saved), saved);
+});
+
+test("quote sizes and signed reading gaps reach separate CSS variables after validation", () => {
+  for (const edge of ["embedMarginTopPx", "embedMarginBottomPx"]) {
+    assert.equal(getNumberOptions("edit", ["blockquote", edge]).min, 0);
+    assert.equal(getNumberOptions("read", ["blockquote", edge]).min, -64);
+  }
+  const saved = importSettings({ schemaVersion: 3,
+    edit: { blockquote: { image: { maxWidthPct: 10, radiusPx: 0 }, embedMarginTopPx: -1, embedMarginBottomPx: 4.5 },
+      embeds: { lineBreakImagesEnabled: false } },
+    read: { blockquote: { image: { maxWidthPct: 100, radiusPx: 12 }, embedMarginTopPx: -64, embedMarginBottomPx: -6.5 },
+      embeds: { lineBreakImagesEnabled: "false" } },
+  });
+  const variables = collectActiveCssVariables(saved);
+  for (const [mode, expected] of [["edit", ["10%", "0px", "0px", "4.5px"]], ["read", ["100%", "12px", "-64px", "-6.5px"]]]) {
+    const suffixes = ["image-max-width-pct", "image-radius-px", "embed-margin-top-px", "embed-margin-bottom-px"];
+    assert.deepEqual(suffixes.map(key => variables.get(`--rl-${mode}-blockquote-${key}`)), expected);
+  }
+  assert.equal(saved.edit.embeds.lineBreakImagesEnabled, false);
+  assert.equal(saved.read.embeds.lineBreakImagesEnabled, true);
+  assert.deepEqual(importSettings(saved), saved);
+  for (const mode of modes) {
+    const config = mergeSettings({ schemaVersion: 3, [mode]: { blockquote: {
+      image: { maxWidthPct: 101, radiusPx: -1 }, embedMarginTopPx: -65, embedMarginBottomPx: -65,
+    } } });
+    assert.deepEqual(config[mode].blockquote.image, { maxWidthPct: 85, radiusPx: 8 });
+    assert.equal(config[mode].blockquote.embedMarginTopPx, 0);
+    assert.equal(config[mode].blockquote.embedMarginBottomPx, 0);
+  }
 });
 
 test("exported settings round-trip without changing mode-specific values", () => {
@@ -92,6 +121,28 @@ test("fresh install keeps independent Callout Mermaid defaults without overwriti
 });
 
 for (const [action, load] of [["load", mergeSettings], ["import", importSettings]]) {
+  test(`${action}: older schemas keep their media preferences and get independent quote and line defaults`, () => {
+    for (const schemaVersion of [1, 2, 3]) {
+      const saved = { schemaVersion, edit: { embeds: { mediaEnabled: false, genericEnabled: true } },
+        read: { image: { maxWidthPct: 51, radiusPx: 2 }, callout: { image: { maxWidthPct: 47, radiusPx: 3 } } } };
+      const result = load(saved);
+      assert.equal(result.schemaVersion, 3);
+      assert.deepEqual(result.edit.embeds, { ...saved.edit.embeds, lineBreakImagesEnabled: true });
+      for (const mode of modes) {
+        assert.equal(result[mode].embeds.lineBreakImagesEnabled, true);
+        const quote = result[mode].blockquote;
+        assert.deepEqual(quote.image, { maxWidthPct: 85, radiusPx: 8 });
+        assert.equal(quote.embedMarginTopPx, 0);
+        assert.equal(quote.embedMarginBottomPx, 0);
+      }
+      result.edit.blockquote.image.radiusPx = 20;
+      result.read.embeds.lineBreakImagesEnabled = false;
+      assert.equal(result.read.blockquote.image.radiusPx, 8);
+      assert.equal(result.edit.callout.image.radiusPx, 8);
+      assert.deepEqual(load(result), result);
+    }
+  });
+
   test(`${action}: schema 1 separates heading gaps by context and fills missing features`, () => {
     const body = { emptyLineEm: 1, paragraphEm: 2, listEm: 3, quoteEm: 4, codeEm: 5, tableEm: 6, imageEm: 7, calloutEm: 8 };
     const { schemaVersion, edit, read } = load({ schemaVersion: 1,
@@ -108,7 +159,7 @@ for (const [action, load] of [["load", mergeSettings], ["import", importSettings
     assert.equal(edit.modules.mermaid, true);
     assert.deepEqual(edit.mermaid, DEFAULT_SETTINGS.edit.mermaid);
     assert.deepEqual(read.mermaid, DEFAULT_SETTINGS.read.mermaid);
-    assert.deepEqual(edit.embeds, { mediaEnabled: true, genericEnabled: false });
+    assert.deepEqual(edit.embeds, { mediaEnabled: true, genericEnabled: false, lineBreakImagesEnabled: true });
   });
 
   test(`${action}: schema 2 preserves block edges and copies only CM6 list gaps to items`, () => {
@@ -289,7 +340,7 @@ for (const [action, load] of [["load", mergeSettings], ["import", importSettings
         for (const mode of modes) {
           const current = result[mode];
           assert.equal(current.modules.images, false);
-          assert.deepEqual(current.embeds, saved[mode].embeds);
+          assert.deepEqual(current.embeds, { ...saved[mode].embeds, lineBreakImagesEnabled: true });
           assert.deepEqual([current.callout.embedMarginTopPx, current.callout.embedMarginBottomPx], mode === "edit" ? editExpected : readExpected);
           assert.equal("embedGapPx" in current.callout, false);
           for (const [section, original] of [[current, saved[mode]], [current.callout, saved[mode].callout]]) {

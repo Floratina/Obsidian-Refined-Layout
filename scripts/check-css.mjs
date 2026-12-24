@@ -256,6 +256,17 @@ const requiredEmbedAndImageRules = [
   ':is(iframe, :where(.webview-frame))[data-rl-embed-kind="generic"]',
   ".webview-frame:is([data-rl-video-embed]",
   ".cm-content > .cm-line[data-rl-standalone-image] > .image-embed",
+  ".cm-content > .cm-line.HyperMD-quote[data-rl-standalone-quote-image]",
+  ".cm-content > .cm-line[data-rl-standalone-list-image]",
+  "[data-rl-standalone-table-image]",
+  "[data-rl-standalone-line-image]",
+  "br[data-rl-standalone-image-break]",
+  "--rl-edit-blockquote-image-max-width-pct",
+  "--rl-read-blockquote-image-max-width-pct",
+  "--rl-edit-blockquote-image-radius-px",
+  "--rl-read-blockquote-image-radius-px",
+  "--rl-edit-blockquote-embed-margin-top-px",
+  "--rl-read-blockquote-embed-margin-top-px",
   ".markdown-preview-section > .el-p > p[data-rl-standalone-image] > .image-embed:",
   ".markdown-preview-section > .el-p > p[data-rl-standalone-image] > .image-embed img[src]:",
   "+ .el-p:has(> p[data-rl-standalone-image] > :is(img[src], .image-embed)):",
@@ -263,6 +274,47 @@ const requiredEmbedAndImageRules = [
 for (const rule of requiredEmbedAndImageRules) {
   if (!css.includes(rule)) {
     failures.push(`缺少桌面端 WebView 宿主或阅读模式本地图片排版规则：${rule}`);
+  }
+}
+
+// Guard against explicit width override regression on standalone external images.
+for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+  if (/p\[data-rl-standalone-image\]\s*>\s*img\[src\]/.test(selector) && /\bwidth\s*:\s*auto\b/.test(body)) {
+    failures.push(`独立在线图片规则包含 width: auto，会覆盖显式宽度：${selector.trim()}`);
+  }
+}
+
+// A combinator (> / + / ~) immediately before :is() / :where() applies to the rightmost
+// compound selector inside the list, so A > :is(B > C) can never match A > B > C.
+for (const [index, line] of css.split(/\r?\n/).entries()) {
+  for (const fn of [":is(", ":where("]) {
+    let pos = 0;
+    while ((pos = line.indexOf(fn, pos)) !== -1) {
+      const before = line.slice(Math.max(0, pos - 4), pos);
+      if (/[>+~]\s*$/.test(before)) {
+        let depth = 0;
+        let end = pos + fn.length - 1;
+        for (; end < line.length; end++) {
+          if (line[end] === "(") depth++;
+          else if (line[end] === ")") {
+            depth--;
+            if (depth === 0) break;
+          }
+        }
+        const inside = line.slice(pos + fn.length, end);
+        let stripped = "";
+        let nested = 0;
+        for (const ch of inside) {
+          if (ch === "(") nested++;
+          else if (ch === ")") nested--;
+          else if (nested === 0) stripped += ch;
+        }
+        if (stripped.split(",").map(part => part.trim()).some(part => /[>+~\s]/.test(part))) {
+          failures.push(`第 ${index + 1} 行在组合器后嵌套了含组合器的 ${fn}...)，会导致选择器永不命中`);
+        }
+      }
+      pos += fn.length;
+    }
   }
 }
 

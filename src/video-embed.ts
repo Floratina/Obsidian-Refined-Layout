@@ -312,8 +312,13 @@ export function readIframeAspectRatio(iframe: Pick<Element, "getAttribute">): st
 
 const FRAME_HOST = "iframe, .webview-frame:not(webview)";
 const FRAME_TARGETS = `${FRAME_HOST}, [${VIDEO_EMBED_ATTRIBUTE}], [${KIND}]`;
-const TARGETS = `${FRAME_TARGETS}, audio, .audio-embed, [${AUDIO}], [${WRAPPER}]`;
-const BLOCKS = ".cm-line, .cm-html-embed, .el-p, .el-iframe, .el-audio, .el-div, .audio-embed, .callout-content > p";
+const LOCAL_VIDEO = "video, .video-embed";
+const TARGETS = `${FRAME_TARGETS}, ${LOCAL_VIDEO}, audio, .audio-embed, [${AUDIO}], [${WRAPPER}]`;
+const BLOCKS = ".cm-line, .cm-html-embed, .el-p, .el-iframe, .el-audio, .el-div, .audio-embed, .video-embed, .callout-content > p, blockquote, blockquote > p";
+const QUOTE_LINE = ".cm-content > .cm-line.HyperMD-quote:not(.HyperMD-list-line, .HyperMD-header, .HyperMD-codeblock)";
+const READ_QUOTE = ".markdown-preview-section > .el-blockquote blockquote";
+const QUOTE_BLOCK = "p, div, blockquote, h1, h2, h3, h4, h5, h6, ol, ul, pre, hr, table, iframe, video, audio, .video-embed, .audio-embed, .webview-frame";
+const QUOTE_WRAPPER = ":is(blockquote, .cm-line.HyperMD-quote, .cm-line.HyperMD-quote > .cm-html-embed) > div:not(.webview-frame, .cm-html-embed, .audio-embed, .video-embed)";
 const MULTI_BLOCK = ".cm-content, .callout-content";
 const EDIT_LINE = ".cm-content > .cm-line:not(.HyperMD-header, .HyperMD-list-line, .HyperMD-quote, .HyperMD-codeblock)";
 const INLINE_HTML = `${EDIT_LINE} > .cm-html-embed`;
@@ -351,11 +356,18 @@ function isBlockEmbedChrome(parent: Element, el: Element): boolean {
 }
 
 function onlyContent(parent: Element, child: Element, allowBuffers = true): boolean {
+  let prefix = parent.matches(QUOTE_LINE);
   for (const node of parent.childNodes) {
-    if (node === child || ignorableNode(node)) continue;
+    if (node === child) {
+      prefix = false;
+      continue;
+    }
+    if (ignorableNode(node)) continue;
     if (node.nodeType !== Node.ELEMENT_NODE) return false;
     const sibling = node as Element;
     if (allowBuffers && sibling.matches('img.cm-widgetBuffer[aria-hidden="true"]')) continue;
+    if (prefix && sibling.matches("span.cm-formatting-quote") && /^[>\s]+$/.test(sibling.textContent ?? "")
+      && !sibling.querySelector("img, iframe, webview, video, audio, .webview-frame")) continue;
     if (isBlockEmbedChrome(parent, sibling)) continue;
     return false;
   }
@@ -410,11 +422,44 @@ function mediaWrapper(wrapper: HTMLElement, frame: HTMLElement, edit: boolean): 
     && plainWrapper(wrapper);
 }
 
+// Obsidian renders separate HTML blocks as siblings directly under blockquote.
+// Inside a paragraph or wrapper, adjacent players still share one inline slot.
+function quoteSlot(element: HTMLElement, edit: boolean): boolean {
+  if (element.closest("li, .callout, .cm-callout")) return false;
+  let content = element;
+  let parent = content.parentElement;
+  if (parent?.matches(QUOTE_WRAPPER)) {
+    if (!onlyContent(parent, content, false) || !plainWrapper(parent)) return false;
+    content = parent;
+    parent = content.parentElement;
+  } else if (parent?.matches("p")) {
+    if (!onlyContent(parent, content, false) || !ordinaryLayout(parent)) return false;
+    content = parent;
+    parent = content.parentElement;
+  }
+  if (edit && parent?.matches(".cm-html-embed")) {
+    if (!onlyContent(parent, content, false) || !ordinaryLayout(parent)) return false;
+    content = parent;
+    parent = content.parentElement;
+  }
+  if (!parent || !ordinaryLayout(parent)) return false;
+  if (edit) return parent.matches(QUOTE_LINE) && onlyContent(parent, content);
+  if (!parent.matches(READ_QUOTE)) return false;
+  if (content !== element) return true;
+  for (const sibling of parent.childNodes) {
+    if (sibling === content || ignorableNode(sibling)) continue;
+    if (sibling.nodeType !== Node.ELEMENT_NODE || !(sibling as Element).matches(QUOTE_BLOCK)) return false;
+  }
+  return true;
+}
+
 // A CM line can have caret buffers on either side of the only visible widget.
-function supportedSlot(element: HTMLElement, kind: Exclude<EmbedKind, "video">, isFrame: boolean): boolean {
+function supportedSlot(element: HTMLElement, kind: EmbedKind, isFrame: boolean): boolean {
   const parent = element.parentElement;
   if (!parent) return false;
   const edit = element.closest(NOTE_VIEWS)?.matches(EDIT_VIEW) === true;
+  if (element.closest("li, .HyperMD-list-line")) return false;
+  if (element.closest("blockquote, .cm-line.HyperMD-quote")) return quoteSlot(element, edit) && visiblePlayer(element);
   const outer = parent.parentElement;
   if (parent.matches(MEDIA_WRAPPER)) {
     if (kind === "generic" || (!isFrame && !element.matches("audio[controls]"))) return false;
@@ -428,7 +473,8 @@ function supportedSlot(element: HTMLElement, kind: Exclude<EmbedKind, "video">, 
       ? `.cm-content, ${EDIT_LINE}, .cm-content > .cm-html-embed, .cm-content > .cm-html-embed > p`
       : isFrame ? ".markdown-preview-section > .el-p > p, .markdown-preview-section > .el-iframe"
         : ".markdown-preview-section > .el-p > p, .markdown-preview-section > .el-audio";
-    if (!parent.matches(slot) && !parent.matches(".callout-content, .callout-content > p")) return false;
+    if (!parent.matches(slot) && !parent.matches(".callout-content, .callout-content > p")
+      && !(kind === "video" && !edit && parent.matches(".markdown-preview-section > .el-div"))) return false;
     if (parent.matches(MULTI_BLOCK)) {
       for (const node of parent.childNodes) {
         if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim()) return false;
@@ -469,9 +515,15 @@ function frameKind(host: HTMLElement): EmbedKind | null {
       if (style.display === "none" || style.visibility === "hidden") return null;
     }
   }
-  // Existing video rules also target quotes and other rendered note blocks.
-  if (kind === "video") return visiblePlayer(host) ? kind : null;
   return supportedSlot(host, kind, true) ? kind : null;
+}
+
+function quoteVideo(element: HTMLElement): boolean {
+  if (!element.closest("blockquote, .cm-line.HyperMD-quote")) return false;
+  const wrapped = element.matches(".video-embed");
+  if (!wrapped && element.closest(".video-embed")) return false;
+  const player = wrapped ? element.querySelector<HTMLVideoElement>("video") : element;
+  return !!player && supportedSlot(element, "video", false) && (!wrapped || visiblePlayer(player));
 }
 
 function nativePlayer(element: HTMLElement): boolean {
@@ -539,14 +591,21 @@ export class VideoEmbedClassifier {
         }
         if (record.type === "childList" && target.classList.contains("webview-frame")) targets.add(target);
         if (record.attributeName === "class") {
-          if (!target.closest(NOTE_VIEWS)) continue;
+          if (!target.closest(NOTE_VIEWS)) {
+            if (record.oldValue?.split(/\s+/).some(name => name === "markdown-source-view" || name === "mod-cm6"
+              || name === "markdown-rendered" || name === "markdown-preview-view")) blocks.add(target);
+            continue;
+          }
+          const quote = target.closest("blockquote, .cm-line.HyperMD-quote");
+          if (quote) blocks.add(quote);
           const host = target.parentElement?.closest(".cm-html-embed");
           if (host && (target.matches(".cm-html-embed > div") || ACTION_CLASS.test(target.classList.value)
             || ACTION_CLASS.test(record.oldValue ?? ""))) blocks.add(host);
           if (target.matches(TARGETS) || target.matches(".el-div > div")) {
             blocks.add(target.closest(".audio-embed") ?? target);
-          } else if ((target.matches(`${EXCLUDED}, .cm-line, .callout, .callout-content, .cm-line > .cm-html-embed, .cm-html-embed > p, ${BLOCK_HTML}`)
+          } else if ((target.matches(`${EXCLUDED}, ${NOTE_VIEWS}, .cm-line, .callout, .cm-callout, .callout-content, .el-blockquote, .markdown-preview-section, .cm-content, .cm-line > .cm-html-embed, .cm-html-embed > p, ${BLOCK_HTML}`)
             || record.oldValue?.split(/\s+/).some(name => EXCLUDED_CLASSES.has(name) || name === "cm-html-embed" || name === "cm-line"
+              || name === "callout" || name === "cm-callout" || name === "el-blockquote" || name === "cm-content" || name === "markdown-preview-section"
               || (name === "cm-embed-block" && target.matches(".cm-content > .cm-html-embed"))))
             && target.querySelector(TARGETS)) {
             blocks.add(target);
@@ -554,8 +613,9 @@ export class VideoEmbedClassifier {
           continue;
         }
         if (record.type === "attributes") {
+          if (target.matches(QUOTE_WRAPPER)) blocks.add(target);
           if (target.matches(TARGETS)) {
-            blocks.add(target.closest(".audio-embed") ?? target);
+            blocks.add(target.closest(".audio-embed, .video-embed") ?? target);
             continue;
           }
           if ((record.attributeName === "aria-hidden" || record.attributeName === "hidden") && target.closest(NOTE_VIEWS)) {
@@ -604,21 +664,30 @@ export class VideoEmbedClassifier {
       const view = element.isConnected && element.closest(NOTE_VIEWS);
       const eligible = view && !element.closest(EXCLUDED);
       let changed = false;
-      const frame = element.matches(FRAME_TARGETS);
-      if (frame) {
+      const localVideo = element.matches(LOCAL_VIDEO);
+      const frame = !localVideo && element.matches(FRAME_TARGETS);
+      if (localVideo) {
+        changed = attribute(element, VIDEO_EMBED_ATTRIBUTE, eligible && quoteVideo(element) ? "" : null);
+      } else if (frame) {
         const kind = eligible && element.matches(FRAME_HOST) ? frameKind(element) : null;
         changed = markFrame(element, kind);
       } else if (element.matches(`audio, .audio-embed, [${AUDIO}]`)) {
         changed = attribute(element, AUDIO, eligible && nativePlayer(element) ? "" : null);
       }
       const parent = element.parentElement;
-      if ((frame || element.tagName === "AUDIO") && parent?.matches(MEDIA_WRAPPER)) wrappers.add(parent);
+      if (parent?.matches(QUOTE_WRAPPER) || ((frame || element.tagName === "AUDIO") && parent?.matches(MEDIA_WRAPPER))) wrappers.add(parent);
       if (changed && view && view.matches(EDIT_VIEW)) measure = true;
     }
     for (const wrapper of wrappers) {
-      const mediaNode = wrapper.querySelector<HTMLElement>(`:scope > :is(${FRAME_HOST}):is([${VIDEO_EMBED_ATTRIBUTE}], [${KIND}]:not([${KIND}="generic"])), :scope > audio[${AUDIO}]`);
-      const active = mediaNode && mediaWrapper(wrapper, mediaNode, !!wrapper.closest(EDIT_VIEW));
-      if (attribute(wrapper, WRAPPER, active ? "media" : null) && wrapper.closest(EDIT_VIEW)) measure = true;
+      const mediaNode = wrapper.querySelector<HTMLElement>(`:scope > :is([${VIDEO_EMBED_ATTRIBUTE}], [${KIND}], [${AUDIO}])`);
+      let value: string | null = null;
+      if (mediaNode) {
+        const generic = mediaNode.getAttribute(KIND) === "generic";
+        const edit = !!wrapper.closest(EDIT_VIEW);
+        if (wrapper.matches(QUOTE_WRAPPER) && quoteSlot(mediaNode, edit)) value = generic ? "generic" : "media";
+        else if (!generic && mediaWrapper(wrapper, mediaNode, edit)) value = "media";
+      }
+      if (attribute(wrapper, WRAPPER, value) && wrapper.closest(EDIT_VIEW)) measure = true;
     }
     if (measure && this.requestMeasure && !this.measureFrames.has(doc)) {
       const win = doc.defaultView ?? window;
@@ -654,7 +723,8 @@ export class VideoEmbedClassifier {
     observer.disconnect();
     this.observers.delete(doc);
     for (const element of doc.querySelectorAll<HTMLElement>(TARGETS)) {
-      if (element.matches(FRAME_TARGETS)) markFrame(element, null);
+      if (element.matches(LOCAL_VIDEO)) element.removeAttribute(VIDEO_EMBED_ATTRIBUTE);
+      else if (element.matches(FRAME_TARGETS)) markFrame(element, null);
       attribute(element, AUDIO, null);
       attribute(element, WRAPPER, null);
     }
