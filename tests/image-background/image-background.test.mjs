@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { setImmediate as flush } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
@@ -7,7 +8,7 @@ const bundle = await build({
   stdin: {
     contents: `export * from "./src/settings";
       export * from "./src/image-background";
-      export { resolveImageBackgroundStatusKey } from "./src/image-background-modal";
+      export { ImageBackgroundOverrideModal, resolveImageBackgroundStatusKey } from "./src/image-background-modal";
       export { ImageContextMenu } from "./src/image-context-menu";
       export { default as LayoutPlugin } from "./src/main";`,
     resolveDir: fileURLToPath(new URL("../../", import.meta.url)),
@@ -33,7 +34,15 @@ const bundle = await build({
         export class Component {}
         export class MarkdownRenderer {}
         export class Notice {}
-        export class Setting {}
+        export class Setting {
+          setName() { return this; }
+          setDesc() { return this; }
+          setClass() { return this; }
+          addDropdown() { return this; }
+          addColorPicker() { return this; }
+          addText() { return this; }
+          addButton() { return this; }
+        }
         export class SettingGroup {}
         export function getLanguage() { return "en"; }
         export function requireApiVersion() { return true; }
@@ -45,10 +54,10 @@ const bundle = await build({
 });
 const {
   analyzeRgbaPixels, resolveEffectiveImageBackground, resolveSlotColor, isOpaqueOnlyImageUrl,
-  parseImageHashHint, isImageHashHintActive, normalizeExternalImageUrl, hashDataUri, normalizeHexColor,
+  parseImageHashHint, hasEffectiveInvertFilter, isImageHashHintActive, normalizeExternalImageUrl, hashDataUri, normalizeHexColor,
   DEFAULT_SETTINGS, mergeSettings, parseSettingsJson,
   matchVaultPathFromResourceUrl, resolveLightboxMode, resolveImageBackgroundStatusKey,
-  cacheKeyForImageUrl, ImageBackgroundController, ImageContextMenu, LayoutPlugin,
+  cacheKeyForImageUrl, ImageBackgroundController, ImageBackgroundOverrideModal, ImageContextMenu, LayoutPlugin,
 } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString("base64")}`);
 
 test("Lightbox resolves encoded and raw Windows vault URLs without changing the relative filename", () => {
@@ -130,8 +139,45 @@ function modalStatus(patch) {
   return resolveImageBackgroundStatusKey({ ...params, effective }, params.moduleEnabled, params.settings);
 }
 
+test("effective inversion counts independent CSS functions above the threshold by parity", () => {
+  for (const value of [
+    "invert(1) hue-rotate(180deg)", "invert(100%)", "invert(90%)", "invert(0.85)", "invert(+1)",
+    "invert()", "InVeRt(  )", "INVERT( 50% )", "invert(.5)", "invert(5e-1)", "hue-rotate(180deg)invert(1)",
+    "invert(1) invert(1) invert(1)", "invert(0.2) invert(0.7)", "my-invert(1) invert(1)",
+  ]) assert.equal(hasEffectiveInvertFilter(value), true, value);
+  for (const value of [
+    undefined, null, "", "none", "hue-rotate(180deg)", "invert(0)", "invert(0%)", "invert(0.2)",
+    "invert(49.99%)", "invert(-1)", "invert(-90%)", "invert(bad)", "invert(1px)", "invert(1 1)",
+    "invert(1", "my-invert(1)", "reinvert(1)", "invert(1) invert(1)", "invert(1)invert(1)",
+  ]) assert.equal(hasEffectiveInvertFilter(value), false, String(value));
+});
+
+test("background and modal skip detection and CORS fallback only for effective dark inversion", () => {
+  const hashHint = parseImageHashHint("a.png#invert");
+  for (const theme of ["dark", "light"]) {
+    for (const invertEffective of [true, false, undefined]) {
+      const active = theme === "dark" && invertEffective === true;
+      const params = { theme, hashHint, analysis: theme === "dark" ? dark : light };
+      if (invertEffective !== undefined) params.invertEffective = invertEffective;
+      const label = `${theme}, invertEffective=${invertEffective}`;
+      assert.equal(isImageHashHintActive(hashHint, theme, invertEffective), active, label);
+      assert.equal(isImageHashHintActive(null, theme, invertEffective), false, label);
+      for (const hint of ["off", "neutral-light-gray"]) {
+        assert.equal(isImageHashHintActive(hint, theme, invertEffective), true, label);
+        assert.equal(modalStatus({ ...params, hashHint: hint }), "imageBg.statusHashHint", label);
+      }
+      const detected = { state: "detected", color: theme === "dark" ? "#dcdfe4" : custom.customColor };
+      assert.deepEqual(resolve(params), active ? none : detected, label);
+      assert.equal(modalStatus(params), active ? "imageBg.statusInvert" : "imageBg.statusAutoDetected", label);
+      const blocked = { ...params, analysisStatus: "cors-blocked", analysis: null, rawSrc: "https://example.org/a.png#invert" };
+      assert.deepEqual(resolve(blocked), active ? none : { state: "cors", color: "#dcdfe4" }, label);
+      assert.equal(modalStatus(blocked), active ? "imageBg.statusInvert" : "imageBg.statusCors", label);
+    }
+  }
+});
+
 test("modal status prioritizes the module, per-image overrides and active tags over automatic settings", () => {
-  const invert = { hashHint: parseImageHashHint("#invert") };
+  const invert = { hashHint: parseImageHashHint("#invert"), invertEffective: true };
   const disabled = { ...settings, enabled: false };
   const blocked = { ...invert, analysisStatus: "cors-blocked", analysis: null };
   assert.equal(modalStatus({ moduleEnabled: false }), "imageBg.statusDisabled");
@@ -149,7 +195,7 @@ test("modal status prioritizes the module, per-image overrides and active tags o
 });
 
 test("modal status follows the current theme and resumes automatic detection for light-mode inversion", () => {
-  const image = { hashHint: parseImageHashHint("drawing.png#invert"), analysis: light };
+  const image = { hashHint: parseImageHashHint("drawing.png#invert"), invertEffective: true, analysis: light };
   assert.deepEqual(["dark", "light", "dark"].map(theme => modalStatus({ ...image, theme })), [
     "imageBg.statusInvert", "imageBg.statusAutoDetected", "imageBg.statusInvert",
   ]);
@@ -279,11 +325,20 @@ test("older configurations inherit independent edit and read defaults", () => {
 function imageFixture() {
   const config = structuredClone(DEFAULT_SETTINGS);
   const images = [];
-  const doc = {
-    querySelectorAll: selector => selector === "img" ? images.filter(img => img.isConnected) : [],
+  const doc = Object.assign(new EventTarget(), {
+    querySelectorAll(selector) {
+      if (selector === "img") return images.filter(img => img.isConnected);
+      if (selector === "img[data-rl-img-bg]") return images.filter(img => img.isConnected && img.getAttribute("data-rl-img-bg"));
+      return [];
+    },
     body: { classList: { contains: name => name === "theme-dark" } },
     canvases: 0,
+    styleReads: [],
     defaultView: {
+      getComputedStyle(element) {
+        doc.styleReads.push(element);
+        return { filter: element.filter ?? "none" };
+      },
       createEl(tag) {
         if (tag !== "canvas") throw new Error(`Unexpected element ${tag}`);
         doc.canvases++;
@@ -293,8 +348,11 @@ function imageFixture() {
         }) };
       },
     },
+  });
+  const app = {
+    workspace: { getLeavesOfType: () => [], getActiveFile: () => null },
+    metadataCache: { getFirstLinkpathDest: path => ({ path, name: path }) },
   };
-  const app = { workspace: { getLeavesOfType: () => [] } };
   const controller = new ImageBackgroundController(app, () => config);
   function image(src, mode = "read") {
     const attrs = new Map([["src", src]]);
@@ -310,10 +368,12 @@ function imageFixture() {
         setProperty: (key, value) => styles.set(key, value),
         removeProperty: key => styles.delete(key),
       },
-      matches: () => false,
+      matches: selector => selector.split(", ").includes("img"),
       closest(selector) {
         if (selector === "img") return this;
-        if (selector === ".lightbox" || selector === ".lightbox .media-wrapper") return mode === "lightbox" ? this : null;
+        if (selector === ".internal-embed" || selector === ".internal-embed[src]") return this.embed ?? null;
+        if (selector === ".internal-embed.image-embed") return this.embed?.type === "image-embed" ? this.embed : null;
+        if (selector === ".lightbox" || selector === ".lightbox .media-wrapper") return mode === "lightbox" ? this.mediaWrapper ?? this : null;
         if (selector === ".markdown-source-view.mod-cm6") return mode === "edit" ? this : null;
         if (selector.includes(".cm-content")) return mode !== "lightbox" ? this : null;
         return null;
@@ -322,7 +382,12 @@ function imageFixture() {
     images.push(img);
     return img;
   }
-  return { app, config, controller, doc, image };
+  function embed(img, link, type = "image-embed") {
+    img.embed = { type, getAttribute: key => key === "src" ? link : null };
+    img.parentElement = img.embed;
+    return img.embed;
+  }
+  return { app, config, controller, doc, image, embed };
 }
 
 test("Lightbox keeps query-specific overrides separate and distinguishes conflicting fragment hints", () => {
@@ -369,23 +434,32 @@ test("fragmentless Lightbox inherits only surviving note hints immediately after
 });
 
 test("native inversion skips automatic backdrops only in dark mode and follows unambiguous vault references", () => {
-  const { app, config, controller, doc, image } = imageFixture();
+  const { app, controller, doc, image, embed } = imageFixture();
   const src = "app://vault/Drawing.png";
-  app.workspace.getActiveFile = () => null;
-  app.metadataCache = { getFirstLinkpathDest: path => ({ path, name: path }) };
   app.vault = { adapter: { getResourcePath: () => "app://vault/" }, getFileByPath: path => ({ path, name: path }) };
   const note = image(src);
-  const closest = note.closest;
-  note.closest = selector => selector.startsWith(".internal-embed")
-    ? { getAttribute: () => "Drawing.png#center#Invert" } : closest.call(note, selector);
+  embed(note, "Drawing.png#invert");
+  note.filter = "invert(1) hue-rotate(180deg)";
   const box = image(src, "lightbox");
   controller.update(note);
-  controller.update(box);
   assert.equal(doc.canvases, 0);
   assert.equal(note.getAttribute("data-rl-img-bg"), null);
+  controller.update(box);
+  assert.equal(box.getAttribute("data-rl-img-bg"), "detected");
+  const noteInfo = controller.inspectImage(note);
+  assert.equal(noteInfo.key, "vault:Drawing.png");
+  assert.equal(noteInfo.invertEffective, true);
+  const boxInfo = controller.inspectImage(box);
+  assert.equal(boxInfo.hashHint, "invert-dark");
+  assert.equal(boxInfo.invertEffective, false);
+  box.filter = "invert(1)";
+  controller.update(box);
+  assert.equal(controller.inspectImage(box).invertEffective, true);
   assert.equal(box.getAttribute("data-rl-img-bg"), null);
-  assert.equal(controller.inspectImage(note).key, "vault:Drawing.png");
-  assert.equal(controller.inspectImage(box).hashHint, "invert-dark");
+  assert.equal(box.style.getPropertyValue("--rl-img-bg-color"), "");
+  note.filter = "none";
+  controller.update(note);
+  assert.equal(note.getAttribute("data-rl-img-bg"), "detected");
   for (const suffix of ["", "#light-bg"]) {
     const other = image(src + suffix);
     assert.equal(controller.inspectImage(box).hashHint, null);
@@ -393,23 +467,548 @@ test("native inversion skips automatic backdrops only in dark mode and follows u
     other.isConnected = false;
   }
 
-  const hashHint = parseImageHashHint("a.png#invert");
-  assert.equal(isImageHashHintActive(hashHint, "dark"), true);
-  assert.equal(isImageHashHintActive(hashHint, "light"), false);
-  assert.deepEqual(resolve({ hashHint }), none);
-  assert.deepEqual(resolve({ hashHint, analysisStatus: "cors-blocked" }), none);
-  assert.deepEqual(resolve({ hashHint, theme: "light", analysis: light }), { state: "detected", color: custom.customColor });
-  assert.deepEqual(resolve({ hashHint, theme: "light", analysisStatus: "cors-blocked" }), { state: "cors", color: "#dcdfe4" });
+});
+
+test("external inversion follows theme filters and restores the appropriate automatic background", () => {
+  for (const expected of ["detected", "cors"]) {
+    const { controller, doc, image, config } = imageFixture();
+    const external = image("https://example.org/a.png#invert");
+    if (expected === "cors") doc.defaultView.createEl = () => ({ getContext: () => null });
+    controller.update(external);
+    assert.equal(external.getAttribute("data-rl-img-bg"), expected);
+    external.filter = "invert(1)";
+    controller.update(external);
+    assert.equal(external.getAttribute("data-rl-img-bg"), null);
+    assert.equal(external.style.getPropertyValue("--rl-img-bg-color"), "");
+    external.filter = "none";
+    controller.update(external);
+    assert.equal(external.getAttribute("data-rl-img-bg"), expected);
+    assert.equal(external.style.getPropertyValue("--rl-img-bg-color"), "#dcdfe4");
+    if (expected === "cors") {
+      config.read.imageBackground.light = custom;
+      doc.body.classList.contains = () => false;
+      controller.update(external);
+      assert.equal(external.getAttribute("data-rl-img-bg"), "cors");
+    }
+  }
+});
+
+test("external images never read a paragraph or markdown embed filter outside an image boundary", () => {
+  for (const inNote of [false, true]) {
+    const { controller, doc, image, embed } = imageFixture();
+    const img = image("https://example.org/a.png#invert");
+    const note = inNote ? embed(img, "Note.md", "markdown-embed") : null;
+    img.parentElement = { filter: "invert(1)", parentElement: note };
+    controller.update(img);
+    assert.deepEqual(doc.styleReads, [img]);
+    assert.equal(img.getAttribute("data-rl-img-bg"), "detected");
+  }
+});
+
+test("ancestor inversion stops at image and lightbox boundaries and cancels child inversion", () => {
+  for (const mode of ["edit", "read", "lightbox"]) {
+    const { controller, doc, image, embed } = imageFixture();
+    const img = image(mode === "lightbox" ? "https://example.org/a.png#invert" : "app://vault/a.png", mode);
+    const boundary = mode === "lightbox" ? {} : embed(img, "a.png#invert");
+    if (mode === "lightbox") img.mediaWrapper = boundary;
+    boundary.filter = "invert(1)";
+    boundary.parentElement = { filter: "invert(1)" };
+    img.parentElement = { parentElement: boundary };
+    controller.update(img);
+    assert.deepEqual(doc.styleReads, [img, img.parentElement, boundary], mode);
+    assert.equal(img.getAttribute("data-rl-img-bg"), null, mode);
+    assert.equal(doc.canvases, 0, mode);
+    img.filter = "invert(100%)";
+    controller.update(img);
+    assert.equal(img.getAttribute("data-rl-img-bg"), "detected", mode);
+  }
+});
+
+test("filter lookup includes at most four ancestors and falls back when CSS inspection is unavailable", () => {
+  const { controller, doc, image, embed } = imageFixture();
+  const img = image("app://vault/a.png");
+  const container = embed(img, "a.png#invert");
+  container.filter = "invert(1)";
+  for (let i = 0; i < 4; i++) img.parentElement = { parentElement: img.parentElement };
+  controller.update(img);
+  assert.equal(doc.styleReads.length, 5);
+  assert.equal(img.getAttribute("data-rl-img-bg"), "detected");
+  img.parentElement = img.parentElement.parentElement;
+  controller.update(img);
+  assert.equal(img.getAttribute("data-rl-img-bg"), null);
+  delete doc.defaultView.getComputedStyle;
+  controller.update(img);
+  assert.equal(img.getAttribute("data-rl-img-bg"), "detected");
+});
+
+test("ordinary images, explicit hints and light mode never request computed filters", () => {
+  const { controller, doc, image, config } = imageFixture();
+  config.read.imageBackground.light = custom;
+  for (const suffix of ["", "#other", "#invert#no-bg", "#light-bg#invert", "#invert"]) {
+    if (suffix === "#invert") doc.body.classList.contains = () => false;
+    const img = image(`https://example.org/a.png${suffix}`);
+    img.filter = "invert(1)";
+    controller.update(img);
+    assert.equal(controller.inspectImage(img).invertEffective, false, suffix);
+  }
+  assert.equal(doc.styleReads.length, 0);
+});
+
+function observeImages(t, controller, doc) {
+  const previous = { Node: globalThis.Node, MutationObserver: globalThis.MutationObserver };
+  globalThis.Node = { ELEMENT_NODE: 1 };
+  globalThis.MutationObserver = class {
+    constructor(callback) { this.callback = callback; }
+    observe(body) {
+      this.body = body;
+      body.mutate = (target, addedNodes = []) => this.callback([{ target, addedNodes }]);
+    }
+    disconnect() { delete this.body.mutate; }
+  };
+  t.after(() => {
+    controller.stop();
+    for (const [name, value] of Object.entries(previous)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
+  });
+  controller.attachDocument(doc);
+}
+
+function animationFrames(doc) {
+  let next = 0;
+  const frames = new Map();
+  doc.defaultView.requestAnimationFrame = callback => {
+    frames.set(++next, callback);
+    return next;
+  };
+  doc.defaultView.cancelAnimationFrame = id => frames.delete(id);
+  return frames;
+}
+
+function vaultFixture(t) {
+  const base = imageFixture();
+  const { app, doc, image, embed, controller } = base;
+  const win = doc.defaultView;
+  const files = new Map();
+  const log = { reads: [], bitmapTypes: [], closed: 0, urls: [], revoked: [], samples: [], direct: 0 };
+  const pixels = { ink: black, tainted: false };
+  app.metadataCache.getFirstLinkpathDest = path => files.get(path);
+  app.vault = {
+    adapter: { getResourcePath: () => "app://vault/" },
+    getFileByPath: path => files.get(path),
+    async readBinary(file) {
+      log.reads.push(file);
+      return new Uint8Array([1, 2, 3]).buffer;
+    },
+  };
+  function local(path, mode = "read") {
+    if (!files.has(path)) files.set(path, { path, name: path, extension: path.split(".").pop(), stat: { mtime: 1 } });
+    const img = image(`app://vault/${encodeURI(path)}?1`, mode);
+    if (mode !== "lightbox") embed(img, path);
+    return img;
+  }
+  win.createEl = () => {
+    let source;
+    return { getContext: () => ({
+      drawImage(input) { source = input; },
+      getImageData(x, y, width, height) {
+        if (source.tagName === "IMG") log.direct++;
+        else log.samples.push([width, height]);
+        if (source.tagName === "IMG" || pixels.tainted) throw new DOMException("Tainted canvas", "SecurityError");
+        const data = new Uint8ClampedArray(width * height * 4);
+        for (let i = 4; i < data.length; i += 8) data.set(pixels.ink, i);
+        return { data };
+      },
+    }) };
+  };
+  win.createImageBitmap = async blob => {
+    log.bitmapTypes.push(blob.type);
+    return { width: 512, height: 256, close() { log.closed++; } };
+  };
+  win.URL = {
+    createObjectURL(blob) {
+      log.urls.push(blob.type);
+      return `blob:local/${log.urls.length}`;
+    },
+    revokeObjectURL(url) { log.revoked.push(url); },
+  };
+  win.Image = class {
+    async decode() {
+      if (!this.src.startsWith("blob:local/")) throw new Error("Missing image URL");
+    }
+  };
+  observeImages(t, controller, doc);
+  return { ...base, local, files, log, pixels, win };
+}
+
+test("tainted vault PNGs share one decode, stay unframed while pending and refresh every copy", async t => {
+  const { controller, local, files, log } = vaultFixture(t);
+  const first = local("Drawing.PNG");
+  const second = local("Drawing.PNG", "edit");
+  const ready = [];
+  for (const img of [first, second]) {
+    controller.update(img);
+    const info = controller.inspectImage(img, next => ready.push(next));
+    assert.equal(info.analysisStatus, "pending");
+    assert.deepEqual(info.effective, none);
+    assert.equal(img.getAttribute("data-rl-img-bg"), null);
+    assert.equal(img.style.getPropertyValue("--rl-img-bg-color"), "");
+  }
+  await flush();
+  assert.deepEqual(log.reads, [files.get("Drawing.PNG")]);
+  assert.equal(log.direct, 1);
+  assert.deepEqual(log.bitmapTypes, ["image/png"]);
+  assert.deepEqual(log.samples, [[96, 48]]);
+  assert.equal(log.closed, 1);
+  assert.deepEqual(log.urls, []);
+  assert.deepEqual(ready.map(info => [info.mode, info.analysisStatus, info.effective.state]), [
+    ["read", "analyzed", "detected"], ["edit", "analyzed", "detected"],
+  ]);
+  for (const img of [first, second]) {
+    assert.equal(img.getAttribute("data-rl-img-bg"), "detected");
+    assert.equal(img.style.getPropertyValue("--rl-img-bg-color"), "#dcdfe4");
+  }
+});
+
+test("a standalone vault SVG in the lightbox uses a same-origin image and the DOM dimensions", async t => {
+  const { local, controller, log, files } = vaultFixture(t);
+  const img = local("My Diagram.SVG", "lightbox");
+  img.naturalWidth = 120;
+  img.naturalHeight = 240;
+  controller.update(img);
+  await flush();
+  assert.equal(img.getAttribute("data-rl-img-bg"), "detected");
+  assert.deepEqual(log.reads, [files.get("My Diagram.SVG")]);
+  assert.deepEqual(log.bitmapTypes, []);
+  assert.deepEqual(log.urls, ["image/svg+xml"]);
+  assert.deepEqual(log.samples, [[48, 96]]);
+  assert.deepEqual(log.revoked, ["blob:local/1"]);
+});
+
+test("unsupported bitmap formats fall back to Image with decode or load events and release each URL", async t => {
+  const { local, controller, win, log } = vaultFixture(t);
+  win.createImageBitmap = async () => { throw new Error("unsupported bitmap"); };
+  const webp = local("a.webp");
+  controller.update(webp);
+  await flush();
+  assert.equal(webp.getAttribute("data-rl-img-bg"), "detected");
+  delete win.createImageBitmap;
+  win.Image = class {
+    set src(url) { queueMicrotask(() => url ? this.onload() : this.onerror()); }
+  };
+  for (const ext of ["gif", "avif", "ico"]) {
+    const img = local(`a.${ext}`);
+    controller.update(img);
+    await flush();
+    assert.equal(img.getAttribute("data-rl-img-bg"), "detected", ext);
+  }
+  assert.deepEqual(log.urls, ["image/webp", "image/gif", "image/avif", "image/x-icon"]);
+  assert.deepEqual(log.revoked, ["blob:local/1", "blob:local/2", "blob:local/3", "blob:local/4"]);
+});
+
+test("a white transparent PNG stays unframed in dark mode and reuses its pixels in light mode", async t => {
+  const { local, controller, doc, pixels, log, config } = vaultFixture(t);
+  pixels.ink = white;
+  const img = local("white.png");
+  controller.update(img);
+  await flush();
+  const info = controller.inspectImage(img);
+  assert.equal(info.analysisStatus, "analyzed");
+  assert.equal(info.analysis.needsDarkBackdrop, false);
+  assert.equal(info.analysis.needsLightBackdrop, true);
+  assert.equal(img.getAttribute("data-rl-img-bg"), null);
   config.read.imageBackground.light = custom;
   doc.body.classList.contains = () => false;
-  const external = image("https://example.org/a.png#invert#center");
-  doc.defaultView.createEl = () => ({ getContext: () => null });
+  controller.update(img);
+  assert.equal(img.getAttribute("data-rl-img-bg"), "detected");
+  assert.equal(img.style.getPropertyValue("--rl-img-bg-color"), custom.customColor);
+  assert.equal(log.reads.length, 1);
+});
+
+test("opaque vault formats immediately report no backdrop with zero reads and a cached analysis", t => {
+  const { local, controller, config, log } = vaultFixture(t);
+  for (const ext of ["jpg", "JPEG", "jfif", "bmp"]) {
+    const img = local(`photo.${ext}`);
+    controller.update(img);
+    const info = controller.inspectImage(img);
+    assert.equal(info.analysisStatus, "analyzed");
+    assert.equal(info.analysis.isTransparent, false);
+    assert.equal(resolveImageBackgroundStatusKey(info, true, config.read.imageBackground), "imageBg.statusAutoNone");
+    assert.equal(img.getAttribute("data-rl-img-bg"), null);
+  }
+  assert.equal(log.direct, 4);
+  assert.deepEqual(log.reads, []);
+});
+
+test("a tainted HTTPS image in an embedded note never reads the note or any vault file", t => {
+  const { controller, local, image, embed, log } = vaultFixture(t);
+  local("Note.md");
+  const external = image("https://example.org/foreign.png#invert");
+  embed(external, "Note.md", "markdown-embed");
   controller.update(external);
+  const info = controller.inspectImage(external);
+  assert.equal(info.key, "url:https://example.org/foreign.png");
+  assert.equal(info.analysisStatus, "cors-blocked");
   assert.equal(external.getAttribute("data-rl-img-bg"), "cors");
-  doc.body.classList.contains = name => name === "theme-dark";
-  controller.update(external);
-  assert.equal(external.getAttribute("data-rl-img-bg"), null);
-  assert.equal(external.style.getPropertyValue("--rl-img-bg-color"), "");
+  assert.deepEqual(log.reads, []);
+});
+
+test("vault jobs hold at most four slots through decoding, then drain queued images", async t => {
+  const { local, controller, win, log } = vaultFixture(t);
+  const gate = Promise.withResolvers();
+  const decode = win.createImageBitmap;
+  let active = 0;
+  let peak = 0;
+  win.createImageBitmap = async blob => {
+    peak = Math.max(peak, ++active);
+    await gate.promise;
+    active--;
+    return decode(blob);
+  };
+  const images = Array.from({ length: 9 }, (_, n) => local(`file-${n}.png`));
+  for (const img of images) controller.update(img);
+  await flush();
+  assert.equal(log.reads.length, 4);
+  assert.equal(images.every(img => img.getAttribute("data-rl-img-bg") === null), true);
+  gate.resolve();
+  await flush();
+  assert.equal(peak, 4);
+  assert.equal(log.closed, 9);
+  assert.equal(images.every(img => img.getAttribute("data-rl-img-bg") === "detected"), true);
+});
+
+test("vault read, image decode and tainted resampling failures are cached and release resources", async t => {
+  const { local, controller, app, win, log, pixels } = vaultFixture(t);
+  const read = app.vault.readBinary;
+  app.vault.readBinary = async file => {
+    const bytes = await read(file);
+    if (file.name === "missing.png") throw new Error("read failed");
+    return bytes;
+  };
+  const Image = win.Image;
+  for (const path of ["missing.png", "broken.svg", "foreign-object.svg", "blocked.png"]) {
+    win.Image = path === "broken.svg" ? class { async decode() { throw new Error("decode failed"); } } : Image;
+    pixels.tainted = path === "foreign-object.svg" || path === "blocked.png";
+    const img = local(path);
+    const ready = [];
+    assert.equal(controller.inspectImage(img, info => ready.push(info.analysisStatus)).analysisStatus, "pending");
+    await flush();
+    controller.update(img);
+    assert.equal(controller.inspectImage(img).analysisStatus, "cors-blocked", path);
+    assert.deepEqual(ready, ["cors-blocked"], path);
+    assert.equal(img.getAttribute("data-rl-img-bg"), "cors", path);
+    assert.equal(img.style.getPropertyValue("--rl-img-bg-color"), "#dcdfe4");
+  }
+  assert.equal(log.reads.length, 4);
+  assert.equal(log.direct, 4);
+  assert.deepEqual(log.revoked, ["blob:local/1", "blob:local/2"]);
+  assert.equal(log.closed, 1);
+});
+
+test("a new file version and changed dimensions invalidate cached results without stale writes", async t => {
+  const { local, controller, files, pixels, log, win } = vaultFixture(t);
+  const img = local("edited.png");
+  const first = Promise.withResolvers();
+  const decode = win.createImageBitmap;
+  win.createImageBitmap = async blob => {
+    await first.promise;
+    return decode(blob);
+  };
+  controller.update(img);
+  await flush();
+  files.get("edited.png").stat.mtime++;
+  win.createImageBitmap = decode;
+  pixels.ink = white;
+  controller.update(img);
+  await flush();
+  assert.equal(controller.inspectImage(img).analysis.needsLightBackdrop, true);
+  pixels.ink = black;
+  first.resolve();
+  await flush();
+  assert.equal(img.getAttribute("data-rl-img-bg"), null);
+  img.naturalWidth *= 2;
+  controller.update(img);
+  await flush();
+  assert.equal(img.getAttribute("data-rl-img-bg"), "detected");
+  assert.equal(log.reads.length, 3);
+});
+
+test("stop clears queued work and late bitmaps cannot change a restarted view", async t => {
+  const { local, controller, doc, win, log, pixels } = vaultFixture(t);
+  const gate = Promise.withResolvers();
+  const decode = win.createImageBitmap;
+  win.createImageBitmap = async blob => {
+    await gate.promise;
+    return decode(blob);
+  };
+  const images = Array.from({ length: 6 }, (_, n) => local(`stop-${n}.png`));
+  const notifications = [];
+  for (const img of images) controller.inspectImage(img, info => notifications.push(info));
+  await flush();
+  controller.stop();
+  for (const img of images.slice(1)) img.isConnected = false;
+  pixels.ink = white;
+  win.createImageBitmap = decode;
+  controller.attachDocument(doc);
+  await flush();
+  pixels.ink = black;
+  gate.resolve();
+  await flush();
+  assert.equal(log.reads.length, 5);
+  assert.equal(log.closed, 5);
+  assert.equal(log.samples.length, 1);
+  assert.deepEqual(notifications, []);
+  assert.equal(controller.inspectImage(images[0]).analysis.needsLightBackdrop, true);
+  assert.equal(images.every(img => img.getAttribute("data-rl-img-bg") === null), true);
+});
+
+test("detaching a document before read completion prevents decoding, writes and inspection callbacks", async t => {
+  const { controller, doc, local, log } = vaultFixture(t);
+  const img = local("detached.png");
+  const notifications = [];
+  controller.inspectImage(img, info => notifications.push(info));
+  controller.detachDocument(doc);
+  await flush();
+  assert.equal(log.reads.length, 1);
+  assert.deepEqual(log.bitmapTypes, []);
+  assert.equal(img.getAttribute("data-rl-img-bg"), null);
+  assert.deepEqual(notifications, []);
+});
+
+test("inspection alone starts analysis when automatic detection is off and respects cancellation", async t => {
+  const { controller, config, local, log } = vaultFixture(t);
+  config.read.imageBackground.enabled = false;
+  const img = local("manual.png");
+  controller.update(img);
+  assert.equal(log.reads.length, 0);
+  const notifications = [];
+  const closed = controller.inspectImage(img, () => notifications.push("closed"));
+  const open = controller.inspectImage(img, info => notifications.push(info));
+  assert.equal(open.analysisStatus, "pending");
+  closed.cancelPending();
+  await flush();
+  assert.equal(notifications.length, 1);
+  assert.equal(notifications[0].analysis.needsDarkBackdrop, true);
+  assert.deepEqual(notifications[0].effective, none);
+  assert.equal(img.getAttribute("data-rl-img-bg"), null);
+  assert.equal(log.reads.length, 1);
+});
+
+function openPreview(plugin, img) {
+  const modal = new ImageBackgroundOverrideModal(plugin.app, plugin, img);
+  const elements = new Map();
+  function element({ cls, text } = {}) {
+    const node = {
+      ownerDocument: img.ownerDocument, textContent: text, classes: new Set(),
+      style: { removeProperty(name) { if (name === "background-color") delete this.backgroundColor; } },
+      addClass(name) { this.classes.add(name); },
+      removeClass(name) { this.classes.delete(name); },
+      toggleClass(name, enabled) { if (enabled) this.addClass(name); else this.removeClass(name); },
+      setText(value) { this.textContent = value; },
+      createDiv: element, createSpan: element, createEl: (tag, options) => element(options),
+      appendChild() {}, addEventListener() {}, empty() { elements.clear(); },
+    };
+    if (cls) elements.set(cls, node);
+    return node;
+  }
+  modal.modalEl = element();
+  modal.contentEl = element();
+  modal.setTitle = title => { modal.title = title; };
+  modal.onOpen();
+  return { modal, status: elements.get("rl-image-bg-status"), preview: elements.get("rl-image-bg-preview-img") };
+}
+
+test("the live modal replaces pending status and preview, leaving a closed modal untouched", async t => {
+  const { app, config, controller, local } = vaultFixture(t);
+  const plugin = new LayoutPlugin(app);
+  plugin.settings = config;
+  plugin.imageBackgrounds = controller;
+  const img = local("preview.png");
+  const closed = openPreview(plugin, img);
+  const open = openPreview(plugin, img);
+  const pending = open.status.textContent;
+  assert.match(pending, /Waiting for the image/);
+  assert.equal(open.preview.style.backgroundColor, undefined);
+  closed.modal.onClose();
+  await flush();
+  assert.match(open.status.textContent, /Automatic backdrop applied/);
+  assert.equal(open.preview.style.backgroundColor, "#dcdfe4");
+  assert.equal(open.preview.classes.has("rl-image-bg-preview-padded"), true);
+  assert.equal(closed.status.textContent, pending);
+  assert.equal(closed.preview.style.backgroundColor, undefined);
+  open.modal.onClose();
+});
+
+test("editor wrapper class changes re-evaluate the enclosed image filter", t => {
+  const { controller, doc, image, embed } = imageFixture();
+  const img = image("app://vault/a.png", "edit");
+  const wrapper = {
+    nodeType: 1, parentElement: embed(img, "a.png#invert"),
+    matches: selector => selector.split(", ").includes(".image-wrapper"),
+    closest: () => null,
+    querySelectorAll: selector => selector === "img" ? [img] : [],
+  };
+  img.parentElement = wrapper;
+  observeImages(t, controller, doc);
+  assert.equal(img.getAttribute("data-rl-img-bg"), "detected");
+  wrapper.filter = "invert(1)";
+  doc.body.mutate(wrapper);
+  assert.equal(img.getAttribute("data-rl-img-bg"), null);
+});
+
+test("lightbox mutations share a frame and recheck connected images after styles settle", t => {
+  const { controller, doc, image } = imageFixture();
+  const frames = animationFrames(doc);
+  observeImages(t, controller, doc);
+  const first = image("https://example.org/a.png#invert", "lightbox");
+  const second = image("https://example.org/b.png#invert", "lightbox");
+  const removed = image("https://example.org/c.png#invert", "lightbox");
+  second.filter = "invert(1)";
+  doc.body.mutate({ matches: () => false, closest: () => null }, [first, second, removed]);
+  doc.body.mutate(first);
+  assert.equal(frames.size, 1);
+  assert.equal(first.getAttribute("data-rl-img-bg"), "detected");
+  assert.equal(second.getAttribute("data-rl-img-bg"), null);
+  first.filter = "invert(1)";
+  second.filter = "none";
+  removed.isConnected = false;
+  doc.styleReads.length = 0;
+  for (const [id, callback] of frames) {
+    frames.delete(id);
+    callback();
+  }
+  assert.deepEqual(doc.styleReads, [first, second]);
+  assert.equal(first.getAttribute("data-rl-img-bg"), null);
+  assert.equal(second.getAttribute("data-rl-img-bg"), "detected");
+});
+
+test("detach cancels only its document's frame; stop also releases frames outside attached documents", t => {
+  const { controller, doc, image } = imageFixture();
+  const other = imageFixture();
+  const frames = animationFrames(doc);
+  const otherFrames = animationFrames(other.doc);
+  observeImages(t, controller, doc);
+  controller.attachDocument(other.doc);
+  const first = image("https://example.org/a.png#invert", "lightbox");
+  const second = other.image("https://example.org/b.png#invert", "lightbox");
+  doc.body.mutate(first);
+  other.doc.body.mutate(second);
+  assert.equal(frames.size, 1);
+  assert.equal(otherFrames.size, 1);
+  controller.detachDocument(doc);
+  assert.equal(frames.size, 0);
+  assert.equal(otherFrames.size, 1);
+  assert.equal(first.getAttribute("data-rl-img-bg"), null);
+  controller.scheduleLightboxUpdate(doc, first);
+  assert.equal(frames.size, 1);
+  controller.stop();
+  assert.equal(frames.size, 0);
+  assert.equal(otherFrames.size, 0);
+  assert.equal(second.getAttribute("data-rl-img-bg"), null);
+  controller.attachDocument(doc);
+  doc.body.mutate(first);
+  assert.equal(frames.size, 1, "a stale frame must not prevent scheduling after restart");
 });
 
 test("automatic updates only read pixels when needed; inspection always analyzes a loaded image", () => {

@@ -125,8 +125,9 @@ function textLineElement(view, line, excluded) {
   if (dom.getClientRects().length === 0) return null;
   return dom;
 }
-var MEDIA = 'iframe[data-rl-video-embed], video, iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed], .audio-embed[data-rl-audio-embed]';
-var GENERIC = 'iframe[data-rl-embed-kind="generic"]';
+var FRAME = ":is(iframe, .webview-frame)";
+var MEDIA = `${FRAME}[data-rl-video-embed], video, ${FRAME}[data-rl-embed-kind="responsive-audio"], ${FRAME}[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed], .audio-embed[data-rl-audio-embed]`;
+var GENERIC = `${FRAME}[data-rl-embed-kind="generic"]`;
 function followsHeadingBlank(next, classes) {
   if (!next) return false;
   return next.matches('.cm-line:not([class*="HyperMD-header"]), .cm-callout, .cm-table-widget, .image-embed') || classes.contains("rl-edit-media") && next.matches(`.video-embed, ${MEDIA}, .cm-html-embed:has(${MEDIA})`) || classes.contains("rl-edit-generic-embeds") && next.matches(`${GENERIC}, .cm-html-embed:has(${GENERIC})`);
@@ -910,19 +911,20 @@ function parseSettingsJson(json) {
 }
 
 // src/image-background.ts
+var OPAQUE_ANALYSIS = Object.freeze({
+  transparentRatio: 0,
+  isTransparent: false,
+  darkRatio: 0,
+  veryDarkRatio: 0,
+  lightRatio: 0,
+  veryLightRatio: 0,
+  needsDarkBackdrop: false,
+  needsLightBackdrop: false
+});
 function analyzeRgbaPixels(data, width, height) {
   const count = width * height;
   if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0 || data.length < count * 4) {
-    return {
-      transparentRatio: 0,
-      isTransparent: false,
-      darkRatio: 0,
-      veryDarkRatio: 0,
-      lightRatio: 0,
-      veryLightRatio: 0,
-      needsDarkBackdrop: false,
-      needsLightBackdrop: false
-    };
+    return OPAQUE_ANALYSIS;
   }
   let transparent = 0;
   let visible = 0;
@@ -1011,8 +1013,20 @@ function parseImageHashHint(rawSrc) {
   }
   return hint;
 }
-function isImageHashHintActive(hint, theme) {
-  return hint !== null && (hint !== "invert-dark" || theme === "dark");
+function hasEffectiveInvertFilter(filterValue) {
+  if (!filterValue || filterValue === "none") return false;
+  const invert = /invert\(\s*(?:(\+?(?:\d*\.)?\d+(?:e[+-]?\d+)?)(%)?)?\s*\)/gi;
+  let inverted = false;
+  let match;
+  while (match = invert.exec(filterValue)) {
+    const prev = match.index > 0 ? filterValue[match.index - 1] : "";
+    if (prev && !/[\s)]/.test(prev)) continue;
+    if (match[1] === void 0 || Number(match[1]) >= (match[2] ? 50 : 0.5)) inverted = !inverted;
+  }
+  return inverted;
+}
+function isImageHashHintActive(hint, theme, invertEffective = false) {
+  return hint !== null && (hint !== "invert-dark" || theme === "dark" && invertEffective);
 }
 function normalizeExternalImageUrl(rawSrc) {
   if (!/^https?:\/\//i.test(rawSrc)) return null;
@@ -1043,7 +1057,7 @@ function resolveEffectiveImageBackground(params) {
   const { theme, moduleEnabled, settings, override, hashHint, analysisStatus, analysis } = params;
   if (!moduleEnabled) return NONE;
   if (override) return override.preset === "off" ? NONE : { state: "override", color: resolveSlotColor(override) };
-  if (isImageHashHintActive(hashHint, theme)) {
+  if (isImageHashHintActive(hashHint, theme, params.invertEffective)) {
     return hashHint === "neutral-light-gray" ? { state: "override", color: NEUTRAL_LIGHT_GRAY_HEX } : NONE;
   }
   const slot = settings[theme];
@@ -1062,8 +1076,71 @@ var CONTENT = `${EDIT_VIEW} .cm-content, .markdown-preview-view.markdown-rendere
 var EXCLUDED2 = ".canvas-wrapper, .canvas-node, .canvas-embed, .mermaid, .block-language-dataviewjs, .block-language-dataview, .pdf-embed, .callout-icon, .metadata-container, .view-header, .embedded-backlinks";
 var ATTRIBUTE = "data-rl-img-bg";
 var COLOR = "--rl-img-bg-color";
+var PENDING = { analysisStatus: "pending", analysis: null };
+var BLOCKED = { analysisStatus: "cors-blocked", analysis: null };
+var MAX_LOCAL_DECODES = 4;
+var IMAGE_MIME = {
+  png: "image/png",
+  svg: "image/svg+xml",
+  webp: "image/webp",
+  gif: "image/gif",
+  avif: "image/avif",
+  ico: "image/x-icon",
+  bmp: "image/bmp",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  jfif: "image/jpeg"
+};
 function vaultIdentity(file, rawLinkOrSrc) {
-  return { key: `vault:${file.path}`, label: file.name, rawLinkOrSrc };
+  return { key: `vault:${file.path}`, label: file.name, rawLinkOrSrc, file };
+}
+function sampleImage(doc, source, width, height) {
+  const canvas = doc.defaultView?.createEl?.("canvas") ?? createEl("canvas");
+  const scale = Math.min(1, 96 / Math.max(width, height));
+  const w = canvas.width = Math.max(1, Math.round(width * scale));
+  const h = canvas.height = Math.max(1, Math.round(height * scale));
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas 2D unavailable");
+  ctx.drawImage(source, 0, 0, w, h);
+  return { analysisStatus: "analyzed", analysis: analyzeRgbaPixels(ctx.getImageData(0, 0, w, h).data, w, h) };
+}
+async function sampleLocalBlob(doc, blob, task) {
+  const win = doc.defaultView;
+  if (!win) return BLOCKED;
+  if (blob.type !== "image/svg+xml" && win.createImageBitmap) {
+    let bitmap;
+    try {
+      bitmap = await win.createImageBitmap(blob);
+    } catch {
+    }
+    if (bitmap) {
+      try {
+        if (!task.images.size) return BLOCKED;
+        return sampleImage(doc, bitmap, bitmap.width || task.width, bitmap.height || task.height);
+      } finally {
+        bitmap.close();
+      }
+    }
+  }
+  if (!task.images.size) return BLOCKED;
+  const url = win.URL.createObjectURL(blob);
+  try {
+    const decoded = new win.Image();
+    if (decoded.decode) {
+      decoded.src = url;
+      await decoded.decode();
+    } else {
+      await new Promise((resolve, reject) => {
+        decoded.onload = () => resolve();
+        decoded.onerror = reject;
+        decoded.src = url;
+      });
+    }
+    if (!task.images.size) return BLOCKED;
+    return sampleImage(doc, decoded, decoded.naturalWidth || task.width, decoded.naturalHeight || task.height);
+  } finally {
+    win.URL.revokeObjectURL(url);
+  }
 }
 function themeOf(doc) {
   return doc.body.classList.contains("theme-dark") ? "dark" : "light";
@@ -1075,10 +1152,19 @@ var ImageBackgroundController = class {
     this.requestMeasure = requestMeasure;
     this.observers = /* @__PURE__ */ new Map();
     this.cache = /* @__PURE__ */ new Map();
+    this.pending = /* @__PURE__ */ new Map();
+    this.queue = /* @__PURE__ */ new Set();
+    this.inspections = /* @__PURE__ */ new Map();
+    this.activeDecodes = 0;
+    this.generation = 0;
     this.measureFrames = /* @__PURE__ */ new Map();
+    this.lightboxFrames = /* @__PURE__ */ new Map();
     this.onLoad = (event) => {
       const target = event.target;
-      if (this.isManagedImage(target)) this.update(target);
+      if (this.isManagedImage(target)) {
+        this.update(target);
+        this.notifyInspection(target);
+      }
     };
   }
   isEligibleNoteImage(element) {
@@ -1118,10 +1204,11 @@ var ImageBackgroundController = class {
   }
   resolveRecord(img, lightbox) {
     const src = img.currentSrc || img.src;
-    const embedHint = lightbox ? null : parseImageHashHint(img.closest(".internal-embed")?.getAttribute("src"));
+    const link = lightbox || /^https?:\/\//i.test(src) ? null : img.closest(".internal-embed.image-embed")?.getAttribute("src");
+    const embedHint = parseImageHashHint(link);
     const hashHint = embedHint ?? parseImageHashHint(img.getAttribute("src")) ?? parseImageHashHint(img.src) ?? parseImageHashHint(src);
     if (!lightbox) {
-      const identity2 = this.resolveNoteIdentity(img);
+      const identity2 = link ? this.resolveNoteIdentity(img, link) : this.resolveSourceIdentity(src);
       return identity2 ? { identity: identity2, hashHint } : null;
     }
     const resource = cacheKeyForImageUrl(src);
@@ -1142,52 +1229,113 @@ var ImageBackgroundController = class {
     const identity = this.resolveSourceIdentity(src);
     return identity ? { identity, hashHint } : null;
   }
-  resolveNoteIdentity(img) {
-    const link = img.closest(".internal-embed[src]")?.getAttribute("src");
-    if (link) {
-      const path = link.split("#", 1)[0];
-      if (!path) return null;
-      const file = this.app.metadataCache.getFirstLinkpathDest(path, this.sourcePath(img));
-      return file ? vaultIdentity(file, link) : { key: `vault-link:${path}`, label: path.split("/").pop() || path, rawLinkOrSrc: link };
-    }
-    return this.resolveSourceIdentity(img.src);
+  resolveNoteIdentity(img, link) {
+    const path = link.split("#", 1)[0];
+    if (!path) return null;
+    const file = this.app.metadataCache.getFirstLinkpathDest(path, this.sourcePath(img));
+    return file ? vaultIdentity(file, link) : {
+      key: `vault-link:${path}`,
+      label: path.split("/").pop() || path,
+      rawLinkOrSrc: link,
+      file: null
+    };
   }
   resolveSourceIdentity(src) {
     if (!src) return null;
     const key = normalizeExternalImageUrl(src);
     if (key) {
       const url = new URL(src);
-      return { key, label: url.pathname.split("/").pop() || url.hostname, rawLinkOrSrc: src };
+      return { key, label: url.pathname.split("/").pop() || url.hostname, rawLinkOrSrc: src, file: null };
     }
-    if (/^data:/i.test(src)) return { key: hashDataUri(src), label: "data-image", rawLinkOrSrc: src };
+    if (/^data:/i.test(src)) return { key: hashDataUri(src), label: "data-image", rawLinkOrSrc: src, file: null };
     const path = matchVaultPathFromResourceUrl(src, this.app.vault.adapter.getResourcePath(""));
     const file = path && this.app.vault.getFileByPath(path);
     if (file) return vaultIdentity(file, src);
     const local = withoutSuffix(src);
-    return { key: `local:${local}`, label: local.split("/").pop() || local, rawLinkOrSrc: src };
+    return { key: `local:${local}`, label: local.split("/").pop() || local, rawLinkOrSrc: src, file: null };
   }
-  analyze(img) {
-    const { naturalWidth, naturalHeight } = img;
-    if (!img.complete || naturalWidth <= 0 || naturalHeight <= 0) return { analysisStatus: "pending", analysis: null };
-    const key = `${img.currentSrc || img.src}|${naturalWidth}x${naturalHeight}`;
-    const cached = this.cache.get(key);
-    if (cached) return cached;
-    let result;
-    try {
-      const canvas = img.ownerDocument.defaultView?.createEl?.("canvas") ?? createEl("canvas");
-      const scale = Math.min(1, 96 / Math.max(naturalWidth, naturalHeight));
-      const w = canvas.width = Math.max(1, Math.round(naturalWidth * scale));
-      const h = canvas.height = Math.max(1, Math.round(naturalHeight * scale));
-      const ctx = canvas.getContext("2d");
-      if (!ctx) throw new Error("Canvas 2D unavailable");
-      ctx.drawImage(img, 0, 0, w, h);
-      result = { analysisStatus: "analyzed", analysis: analyzeRgbaPixels(ctx.getImageData(0, 0, w, h).data, w, h) };
-    } catch {
-      result = { analysisStatus: "cors-blocked", analysis: null };
-    }
+  cacheMeasurement(key, result) {
     if (this.cache.size >= 500) this.cache.delete(this.cache.keys().next().value);
     this.cache.set(key, result);
+  }
+  analyze(img, file) {
+    const { naturalWidth: width, naturalHeight: height } = img;
+    if (!img.complete || width <= 0 || height <= 0) return PENDING;
+    const key = `${img.currentSrc || img.src}|${width}x${height}|${file?.stat?.mtime ?? ""}`;
+    const cached = this.cache.get(key);
+    if (cached) return cached;
+    const pending = this.pending.get(key);
+    if (pending) {
+      pending.images.add(img);
+      return PENDING;
+    }
+    let result;
+    try {
+      result = sampleImage(img.ownerDocument, img, width, height);
+    } catch {
+      if (file && isOpaqueOnlyImageUrl(file.path)) {
+        result = { analysisStatus: "analyzed", analysis: OPAQUE_ANALYSIS };
+      } else if (file && typeof this.app.vault?.readBinary === "function") {
+        const task = { key, file, width, height, images: /* @__PURE__ */ new Set([img]) };
+        this.pending.set(key, task);
+        this.queue.add(task);
+        this.drainQueue();
+        return PENDING;
+      } else {
+        result = BLOCKED;
+      }
+    }
+    this.cacheMeasurement(key, result);
     return result;
+  }
+  drainQueue() {
+    while (this.activeDecodes < MAX_LOCAL_DECODES && this.queue.size) {
+      const task = this.queue.values().next().value;
+      this.queue.delete(task);
+      this.activeDecodes++;
+      void this.analyzeLocal(task, this.generation);
+    }
+  }
+  async readLocal(task) {
+    const bytes = await this.app.vault.readBinary(task.file);
+    const doc = task.images.values().next().value?.ownerDocument;
+    if (!doc) return BLOCKED;
+    const type = IMAGE_MIME[task.file.extension.toLowerCase()] ?? "application/octet-stream";
+    return sampleLocalBlob(doc, new Blob([bytes], { type }), task);
+  }
+  async analyzeLocal(task, generation) {
+    let result;
+    try {
+      result = await this.readLocal(task);
+    } catch {
+      result = BLOCKED;
+    } finally {
+      if (generation === this.generation) {
+        this.activeDecodes--;
+        this.drainQueue();
+      }
+    }
+    if (generation !== this.generation || this.pending.get(task.key) !== task) return;
+    this.pending.delete(task.key);
+    this.cacheMeasurement(task.key, result);
+    for (const img of task.images) {
+      if (!img.isConnected || !this.observers.has(img.ownerDocument)) continue;
+      this.update(img);
+      this.notifyInspection(img);
+    }
+  }
+  hasEffectiveInversion(img) {
+    const win = img.ownerDocument?.defaultView;
+    if (!win?.getComputedStyle) return false;
+    const boundary = img.closest(".internal-embed.image-embed") ?? img.closest(".lightbox .media-wrapper");
+    let inverted = false;
+    let element = img;
+    for (let depth = 0; element && depth <= 4; depth++) {
+      if (hasEffectiveInvertFilter(win.getComputedStyle(element).filter)) inverted = !inverted;
+      if (!boundary || element === boundary) break;
+      element = element.parentElement;
+    }
+    return inverted;
   }
   imageContext(img) {
     if (!this.isManagedImage(img)) return null;
@@ -1199,6 +1347,7 @@ var ImageBackgroundController = class {
     const mode = lightbox ? this.lightboxMode(img.ownerDocument, settings) : img.closest(EDIT_VIEW) ? "edit" : "read";
     const theme = themeOf(img.ownerDocument);
     const override = settings.imageBackgroundOverrides[identity.key] ?? null;
+    const invertEffective = theme === "dark" && hashHint === "invert-dark" && this.hasEffectiveInversion(img);
     return {
       mode,
       identity,
@@ -1207,16 +1356,17 @@ var ImageBackgroundController = class {
       settings: settings[mode].imageBackground,
       override,
       hashHint,
+      invertEffective,
       rawSrc: identity.rawLinkOrSrc
     };
   }
-  inspectImage(img) {
+  inspectImage(img, onReady) {
     const context = this.imageContext(img);
     if (!context) return null;
-    const { identity, mode, theme, override, hashHint } = context;
-    const measurement = this.analyze(img);
+    const { identity, mode, theme, override, hashHint, invertEffective } = context;
+    const measurement = this.analyze(img, identity.file);
     const effective = resolveEffectiveImageBackground({ ...context, ...measurement });
-    return {
+    const info = {
       key: identity.key,
       label: identity.label,
       previewSrc: img.currentSrc || img.src,
@@ -1224,17 +1374,36 @@ var ImageBackgroundController = class {
       theme,
       override,
       hashHint,
+      invertEffective,
       ...measurement,
       effective
     };
+    if (onReady && measurement.analysisStatus === "pending") {
+      const listeners = this.inspections.get(img) ?? /* @__PURE__ */ new Set();
+      this.inspections.set(img, listeners);
+      listeners.add(onReady);
+      info.cancelPending = () => {
+        listeners.delete(onReady);
+        if (!listeners.size && this.inspections.get(img) === listeners) this.inspections.delete(img);
+      };
+    }
+    return info;
+  }
+  notifyInspection(img) {
+    const listeners = this.inspections.get(img);
+    if (!listeners) return;
+    const info = this.inspectImage(img);
+    if (info?.analysisStatus === "pending") return;
+    this.inspections.delete(img);
+    if (info) for (const listener of listeners) listener(info);
   }
   update(img) {
     const context = this.imageContext(img);
     let effective = NONE;
     if (context?.moduleEnabled) {
-      const { override, hashHint, settings, theme } = context;
-      const detect = !override && settings.enabled && settings[theme].preset !== "off" && !isImageHashHintActive(hashHint, theme);
-      effective = resolveEffectiveImageBackground(detect ? { ...context, ...this.analyze(img) } : { ...context, analysisStatus: "pending" });
+      const { override, hashHint, settings, theme, invertEffective } = context;
+      const detect = !override && settings.enabled && settings[theme].preset !== "off" && !isImageHashHintActive(hashHint, theme, invertEffective);
+      effective = resolveEffectiveImageBackground(detect ? { ...context, ...this.analyze(img, context.identity.file) } : { ...context, analysisStatus: "pending" });
     }
     const state = effective.state === "none" || !effective.color ? null : effective.state;
     if (img.getAttribute(ATTRIBUTE) === state && img.style.getPropertyValue(COLOR) === (effective.color ?? "")) return;
@@ -1265,14 +1434,32 @@ var ImageBackgroundController = class {
     }
     for (const img of doc.querySelectorAll("img")) this.update(img);
   }
+  scheduleLightboxUpdate(doc, img) {
+    const pending = this.lightboxFrames.get(doc);
+    if (pending) {
+      pending.images.add(img);
+      return;
+    }
+    const win = doc.defaultView;
+    if (!win?.requestAnimationFrame) return;
+    const images = /* @__PURE__ */ new Set([img]);
+    const id = win.requestAnimationFrame(() => {
+      this.lightboxFrames.delete(doc);
+      for (const image of images) {
+        if (image.isConnected && image.ownerDocument === doc && this.isEligibleLightboxImage(image)) this.update(image);
+      }
+    });
+    this.lightboxFrames.set(doc, { win, id, images });
+  }
   attachDocument(doc) {
     if (this.observers.has(doc)) return;
     let theme = themeOf(doc);
     const observer = new MutationObserver((records) => {
-      if (theme !== themeOf(doc)) {
-        theme = themeOf(doc);
+      const currentTheme = themeOf(doc);
+      const themeChanged = theme !== currentTheme;
+      if (themeChanged) {
+        theme = currentTheme;
         this.refresh(doc);
-        return;
       }
       const images = /* @__PURE__ */ new Set();
       const collect = (node) => {
@@ -1283,10 +1470,14 @@ var ImageBackgroundController = class {
       };
       for (const record of records) {
         const target = record.target;
-        if (target.matches("img, .internal-embed, .lightbox, .lightbox .media-wrapper")) collect(target);
+        if (target.matches("img, .internal-embed, .image-wrapper") || target.closest(".lightbox")) collect(target);
         for (const node of record.addedNodes) collect(node);
       }
-      for (const img of images) if (img.isConnected) this.update(img);
+      for (const img of images) {
+        if (!img.isConnected) continue;
+        if (!themeChanged) this.update(img);
+        if (img.closest(".lightbox")) this.scheduleLightboxUpdate(doc, img);
+      }
     });
     observer.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["src", "class"] });
     this.observers.set(doc, observer);
@@ -1304,8 +1495,32 @@ var ImageBackgroundController = class {
     for (const frame of this.measureFrames.values()) frame.win.cancelAnimationFrame(frame.id);
     this.measureFrames.clear();
   }
+  cancelLightboxFrames(doc) {
+    if (doc) {
+      const frame = this.lightboxFrames.get(doc);
+      if (!frame) return;
+      frame.win.cancelAnimationFrame(frame.id);
+      this.lightboxFrames.delete(doc);
+      return;
+    }
+    for (const frame of this.lightboxFrames.values()) frame.win.cancelAnimationFrame(frame.id);
+    this.lightboxFrames.clear();
+  }
   detachDocument(doc) {
+    for (const img of this.inspections.keys()) {
+      if (img.ownerDocument === doc) this.inspections.delete(img);
+    }
+    for (const task of this.pending.values()) {
+      for (const img of task.images) {
+        if (img.ownerDocument === doc) task.images.delete(img);
+      }
+      if (!task.images.size) {
+        this.queue.delete(task);
+        this.pending.delete(task.key);
+      }
+    }
     this.cancelMeasure(doc);
+    this.cancelLightboxFrames(doc);
     this.observers.get(doc)?.disconnect();
     this.observers.delete(doc);
     doc.removeEventListener("load", this.onLoad, true);
@@ -1315,8 +1530,15 @@ var ImageBackgroundController = class {
     }
   }
   stop() {
+    this.generation++;
+    this.queue.clear();
+    for (const task of this.pending.values()) task.images.clear();
+    this.pending.clear();
+    this.inspections.clear();
+    this.activeDecodes = 0;
     for (const doc of this.observers.keys()) this.detachDocument(doc);
     this.cancelMeasure();
+    this.cancelLightboxFrames();
     this.cache.clear();
   }
 };
@@ -2823,7 +3045,7 @@ function attachModalKeyboardAvoidance({
 function resolveImageBackgroundStatusKey(info, moduleEnabled, bgSettings) {
   if (!moduleEnabled) return "imageBg.statusDisabled";
   if (info.override !== null) return "imageBg.statusOverride";
-  if (isImageHashHintActive(info.hashHint, info.theme)) {
+  if (isImageHashHintActive(info.hashHint, info.theme, info.invertEffective)) {
     return info.hashHint === "invert-dark" ? "imageBg.statusInvert" : "imageBg.statusHashHint";
   }
   if (!bgSettings.enabled || bgSettings[info.theme].preset === "off") return "imageBg.statusDisabled";
@@ -2842,11 +3064,19 @@ var ImageBackgroundOverrideModal = class extends import_obsidian2.Modal {
     this.img = img;
   }
   onOpen() {
-    const info = this.plugin.inspectImageBackground(this.img);
-    if (!info) {
+    const initial = this.plugin.inspectImageBackground(this.img, (ready) => {
+      this.cancelPending = void 0;
+      if (ready.key !== info.key) return;
+      info = ready;
+      updateStatus();
+      updatePreview();
+    });
+    if (!initial) {
       this.close();
       return;
     }
+    let info = initial;
+    this.cancelPending = info.cancelPending;
     const t = getTranslator(this.plugin.settings.language);
     this.modalEl.addClass("rl-image-bg-modal");
     this.setTitle(t("imageBg.modalTitle"));
@@ -2861,11 +3091,12 @@ var ImageBackgroundOverrideModal = class extends import_obsidian2.Modal {
       cls: "rl-image-bg-preview-img",
       attr: { src: info.previewSrc, alt: info.label }
     });
-    const bgSettings = this.plugin.getImageBackground(info.mode);
-    const statusText = t(
-      resolveImageBackgroundStatusKey(info, this.plugin.settings[info.mode].modules.images, bgSettings)
-    );
-    previewSection.createDiv({ cls: "rl-image-bg-status", text: statusText });
+    const status = previewSection.createDiv({ cls: "rl-image-bg-status" });
+    const updateStatus = () => {
+      const bgSettings = this.plugin.getImageBackground(info.mode);
+      status.setText(t(resolveImageBackgroundStatusKey(info, this.plugin.settings[info.mode].modules.images, bgSettings)));
+    };
+    updateStatus();
     const updatePreview = () => {
       const effective = selectedPreset === "auto" ? resolveEffectiveImageBackground({
         theme: info.theme,
@@ -2873,6 +3104,7 @@ var ImageBackgroundOverrideModal = class extends import_obsidian2.Modal {
         settings: this.plugin.getImageBackground(info.mode),
         override: null,
         hashHint: info.hashHint,
+        invertEffective: info.invertEffective,
         analysisStatus: info.analysisStatus,
         analysis: info.analysis,
         rawSrc: info.previewSrc
@@ -2978,6 +3210,8 @@ var ImageBackgroundOverrideModal = class extends import_obsidian2.Modal {
     });
   }
   onClose() {
+    this.cancelPending?.();
+    this.cancelPending = void 0;
     this.detachKeyboardAvoidance?.();
     this.detachKeyboardAvoidance = void 0;
     this.contentEl.empty();
@@ -5850,6 +6084,20 @@ function audioKind(url) {
 function classifyUrl(url) {
   return audioKind(url) ?? (isVideoUrl(url) ? "video" : null);
 }
+function frameSource(host) {
+  if (host.tagName === "WEBVIEW") return null;
+  if (host.tagName === "IFRAME" || !host.classList?.contains("webview-frame")) return host;
+  let guest = null;
+  for (const child of host.children ?? []) {
+    if (child.tagName !== "WEBVIEW") continue;
+    if (guest) return null;
+    guest = child;
+  }
+  return guest;
+}
+function frameDimension(host, key) {
+  return host.style?.getPropertyValue?.(`--frame-${key}`)?.trim() || null;
+}
 function positiveLength(raw, pattern) {
   const value = raw?.trim().toLowerCase();
   if (!value || !pattern.test(value)) return null;
@@ -5865,15 +6113,20 @@ function hasCustomAuthorCap(iframe, parsed = readIframeAuthorMaxWidth(iframe)) {
   return parsed === null && raw !== "" && raw.toLowerCase() !== "none";
 }
 function readIframeOriginalWidth(iframe) {
-  return positiveLength(iframe.style.width, /^(?:\d*\.)?\d+px$/) ?? positiveLength(iframe.getAttribute("width"), NUMERIC_DIMENSION);
+  return positiveLength(iframe.style.width, /^(?:\d*\.)?\d+px$/) ?? positiveLength(iframe.getAttribute("width"), NUMERIC_DIMENSION) ?? positiveLength(frameDimension(iframe, "width"), NUMERIC_DIMENSION);
 }
 function resolveBandcampKind(iframe) {
-  const width = iframe.style.width || iframe.getAttribute("width");
+  const width = iframe.style.width || iframe.getAttribute("width") || frameDimension(iframe, "width");
   return positiveLength(width, /^(?:\d*\.)?\d+%$/) ? "responsive-audio" : "fixed-audio";
 }
 function readIframeAspectRatio(iframe) {
-  const rawWidth = iframe.getAttribute("width")?.trim();
-  const rawHeight = iframe.getAttribute("height")?.trim();
+  let rawWidth = iframe.getAttribute("width")?.trim();
+  let rawHeight = iframe.getAttribute("height")?.trim();
+  if (!rawWidth || !rawHeight) {
+    const host = iframe;
+    rawWidth = frameDimension(host, "width") ?? void 0;
+    rawHeight = frameDimension(host, "height") ?? void 0;
+  }
   if (!rawWidth || !rawHeight || !NUMERIC_DIMENSION.test(rawWidth) || !NUMERIC_DIMENSION.test(rawHeight)) {
     return null;
   }
@@ -5888,21 +6141,23 @@ function readIframeAspectRatio(iframe) {
   }
   return `${width} / ${height}`;
 }
-var TARGETS = `iframe, audio, .audio-embed, [${AUDIO}], [${WRAPPER}]`;
+var FRAME_HOST = "iframe, .webview-frame:not(webview)";
+var FRAME_TARGETS = `${FRAME_HOST}, [${VIDEO_EMBED_ATTRIBUTE}], [${KIND}]`;
+var TARGETS = `${FRAME_TARGETS}, audio, .audio-embed, [${AUDIO}], [${WRAPPER}]`;
 var BLOCKS = ".cm-line, .cm-html-embed, .el-p, .el-iframe, .el-audio, .el-div, .audio-embed, .callout-content > p";
 var MULTI_BLOCK = ".cm-content, .callout-content";
 var EDIT_LINE = ".cm-content > .cm-line:not(.HyperMD-header, .HyperMD-list-line, .HyperMD-quote, .HyperMD-codeblock)";
 var INLINE_HTML = `${EDIT_LINE} > .cm-html-embed`;
 var EXCLUDED_CLASSES = new Set(EXCLUDED4.split(", ").filter((selector) => selector.startsWith(".")).map((selector) => selector.slice(1)));
 var HIDDEN = '[hidden], [aria-hidden="true"]';
-var MEDIA_WRAPPER = ".cm-html-embed > div, .el-div > div";
+var MEDIA_WRAPPER = ".cm-html-embed > div:not(.webview-frame), .el-div > div:not(.webview-frame)";
 var BLOCK_HTML = ".cm-content > div.cm-html-embed.cm-embed-block";
 var ACTION_CLASS = /(?:^|\s)(?:embed-actions|embed-action|edit-block-button|clickable-icon)(?:\s|$)/;
 function ignorableNode(node) {
   return node.nodeType === Node.COMMENT_NODE || node.nodeType === Node.TEXT_NODE && !node.textContent?.trim();
 }
 function isIconOnlyControl(button) {
-  if (button.matches("iframe, audio, video, img, p")) return false;
+  if (button.matches("iframe, webview, .webview-frame, audio, video, img, p")) return false;
   for (const node of button.childNodes) {
     if (ignorableNode(node)) continue;
     if (node.nodeType !== Node.ELEMENT_NODE || node.tagName.toLowerCase() !== "svg") return false;
@@ -5939,17 +6194,20 @@ function plainWrapper(element) {
   return style.display === "block" && style.position === "static";
 }
 var ZERO_SIZE = /^(?:0+(?:\.0+)?|\.0+)(?:[a-z]+|%)?$/i;
-function visiblePlayer(element) {
-  if (element.matches(HIDDEN) || element.style.display === "none") return false;
+function explicitlyHidden(element) {
+  if (element.matches(HIDDEN) || element.style.display === "none" || element.style.visibility === "hidden") return true;
   for (const key of ["width", "height"]) {
-    if (ZERO_SIZE.test(element.style[key]) || ZERO_SIZE.test(element.getAttribute(key)?.trim() ?? "")) return false;
+    if (ZERO_SIZE.test(element.style[key]) || ZERO_SIZE.test(element.getAttribute(key)?.trim() ?? "")) return true;
   }
+  return false;
+}
+function visiblePlayer(element) {
+  if (explicitlyHidden(element) || ZERO_SIZE.test(frameDimension(element, "width") ?? "") || ZERO_SIZE.test(frameDimension(element, "height") ?? "")) return false;
   const collapsed = element.closest(".callout.is-collapsed");
   const hidden = element.parentElement?.closest(HIDDEN);
   if (hidden && !(collapsed && collapsed.contains(hidden))) return false;
   const style = getComputedStyle(element);
   if (style.position === "absolute" || style.position === "fixed" || style.cssFloat !== "none") return false;
-  if (element.style.visibility === "hidden") return false;
   return !!collapsed || style.display !== "none" && style.visibility !== "hidden";
 }
 function ordinaryLayout(element) {
@@ -5961,24 +6219,24 @@ function independentInlineHtml(html, child) {
 }
 function mediaWrapper(wrapper, frame, edit) {
   const html = wrapper.parentElement;
-  if (!html || !wrapper.matches("div") || !onlyContent(wrapper, frame, false)) return false;
+  if (!html || !wrapper.matches("div") || wrapper.classList.contains("webview-frame") || !onlyContent(wrapper, frame, false)) return false;
   const standalone = html.matches(edit ? ".cm-content > .cm-html-embed" : ".markdown-preview-section > .el-div");
   return (standalone ? onlyContent(html, wrapper, false) : edit && independentInlineHtml(html, wrapper)) && plainWrapper(wrapper);
 }
-function supportedSlot(element, kind, iframe) {
+function supportedSlot(element, kind, isFrame) {
   const parent = element.parentElement;
   if (!parent) return false;
   const edit = element.closest(NOTE_VIEWS)?.matches(EDIT_VIEW2) === true;
   const outer = parent.parentElement;
   if (parent.matches(MEDIA_WRAPPER)) {
-    if (kind === "generic" || !iframe && !element.matches("audio[controls]")) return false;
+    if (kind === "generic" || !isFrame && !element.matches("audio[controls]")) return false;
     if (!mediaWrapper(parent, element, edit)) return false;
   } else if (edit && parent.matches(".cm-line > .cm-html-embed")) {
     return independentInlineHtml(parent, element) && visiblePlayer(element);
   } else if (edit && parent.matches("p") && outer?.matches(".cm-line > .cm-html-embed")) {
     if (!onlyContent(parent, element, false) || !independentInlineHtml(outer, parent)) return false;
   } else {
-    const slot = edit ? `.cm-content, ${EDIT_LINE}, .cm-content > .cm-html-embed, .cm-content > .cm-html-embed > p` : iframe ? ".markdown-preview-section > .el-p > p, .markdown-preview-section > .el-iframe" : ".markdown-preview-section > .el-p > p, .markdown-preview-section > .el-audio";
+    const slot = edit ? `.cm-content, ${EDIT_LINE}, .cm-content > .cm-html-embed, .cm-content > .cm-html-embed > p` : isFrame ? ".markdown-preview-section > .el-p > p, .markdown-preview-section > .el-iframe" : ".markdown-preview-section > .el-p > p, .markdown-preview-section > .el-audio";
     if (!parent.matches(slot) && !parent.matches(".callout-content, .callout-content > p")) return false;
     if (parent.matches(MULTI_BLOCK)) {
       for (const node of parent.childNodes) {
@@ -5988,21 +6246,30 @@ function supportedSlot(element, kind, iframe) {
   }
   return visiblePlayer(element) && ordinaryLayout(parent);
 }
-function classifyIframeSource(iframe) {
-  if (iframe.getAttribute("srcdoc") !== null) return null;
-  const url = parseSource(iframe.getAttribute("src") ?? "");
+function classifyFrame(host, source) {
+  if (source === host && source.getAttribute("srcdoc") !== null) return null;
+  const url = parseSource(source.getAttribute("src") ?? "");
   if (!url) return null;
   const kind = classifyUrl(url) ?? "generic";
   if (kind === "fixed-audio" && (url.hostname === "bandcamp.com" || url.hostname === "www.bandcamp.com")) {
-    return resolveBandcampKind(iframe);
+    return resolveBandcampKind(host);
   }
   return kind;
 }
-function iframeKind(iframe) {
-  const kind = classifyIframeSource(iframe);
+function frameKind(host) {
+  const source = frameSource(host);
+  if (!source) return null;
+  const kind = classifyFrame(host, source);
   if (!kind) return null;
-  if (kind === "video") return visiblePlayer(iframe) ? kind : null;
-  return supportedSlot(iframe, kind, true) ? kind : null;
+  if (source !== host) {
+    if (explicitlyHidden(source)) return null;
+    if (!host.closest(".callout.is-collapsed")) {
+      const style = getComputedStyle(source);
+      if (style.display === "none" || style.visibility === "hidden") return null;
+    }
+  }
+  if (kind === "video") return visiblePlayer(host) ? kind : null;
+  return supportedSlot(host, kind, true) ? kind : null;
 }
 function nativePlayer(element) {
   const wrapped = element.matches(".audio-embed");
@@ -6057,6 +6324,10 @@ var VideoEmbedClassifier = class {
       for (const record of records) {
         const target = record.type === "characterData" ? record.target.parentElement : record.target;
         if (!target) continue;
+        if (target.tagName === "WEBVIEW" && target.parentElement?.classList.contains("webview-frame")) {
+          targets.add(target.parentElement);
+        }
+        if (record.type === "childList" && target.classList.contains("webview-frame")) targets.add(target);
         if (record.attributeName === "class") {
           if (!target.closest(NOTE_VIEWS)) continue;
           const host = target.parentElement?.closest(".cm-html-embed");
@@ -6086,7 +6357,7 @@ var VideoEmbedClassifier = class {
           }
         }
         if (target.matches(MULTI_BLOCK)) {
-          for (const child of target.querySelectorAll(":scope > :is(iframe, audio, .audio-embed)")) targets.add(child);
+          for (const child of target.querySelectorAll(`:scope > :is(${FRAME_HOST}, audio, .audio-embed)`)) targets.add(child);
         } else {
           const block = target.closest(BLOCKS);
           if (block && (record.type !== "characterData" || block.querySelector(TARGETS))) blocks.add(block);
@@ -6121,18 +6392,19 @@ var VideoEmbedClassifier = class {
       const view = element.isConnected && element.closest(NOTE_VIEWS);
       const eligible = view && !element.closest(EXCLUDED4);
       let changed = false;
-      if (element.tagName === "IFRAME") {
-        const kind = eligible ? iframeKind(element) : null;
+      const frame = element.matches(FRAME_TARGETS);
+      if (frame) {
+        const kind = eligible && element.matches(FRAME_HOST) ? frameKind(element) : null;
         changed = markFrame(element, kind);
       } else if (element.matches(`audio, .audio-embed, [${AUDIO}]`)) {
         changed = attribute(element, AUDIO, eligible && nativePlayer(element) ? "" : null);
       }
       const parent = element.parentElement;
-      if (parent?.matches(MEDIA_WRAPPER) && element.matches("iframe, audio")) wrappers.add(parent);
+      if ((frame || element.tagName === "AUDIO") && parent?.matches(MEDIA_WRAPPER)) wrappers.add(parent);
       if (changed && view && view.matches(EDIT_VIEW2)) measure = true;
     }
     for (const wrapper of wrappers) {
-      const mediaNode = wrapper.querySelector(`:scope > iframe[${VIDEO_EMBED_ATTRIBUTE}], :scope > iframe[${KIND}]:not([${KIND}="generic"]), :scope > audio[${AUDIO}]`);
+      const mediaNode = wrapper.querySelector(`:scope > :is(${FRAME_HOST}):is([${VIDEO_EMBED_ATTRIBUTE}], [${KIND}]:not([${KIND}="generic"])), :scope > audio[${AUDIO}]`);
       const active = mediaNode && mediaWrapper(wrapper, mediaNode, !!wrapper.closest(EDIT_VIEW2));
       if (attribute(wrapper, WRAPPER, active ? "media" : null) && wrapper.closest(EDIT_VIEW2)) measure = true;
     }
@@ -6167,7 +6439,7 @@ var VideoEmbedClassifier = class {
     observer.disconnect();
     this.observers.delete(doc);
     for (const element of doc.querySelectorAll(TARGETS)) {
-      if (element.tagName === "IFRAME") markFrame(element, null);
+      if (element.matches(FRAME_TARGETS)) markFrame(element, null);
       attribute(element, AUDIO, null);
       attribute(element, WRAPPER, null);
     }
@@ -6241,7 +6513,10 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
       const doc = leaf.view?.containerEl?.ownerDocument;
       if (doc?.body) this.attachDocument(doc);
     });
-    this.registerEvent(this.app.workspace.on("css-change", () => this.imageBackgrounds.refresh()));
+    const refreshImages = () => this.imageBackgrounds.refresh();
+    this.registerEvent(this.app.workspace.on("css-change", refreshImages));
+    this.registerEvent(this.app.workspace.on("active-leaf-change", refreshImages));
+    this.registerEvent(this.app.workspace.on("layout-change", refreshImages));
     this.registerEvent(this.app.workspace.on("window-open", (_win, win) => this.attachDocument(win.document)));
     this.registerEvent(this.app.workspace.on("window-close", (_win, win) => this.detachDocument(win.document)));
     this.registerEvent(this.app.vault.on("rename", (file, oldPath) => this.moveOverrides(oldPath, file.path)));
@@ -6353,8 +6628,8 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
     }
     this.applyAndScheduleSave("images");
   }
-  inspectImageBackground(img) {
-    return this.imageBackgrounds.inspectImage(img);
+  inspectImageBackground(img, onReady) {
+    return this.imageBackgrounds.inspectImage(img, onReady);
   }
   isEligibleNoteImage(element) {
     return this.imageBackgrounds.isEligibleNoteImage(element);

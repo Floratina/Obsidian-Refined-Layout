@@ -35,8 +35,9 @@ function textLineElement(view: EditorView, line: Line, excluded: string): HTMLEl
   return dom;
 }
 
-const MEDIA = 'iframe[data-rl-video-embed], video, iframe[data-rl-embed-kind="responsive-audio"], iframe[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed], .audio-embed[data-rl-audio-embed]';
-const GENERIC = 'iframe[data-rl-embed-kind="generic"]';
+const FRAME = ":is(iframe, .webview-frame)";
+const MEDIA = `${FRAME}[data-rl-video-embed], video, ${FRAME}[data-rl-embed-kind="responsive-audio"], ${FRAME}[data-rl-embed-kind="fixed-audio"], audio[data-rl-audio-embed], .audio-embed[data-rl-audio-embed]`;
+const GENERIC = `${FRAME}[data-rl-embed-kind="generic"]`;
 
 function followsHeadingBlank(next: Element | null, classes: DOMTokenList): boolean {
   if (!next) return false;

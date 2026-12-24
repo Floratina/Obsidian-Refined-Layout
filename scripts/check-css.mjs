@@ -249,6 +249,22 @@ for (const variable of requiredVideoVariables) {
   }
 }
 
+const requiredEmbedAndImageRules = [
+  ":is(iframe, :where(.webview-frame))[data-rl-video-embed]",
+  ':is(iframe, :where(.webview-frame))[data-rl-embed-kind="responsive-audio"]',
+  ':is(iframe, :where(.webview-frame))[data-rl-embed-kind="fixed-audio"]',
+  ':is(iframe, :where(.webview-frame))[data-rl-embed-kind="generic"]',
+  ".webview-frame:is([data-rl-video-embed]",
+  ".markdown-preview-section > .el-p > p > .image-embed:",
+  ".markdown-preview-section > .el-p > p > .image-embed img[src]:",
+  "+ .el-p:has(> p > :is(img[src], .image-embed)):",
+];
+for (const rule of requiredEmbedAndImageRules) {
+  if (!css.includes(rule)) {
+    failures.push(`缺少桌面端 WebView 宿主或阅读模式本地图片排版规则：${rule}`);
+  }
+}
+
 const requiredMermaidRules = [
   ".rl-mermaid-portrait",
   "--rl-edit-mermaid-portrait-max-width-pct",

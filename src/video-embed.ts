@@ -236,6 +236,25 @@ export function classifyKnownIframeSrc(rawSrc: string): KnownKind | null {
 
 type WidthSource = Pick<HTMLElement, "getAttribute" | "style">;
 
+type FrameInput = WidthSource & Partial<Pick<HTMLElement, "tagName" | "classList" | "children">>;
+
+// Obsidian keeps the author's dimensions on the host, but the URL on its guest.
+function frameSource<T extends FrameInput>(host: T): T | HTMLElement | null {
+  if (host.tagName === "WEBVIEW") return null;
+  if (host.tagName === "IFRAME" || !host.classList?.contains("webview-frame")) return host;
+  let guest: HTMLElement | null = null;
+  for (const child of host.children ?? []) {
+    if (child.tagName !== "WEBVIEW") continue;
+    if (guest) return null;
+    guest = child as HTMLElement;
+  }
+  return guest;
+}
+
+function frameDimension(host: Partial<Pick<HTMLElement, "style">>, key: "width" | "height"): string | null {
+  return host.style?.getPropertyValue?.(`--frame-${key}`)?.trim() || null;
+}
+
 function positiveLength(raw: string | null, pattern: RegExp): string | null {
   const value = raw?.trim().toLowerCase();
   if (!value || !pattern.test(value)) return null;
@@ -255,17 +274,24 @@ export function hasCustomAuthorCap(iframe: Pick<HTMLElement, "style">, parsed = 
 
 export function readIframeOriginalWidth(iframe: WidthSource): string | null {
   return positiveLength(iframe.style.width, /^(?:\d*\.)?\d+px$/)
-    ?? positiveLength(iframe.getAttribute("width"), NUMERIC_DIMENSION);
+    ?? positiveLength(iframe.getAttribute("width"), NUMERIC_DIMENSION)
+    ?? positiveLength(frameDimension(iframe, "width"), NUMERIC_DIMENSION);
 }
 
 export function resolveBandcampKind(iframe: WidthSource): "responsive-audio" | "fixed-audio" {
-  const width = iframe.style.width || iframe.getAttribute("width");
+  const width = iframe.style.width || iframe.getAttribute("width") || frameDimension(iframe, "width");
   return positiveLength(width, /^(?:\d*\.)?\d+%$/) ? "responsive-audio" : "fixed-audio";
 }
 
 export function readIframeAspectRatio(iframe: Pick<Element, "getAttribute">): string | null {
-  const rawWidth = iframe.getAttribute("width")?.trim();
-  const rawHeight = iframe.getAttribute("height")?.trim();
+  let rawWidth = iframe.getAttribute("width")?.trim();
+  let rawHeight = iframe.getAttribute("height")?.trim();
+  if (!rawWidth || !rawHeight) {
+    // Keep both dimensions from the same source when attributes are incomplete.
+    const host: Pick<Element, "getAttribute"> & Partial<Pick<HTMLElement, "style">> = iframe;
+    rawWidth = frameDimension(host, "width") ?? undefined;
+    rawHeight = frameDimension(host, "height") ?? undefined;
+  }
   if (!rawWidth || !rawHeight || !NUMERIC_DIMENSION.test(rawWidth) || !NUMERIC_DIMENSION.test(rawHeight)) {
     return null;
   }
@@ -284,7 +310,9 @@ export function readIframeAspectRatio(iframe: Pick<Element, "getAttribute">): st
   return `${width} / ${height}`;
 }
 
-const TARGETS = `iframe, audio, .audio-embed, [${AUDIO}], [${WRAPPER}]`;
+const FRAME_HOST = "iframe, .webview-frame:not(webview)";
+const FRAME_TARGETS = `${FRAME_HOST}, [${VIDEO_EMBED_ATTRIBUTE}], [${KIND}]`;
+const TARGETS = `${FRAME_TARGETS}, audio, .audio-embed, [${AUDIO}], [${WRAPPER}]`;
 const BLOCKS = ".cm-line, .cm-html-embed, .el-p, .el-iframe, .el-audio, .el-div, .audio-embed, .callout-content > p";
 const MULTI_BLOCK = ".cm-content, .callout-content";
 const EDIT_LINE = ".cm-content > .cm-line:not(.HyperMD-header, .HyperMD-list-line, .HyperMD-quote, .HyperMD-codeblock)";
@@ -292,7 +320,7 @@ const INLINE_HTML = `${EDIT_LINE} > .cm-html-embed`;
 const EXCLUDED_CLASSES = new Set(EXCLUDED.split(", ").filter(selector => selector.startsWith(".")).map(selector => selector.slice(1)));
 const HIDDEN = '[hidden], [aria-hidden="true"]';
 
-const MEDIA_WRAPPER = ".cm-html-embed > div, .el-div > div";
+const MEDIA_WRAPPER = ".cm-html-embed > div:not(.webview-frame), .el-div > div:not(.webview-frame)";
 const BLOCK_HTML = ".cm-content > div.cm-html-embed.cm-embed-block";
 const ACTION_CLASS = /(?:^|\s)(?:embed-actions|embed-action|edit-block-button|clickable-icon)(?:\s|$)/;
 
@@ -301,7 +329,7 @@ function ignorableNode(node: Node): boolean {
 }
 
 function isIconOnlyControl(button: Element): boolean {
-  if (button.matches("iframe, audio, video, img, p")) return false;
+  if (button.matches("iframe, webview, .webview-frame, audio, video, img, p")) return false;
   for (const node of button.childNodes) {
     if (ignorableNode(node)) continue;
     if (node.nodeType !== Node.ELEMENT_NODE || (node as Element).tagName.toLowerCase() !== "svg") return false;
@@ -344,17 +372,22 @@ function plainWrapper(element: HTMLElement): boolean {
 
 const ZERO_SIZE = /^(?:0+(?:\.0+)?|\.0+)(?:[a-z]+|%)?$/i;
 
-function visiblePlayer(element: HTMLElement): boolean {
-  if (element.matches(HIDDEN) || element.style.display === "none") return false;
+function explicitlyHidden(element: HTMLElement): boolean {
+  if (element.matches(HIDDEN) || element.style.display === "none" || element.style.visibility === "hidden") return true;
   for (const key of ["width", "height"] as const) {
-    if (ZERO_SIZE.test(element.style[key]) || ZERO_SIZE.test(element.getAttribute(key)?.trim() ?? "")) return false;
+    if (ZERO_SIZE.test(element.style[key]) || ZERO_SIZE.test(element.getAttribute(key)?.trim() ?? "")) return true;
   }
+  return false;
+}
+
+function visiblePlayer(element: HTMLElement): boolean {
+  if (explicitlyHidden(element) || ZERO_SIZE.test(frameDimension(element, "width") ?? "")
+    || ZERO_SIZE.test(frameDimension(element, "height") ?? "")) return false;
   const collapsed = element.closest(".callout.is-collapsed");
   const hidden = element.parentElement?.closest(HIDDEN);
   if (hidden && !(collapsed && collapsed.contains(hidden))) return false;
   const style = getComputedStyle(element);
   if (style.position === "absolute" || style.position === "fixed" || style.cssFloat !== "none") return false;
-  if (element.style.visibility === "hidden") return false;
   return !!collapsed || (style.display !== "none" && style.visibility !== "hidden");
 }
 
@@ -371,20 +404,20 @@ function independentInlineHtml(html: HTMLElement, child: HTMLElement): boolean {
 
 function mediaWrapper(wrapper: HTMLElement, frame: HTMLElement, edit: boolean): boolean {
   const html = wrapper.parentElement;
-  if (!html || !wrapper.matches("div") || !onlyContent(wrapper, frame, false)) return false;
+  if (!html || !wrapper.matches("div") || wrapper.classList.contains("webview-frame") || !onlyContent(wrapper, frame, false)) return false;
   const standalone = html.matches(edit ? ".cm-content > .cm-html-embed" : ".markdown-preview-section > .el-div");
   return (standalone ? onlyContent(html, wrapper, false) : edit && independentInlineHtml(html, wrapper))
     && plainWrapper(wrapper);
 }
 
 // A CM line can have caret buffers on either side of the only visible widget.
-function supportedSlot(element: HTMLElement, kind: Exclude<EmbedKind, "video">, iframe: boolean): boolean {
+function supportedSlot(element: HTMLElement, kind: Exclude<EmbedKind, "video">, isFrame: boolean): boolean {
   const parent = element.parentElement;
   if (!parent) return false;
   const edit = element.closest(NOTE_VIEWS)?.matches(EDIT_VIEW) === true;
   const outer = parent.parentElement;
   if (parent.matches(MEDIA_WRAPPER)) {
-    if (kind === "generic" || (!iframe && !element.matches("audio[controls]"))) return false;
+    if (kind === "generic" || (!isFrame && !element.matches("audio[controls]"))) return false;
     if (!mediaWrapper(parent, element, edit)) return false;
   } else if (edit && parent.matches(".cm-line > .cm-html-embed")) {
     return independentInlineHtml(parent, element) && visiblePlayer(element);
@@ -393,7 +426,7 @@ function supportedSlot(element: HTMLElement, kind: Exclude<EmbedKind, "video">, 
   } else {
     const slot = edit
       ? `.cm-content, ${EDIT_LINE}, .cm-content > .cm-html-embed, .cm-content > .cm-html-embed > p`
-      : iframe ? ".markdown-preview-section > .el-p > p, .markdown-preview-section > .el-iframe"
+      : isFrame ? ".markdown-preview-section > .el-p > p, .markdown-preview-section > .el-iframe"
         : ".markdown-preview-section > .el-p > p, .markdown-preview-section > .el-audio";
     if (!parent.matches(slot) && !parent.matches(".callout-content, .callout-content > p")) return false;
     if (parent.matches(MULTI_BLOCK)) {
@@ -406,24 +439,39 @@ function supportedSlot(element: HTMLElement, kind: Exclude<EmbedKind, "video">, 
   return visiblePlayer(element) && ordinaryLayout(parent);
 }
 
-// srcdoc replaces the remote document even when the iframe also has a valid src.
-export function classifyIframeSource(iframe: WidthSource): EmbedKind | null {
-  if (iframe.getAttribute("srcdoc") !== null) return null;
-  const url = parseSource(iframe.getAttribute("src") ?? "");
+function classifyFrame(host: WidthSource, source: Pick<Element, "getAttribute">): EmbedKind | null {
+  // srcdoc replaces the remote document even when the iframe also has a valid src.
+  if (source === host && source.getAttribute("srcdoc") !== null) return null;
+  const url = parseSource(source.getAttribute("src") ?? "");
   if (!url) return null;
   const kind = classifyUrl(url) ?? "generic";
   if (kind === "fixed-audio" && (url.hostname === "bandcamp.com" || url.hostname === "www.bandcamp.com")) {
-    return resolveBandcampKind(iframe);
+    return resolveBandcampKind(host);
   }
   return kind;
 }
 
-function iframeKind(iframe: HTMLElement): EmbedKind | null {
-  const kind = classifyIframeSource(iframe);
-  // Existing video rules also target quotes and other rendered note blocks.
+export function classifyIframeSource(iframe: WidthSource): EmbedKind | null {
+  const source = frameSource(iframe);
+  return source && classifyFrame(iframe, source);
+}
+
+function frameKind(host: HTMLElement): EmbedKind | null {
+  const source = frameSource(host);
+  if (!source) return null;
+  const kind = classifyFrame(host, source);
   if (!kind) return null;
-  if (kind === "video") return visiblePlayer(iframe) ? kind : null;
-  return supportedSlot(iframe, kind, true) ? kind : null;
+  if (source !== host) {
+    // The guest may be absolutely positioned to fill the host.
+    if (explicitlyHidden(source)) return null;
+    if (!host.closest(".callout.is-collapsed")) {
+      const style = getComputedStyle(source);
+      if (style.display === "none" || style.visibility === "hidden") return null;
+    }
+  }
+  // Existing video rules also target quotes and other rendered note blocks.
+  if (kind === "video") return visiblePlayer(host) ? kind : null;
+  return supportedSlot(host, kind, true) ? kind : null;
 }
 
 function nativePlayer(element: HTMLElement): boolean {
@@ -485,6 +533,11 @@ export class VideoEmbedClassifier {
       for (const record of records) {
         const target = record.type === "characterData" ? record.target.parentElement : record.target as HTMLElement;
         if (!target) continue;
+        // A direct external embed has no enclosing HTML block to rescan.
+        if (target.tagName === "WEBVIEW" && target.parentElement?.classList.contains("webview-frame")) {
+          targets.add(target.parentElement);
+        }
+        if (record.type === "childList" && target.classList.contains("webview-frame")) targets.add(target);
         if (record.attributeName === "class") {
           if (!target.closest(NOTE_VIEWS)) continue;
           const host = target.parentElement?.closest(".cm-html-embed");
@@ -518,7 +571,7 @@ export class VideoEmbedClassifier {
           }
         }
         if (target.matches(MULTI_BLOCK)) {
-          for (const child of target.querySelectorAll<HTMLElement>(":scope > :is(iframe, audio, .audio-embed)")) targets.add(child);
+          for (const child of target.querySelectorAll<HTMLElement>(`:scope > :is(${FRAME_HOST}, audio, .audio-embed)`)) targets.add(child);
         } else {
           const block = target.closest(BLOCKS);
           if (block && (record.type !== "characterData" || block.querySelector(TARGETS))) blocks.add(block);
@@ -551,18 +604,19 @@ export class VideoEmbedClassifier {
       const view = element.isConnected && element.closest(NOTE_VIEWS);
       const eligible = view && !element.closest(EXCLUDED);
       let changed = false;
-      if (element.tagName === "IFRAME") {
-        const kind = eligible ? iframeKind(element) : null;
+      const frame = element.matches(FRAME_TARGETS);
+      if (frame) {
+        const kind = eligible && element.matches(FRAME_HOST) ? frameKind(element) : null;
         changed = markFrame(element, kind);
       } else if (element.matches(`audio, .audio-embed, [${AUDIO}]`)) {
         changed = attribute(element, AUDIO, eligible && nativePlayer(element) ? "" : null);
       }
       const parent = element.parentElement;
-      if (parent?.matches(MEDIA_WRAPPER) && element.matches("iframe, audio")) wrappers.add(parent);
+      if ((frame || element.tagName === "AUDIO") && parent?.matches(MEDIA_WRAPPER)) wrappers.add(parent);
       if (changed && view && view.matches(EDIT_VIEW)) measure = true;
     }
     for (const wrapper of wrappers) {
-      const mediaNode = wrapper.querySelector<HTMLElement>(`:scope > iframe[${VIDEO_EMBED_ATTRIBUTE}], :scope > iframe[${KIND}]:not([${KIND}="generic"]), :scope > audio[${AUDIO}]`);
+      const mediaNode = wrapper.querySelector<HTMLElement>(`:scope > :is(${FRAME_HOST}):is([${VIDEO_EMBED_ATTRIBUTE}], [${KIND}]:not([${KIND}="generic"])), :scope > audio[${AUDIO}]`);
       const active = mediaNode && mediaWrapper(wrapper, mediaNode, !!wrapper.closest(EDIT_VIEW));
       if (attribute(wrapper, WRAPPER, active ? "media" : null) && wrapper.closest(EDIT_VIEW)) measure = true;
     }
@@ -600,7 +654,7 @@ export class VideoEmbedClassifier {
     observer.disconnect();
     this.observers.delete(doc);
     for (const element of doc.querySelectorAll<HTMLElement>(TARGETS)) {
-      if (element.tagName === "IFRAME") markFrame(element, null);
+      if (element.matches(FRAME_TARGETS)) markFrame(element, null);
       attribute(element, AUDIO, null);
       attribute(element, WRAPPER, null);
     }

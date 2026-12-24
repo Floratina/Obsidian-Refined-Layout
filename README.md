@@ -62,7 +62,7 @@ Set a maximum width cap, corner radius, and top/bottom spacing so large or wide 
 
 #### Transparent Image Background
 
-Automatically detects the foreground brightness of transparent images (including SVG files) and adds a soft backdrop when foreground lines, shapes, or text blend into the current theme background. You can configure separate backdrop colors for dark mode, light mode, and CORS-blocked external images, or override automatic detection per image via the right-click menu (**Set custom background color**) or `#no-bg` / `#light-bg` link fragments. Images marked with Obsidian's native `#invert` fragment skip automatic backdrops in dark mode unless explicitly overridden. Backdrops also sync with Obsidian's native fullscreen lightbox.
+Automatically detects the foreground brightness of transparent images (including SVG files) and adds a soft backdrop when foreground lines, shapes, or text blend into the current theme background. You can configure separate backdrop colors for dark mode, light mode, and CORS-blocked external images, or override automatic detection per image via the right-click menu (**Set custom background color**) or `#no-bg` / `#light-bg` link fragments. Images with an active `#invert` dark-mode filter skip automatic backdrops unless explicitly overridden; when `#invert` does not actually invert the rendered image (for example, external images or the fullscreen lightbox without a matching inversion rule), automatic backdrop protection still applies. Backdrops also sync with Obsidian's native fullscreen lightbox.
 
 ![Comparison of automatic light gray backdrop, corner radius, and top spacing for a transparent image in dark mode](docs/images/readme-en/transparent-image-bg.png)
 

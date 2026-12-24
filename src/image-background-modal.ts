@@ -17,13 +17,13 @@ import {
 } from "./settings";
 
 export function resolveImageBackgroundStatusKey(
-  info: Pick<ImageInspectionInfo, "override" | "hashHint" | "theme" | "analysisStatus" | "effective">,
+  info: Pick<ImageInspectionInfo, "override" | "hashHint" | "invertEffective" | "theme" | "analysisStatus" | "effective">,
   moduleEnabled: boolean,
   bgSettings: ImageBackgroundSettings,
 ): TranslationKey {
   if (!moduleEnabled) return "imageBg.statusDisabled";
   if (info.override !== null) return "imageBg.statusOverride";
-  if (isImageHashHintActive(info.hashHint, info.theme)) {
+  if (isImageHashHintActive(info.hashHint, info.theme, info.invertEffective)) {
     return info.hashHint === "invert-dark" ? "imageBg.statusInvert" : "imageBg.statusHashHint";
   }
   if (!bgSettings.enabled || bgSettings[info.theme].preset === "off") return "imageBg.statusDisabled";
@@ -41,6 +41,7 @@ const SWATCH_COLORS = ["#dcdfe4", "#f2f3f5", "#cbd1da", "#eae4d9", "#2b2f36"] as
 
 export class ImageBackgroundOverrideModal extends Modal {
   private detachKeyboardAvoidance?: () => void;
+  private cancelPending?: () => void;
 
   constructor(
     app: App,
@@ -51,11 +52,19 @@ export class ImageBackgroundOverrideModal extends Modal {
   }
 
   onOpen(): void {
-    const info = this.plugin.inspectImageBackground(this.img);
-    if (!info) {
+    const initial = this.plugin.inspectImageBackground(this.img, ready => {
+      this.cancelPending = undefined;
+      if (ready.key !== info.key) return;
+      info = ready;
+      updateStatus();
+      updatePreview();
+    });
+    if (!initial) {
       this.close();
       return;
     }
+    let info: ImageInspectionInfo = initial;
+    this.cancelPending = info.cancelPending;
 
     const t = getTranslator(this.plugin.settings.language);
     this.modalEl.addClass("rl-image-bg-modal");
@@ -77,11 +86,12 @@ export class ImageBackgroundOverrideModal extends Modal {
       attr: { src: info.previewSrc, alt: info.label },
     });
 
-    const bgSettings = this.plugin.getImageBackground(info.mode);
-    const statusText = t(
-      resolveImageBackgroundStatusKey(info, this.plugin.settings[info.mode].modules.images, bgSettings),
-    );
-    previewSection.createDiv({ cls: "rl-image-bg-status", text: statusText });
+    const status = previewSection.createDiv({ cls: "rl-image-bg-status" });
+    const updateStatus = (): void => {
+      const bgSettings = this.plugin.getImageBackground(info.mode);
+      status.setText(t(resolveImageBackgroundStatusKey(info, this.plugin.settings[info.mode].modules.images, bgSettings)));
+    };
+    updateStatus();
 
     const updatePreview = (): void => {
       const effective = selectedPreset === "auto"
@@ -91,6 +101,7 @@ export class ImageBackgroundOverrideModal extends Modal {
             settings: this.plugin.getImageBackground(info.mode),
             override: null,
             hashHint: info.hashHint,
+            invertEffective: info.invertEffective,
             analysisStatus: info.analysisStatus,
             analysis: info.analysis,
             rawSrc: info.previewSrc,
@@ -231,6 +242,8 @@ export class ImageBackgroundOverrideModal extends Modal {
   }
 
   onClose(): void {
+    this.cancelPending?.();
+    this.cancelPending = undefined;
     this.detachKeyboardAvoidance?.();
     this.detachKeyboardAvoidance = undefined;
     this.contentEl.empty();

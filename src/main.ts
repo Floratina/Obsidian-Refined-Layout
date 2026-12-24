@@ -114,7 +114,10 @@ export default class RefinedLayoutPlugin extends Plugin {
       const doc = leaf.view?.containerEl?.ownerDocument;
       if (doc?.body) this.attachDocument(doc);
     });
-    this.registerEvent(this.app.workspace.on("css-change", () => this.imageBackgrounds.refresh()));
+    const refreshImages = () => this.imageBackgrounds.refresh();
+    this.registerEvent(this.app.workspace.on("css-change", refreshImages));
+    this.registerEvent(this.app.workspace.on("active-leaf-change", refreshImages));
+    this.registerEvent(this.app.workspace.on("layout-change", refreshImages));
     this.registerEvent(this.app.workspace.on("window-open", (_win, win) => this.attachDocument(win.document)));
     this.registerEvent(this.app.workspace.on("window-close", (_win, win) => this.detachDocument(win.document)));
     this.registerEvent(this.app.vault.on("rename", (file, oldPath) => this.moveOverrides(oldPath, file.path)));
@@ -243,8 +246,8 @@ export default class RefinedLayoutPlugin extends Plugin {
     this.applyAndScheduleSave("images");
   }
 
-  inspectImageBackground(img: HTMLImageElement): ImageInspectionInfo | null {
-    return this.imageBackgrounds.inspectImage(img);
+  inspectImageBackground(img: HTMLImageElement, onReady?: (info: ImageInspectionInfo) => void): ImageInspectionInfo | null {
+    return this.imageBackgrounds.inspectImage(img, onReady);
   }
 
   isEligibleNoteImage(element: Element | null): element is HTMLImageElement {

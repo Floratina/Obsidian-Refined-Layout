@@ -60,6 +60,7 @@
     --rl-read-callout-image-radius-px: 10px;
     --rl-read-heading-gap-callout-image-px: 6px;
     --rl-read-heading-gap-body-paragraph-em: 0.25em;
+    --rl-read-heading-gap-body-image-em: 1.25em;
     --rl-read-heading-gap-body-video-em: 1.5em;
     --background-modifier-border: rgb(128, 128, 128);
     font-size: 16px;
@@ -93,6 +94,24 @@
   iframe:not([width]):not([height]) {
     width: 560px;
     height: 315px;
+  }
+  /* Mirror Obsidian 1.16+ desktop native WebView host styles. */
+  .webview-frame {
+    display: inline-block;
+    width: var(--frame-width, 300px);
+    height: var(--frame-height, 150px);
+  }
+  .webview-frame webview {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    background: #1e293b;
+  }
+  iframe.external-embed,
+  .webview-frame.external-embed {
+    width: 600px;
+    max-width: 100%;
+    height: 350px;
   }
   video {
     width: 1280px;
@@ -250,8 +269,38 @@
       <div id="edit-dynamic-wrapper-block" class="cm-embed-block cm-html-embed markdown-rendered" contenteditable="false"><div id="edit-dynamic-wrapper"><iframe id="edit-dynamic-wrapper-iframe" src="https://open.spotify.com/embed/track/DynWrap1" width="300" height="152"></iframe></div></div>
       <div id="edit-dynamic-audio-line" class="cm-line"><img class="cm-widgetBuffer" aria-hidden="true"><div id="edit-dynamic-audio-embed" class="internal-embed media-embed audio-embed" contenteditable="false"></div><img class="cm-widgetBuffer" aria-hidden="true"></div>
 
+      <!-- Obsidian 1.16+ desktop .webview-frame + <webview> structures (Edit mode) -->
+      <div id="edit-wv-external-yt" class="external-embed mod-receives-events webview-frame" contenteditable="false"><webview id="edit-wv-external-yt-guest" src="https://releases.obsidian.md/youtube?v=tMKrECxEpq8"></webview></div>
+      <div id="edit-wv-yt-line" class="cm-line" dir="ltr"><img class="cm-widgetBuffer" aria-hidden="true"><span class="cm-html-embed" tabindex="-1" contenteditable="false"><div id="edit-wv-yt-frame" class="webview-frame" style="--frame-width: 560px; --frame-height: 315px;"><webview id="edit-wv-yt-guest" src="https://www.youtube.com/embed/--GSccjApZc"></webview></div></span><img class="cm-widgetBuffer" aria-hidden="true"></div>
+      <div id="edit-wv-spotify-line" class="cm-line" dir="ltr"><img class="cm-widgetBuffer" aria-hidden="true"><span class="cm-html-embed" tabindex="-1" contenteditable="false"><div id="edit-wv-spotify-frame" class="webview-frame" style="border-radius: 12px; --frame-width: 300px; --frame-height: 380px;"><webview id="edit-wv-spotify-guest" src="https://open.spotify.com/embed?uri=spotify%3Aartist%3A2c32JruIkUyfdycHmhIph4"></webview></div></span><img class="cm-widgetBuffer" aria-hidden="true"></div>
+      <div id="edit-wv-clipped-block" class="cm-html-embed cm-embed-block" tabindex="-1" contenteditable="false"><div id="edit-wv-clipped-wrapper" class="flex place-content-center">
+        <div id="edit-wv-clipped-frame" class="webview-frame" style="border-radius: 12px; --frame-width: 300px; --frame-height: 380px;"><webview src="https://open.spotify.com/embed?uri=spotify%3Atrack%3A1Ue16ILTkrqDkysEcwSEOy"></webview></div>
+      </div><div class="embed-actions"><div class="embed-action edit-block-button" aria-label="Edit this block"><svg width="16" height="16"></svg></div></div></div>
+      <div id="edit-wv-netease-line" class="cm-line" dir="ltr"><img class="cm-widgetBuffer" aria-hidden="true"><span class="cm-html-embed" tabindex="-1" contenteditable="false"><div id="edit-wv-netease-frame" class="webview-frame" style="--frame-width: 330px; --frame-height: 86px;"><webview src="https://music.163.com/outchain/player?type=2&id=507585639&auto=0&height=66"></webview></div></span><img class="cm-widgetBuffer" aria-hidden="true"></div>
+      <div id="edit-wv-cal-line" class="cm-line" dir="ltr"><img class="cm-widgetBuffer" aria-hidden="true"><span class="cm-html-embed" tabindex="-1" contenteditable="false"><div id="edit-wv-cal-frame" class="webview-frame" style="border: 0px; --frame-width: 800px; --frame-height: 600px;"><webview src="https://calendar.google.com/calendar/u/0/embed?src=test"></webview></div></span><img class="cm-widgetBuffer" aria-hidden="true"></div>
+      <div id="edit-wv-narrow-line" class="cm-line" dir="ltr"><img class="cm-widgetBuffer" aria-hidden="true"><span class="cm-html-embed" tabindex="-1" contenteditable="false"><div id="edit-wv-narrow-frame" class="webview-frame" style="--frame-width: 500px; --frame-height: 300px;"><webview src="https://www.openstreetmap.org/export/embed.html?bbox=16.36,48.19,16.38,48.20"></webview></div></span><img class="cm-widgetBuffer" aria-hidden="true"></div>
+      <div class="cm-line"><span class="cm-html-embed" contenteditable="false"><div id="edit-wv-zero-frame" class="webview-frame" style="--frame-width: 0px; --frame-height: 200px;"><webview src="https://open.spotify.com/embed/track/ZeroWv"></webview></div></span></div>
+      <div class="cm-embed-block cm-html-embed markdown-rendered" contenteditable="false"><div id="edit-wv-flex-wrapper" class="side-by-side"><div id="edit-wv-flex-frame" class="webview-frame" style="--frame-width: 280px; --frame-height: 152px;"><webview src="https://open.spotify.com/embed/track/FlexWv1"></webview></div></div></div>
+      <div class="cm-embed-block cm-callout" contenteditable="false">
+        <div class="markdown-rendered">
+          <div class="callout drop-shadow">
+            <div class="callout-content">
+              <p>Callout WebView lead</p>
+              <div id="edit-wv-callout-yt" class="webview-frame" style="--frame-width: 560px; --frame-height: 315px;"><webview src="https://www.youtube.com/embed/CalloutWv"></webview></div>
+              <div id="edit-wv-callout-sp" class="webview-frame" style="border-radius: 12px; --frame-width: 100%; --frame-height: 152px;"><webview src="https://open.spotify.com/embed/artist/3NMfMCA11Xo7RUc91o64Og"></webview></div>
+              <div id="edit-wv-callout-cal" class="webview-frame" style="border: 0px; --frame-width: 640px; --frame-height: 420px;"><webview src="https://calendar.google.com/calendar/embed?src=callout"></webview></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="HyperMD-header HyperMD-header-2 cm-line">Blank Before WebView</div>
+      <div id="edit-wv-heading-blank" class="cm-line"><br></div>
+      <div id="edit-wv-after-blank" class="external-embed mod-receives-events webview-frame" contenteditable="false"><webview src="https://releases.obsidian.md/youtube?v=afterBlank"></webview></div>
+      <div id="edit-wv-dynamic-block" class="cm-html-embed cm-embed-block" contenteditable="false"><div id="edit-wv-dynamic-wrapper"><div id="edit-wv-dynamic-frame" class="webview-frame" style="--frame-width: 560px; --frame-height: 315px;"></div></div></div>
+
       <div class="canvas-wrapper">
         <div class="cm-line"><iframe id="canvas-iframe" width="400" height="200" src="https://www.youtube.com/embed/inCanvas"></iframe></div>
+        <div class="cm-line"><div id="canvas-wv-frame" class="webview-frame" style="--frame-width: 400px; --frame-height: 200px;"><webview src="https://www.youtube.com/embed/inCanvasWv"></webview></div></div>
       </div>
       <div id="nested-note-box" class="markdown-embed">
         <div class="cm-line"><iframe id="nested-note-spotify" width="300" height="152" src="https://open.spotify.com/embed/track/Nested1"></iframe></div>
@@ -297,8 +346,30 @@
       <div class="el-table"><table id="read-body-table"><tr><td>Body</td></tr></table></div>
       <div class="el-blockquote"><blockquote><table id="read-quote-table"><tr><td>Quote</td></tr></table></blockquote></div>
 
+      <!-- Obsidian 1.16+ desktop .webview-frame + reading-mode local .image-embed -->
+      <div id="read-wv-external-el" class="el-p"><p id="read-wv-external-p" dir="auto"></p></div>
+      <div id="read-wv-cal-el" class="el-iframe"><div id="read-wv-cal-frame" class="webview-frame" style="border: 0px; --frame-width: 800px; --frame-height: 600px;"><webview id="read-wv-cal-guest" src="https://calendar.google.com/calendar/u/0/embed?src=read"></webview></div></div>
+      <div id="read-wv-narrow-el" class="el-iframe"><div id="read-wv-narrow-frame" class="webview-frame" style="--frame-width: 500px; --frame-height: 300px;"><webview src="https://www.openstreetmap.org/export/embed.html?bbox=16.36,48.19,16.38,48.20"></webview></div></div>
+      <div id="read-wv-clipped-el" class="el-div"><div id="read-wv-clipped-wrapper" class="flex place-content-center"><div id="read-wv-clipped-frame" class="webview-frame" style="border-radius: 12px; --frame-width: 300px; --frame-height: 380px;"><webview src="https://open.spotify.com/embed?uri=spotify%3Atrack%3A1Ue16ILTkrqDkysEcwSEOy"></webview></div></div></div>
+      <div id="read-wv-netease-el" class="el-iframe"><div id="read-wv-netease-frame" class="webview-frame" style="--frame-width: 330px; --frame-height: 86px;"><webview src="https://music.163.com/outchain/player?type=2&id=507585639&auto=0&height=66"></webview></div></div>
+      <div class="el-div">
+        <div class="callout drop-shadow">
+          <div class="callout-content">
+            <div id="read-wv-callout-yt" class="webview-frame" style="--frame-width: 560px; --frame-height: 315px;"><webview src="https://www.youtube.com/embed/ReadCalloutWv"></webview></div>
+            <div id="read-wv-callout-sp" class="webview-frame" style="--frame-width: 100%; --frame-height: 152px;"><webview src="https://open.spotify.com/embed/artist/3NMfMCA11Xo7RUc91o64Og"></webview></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="read-local-img-el" class="el-p"><p id="read-local-img-p" dir="auto"><span id="read-local-img-embed" class="internal-embed media-embed image-embed is-loaded" src="wide.svg"><img id="read-local-img" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800'%3E%3Crect width='1200' height='800' fill='teal'/%3E%3C/svg%3E"></span></p></div>
+      <div id="read-local-sized-el" class="el-p"><p id="read-local-sized-p" dir="auto"><span id="read-local-sized-embed" class="internal-embed media-embed image-embed is-loaded" src="wide.svg" width="250"><img id="read-local-sized-img" width="250" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800'%3E%3Crect width='1200' height='800' fill='teal'/%3E%3C/svg%3E"></span></p></div>
+      <div id="read-local-oversized-el" class="el-p"><p dir="auto"><span id="read-local-oversized-embed" class="internal-embed media-embed image-embed is-loaded" src="wide.svg" width="1600"><img id="read-local-oversized-img" width="1600" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800'%3E%3Crect width='1200' height='800' fill='teal'/%3E%3C/svg%3E"></span></p></div>
+      <div class="el-h2"><h2>Read Local Image Heading</h2></div>
+      <div id="read-after-heading-local-img-el" class="el-p"><p id="read-after-heading-local-img-p" dir="auto"><span class="internal-embed media-embed image-embed is-loaded" src="wide.svg"><img id="read-after-heading-local-img" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800'%3E%3Crect width='1200' height='800' fill='teal'/%3E%3C/svg%3E"></span></p></div>
+
       <div class="block-language-dataviewjs">
         <iframe id="dataview-iframe" width="400" height="200" src="https://www.youtube.com/embed/inDataview"></iframe>
+        <div id="dataview-wv-frame" class="webview-frame" style="--frame-width: 400px; --frame-height: 200px;"><webview src="https://www.youtube.com/embed/inDataviewWv"></webview></div>
       </div>
     </div>
   </div>
@@ -407,6 +478,16 @@
       }
       host.append(cards);
     }
+    // Mount Obsidian's live reading-mode <p><div class="external-embed webview-frame"> structure via DOM API
+    // so the HTML parser does not prematurely close <p>.
+    const readExternalFrame = document.createElement("div");
+    readExternalFrame.id = "read-wv-external-frame";
+    readExternalFrame.className = "external-embed mod-receives-events webview-frame";
+    const readExternalGuest = document.createElement("webview");
+    readExternalGuest.id = "read-wv-external-guest";
+    readExternalGuest.setAttribute("src", "https://releases.obsidian.md/youtube?v=tMKrECxEpq8");
+    readExternalFrame.append(readExternalGuest);
+    document.getElementById("read-wv-external-p").append(readExternalFrame);
   </script>
   <pre id="result">Running</pre>
   <script type="module" src="/runner.js"></script>

@@ -232,6 +232,40 @@ test("srcdoc takes precedence over src, including an empty inline document", () 
   assert.equal(classifyIframeSource(bandcamp), "fixed-audio");
 });
 
+test("desktop webview frames use the sole direct guest URL and the host's original dimensions", () => {
+  const dimensions = { "--frame-width": " 640px ", "--frame-height": "480px" };
+  const attrs = {};
+  let src = "https://releases.obsidian.md/youtube?v=abc";
+  const guest = { tagName: "WEBVIEW", getAttribute: name => name === "src" ? src : null };
+  const host = {
+    tagName: "DIV", classList: { contains: name => name === "webview-frame" },
+    style: { width: "", getPropertyValue: name => dimensions[name] ?? "" },
+    getAttribute: name => attrs[name] ?? null, children: [{ tagName: "DIV", children: [guest] }],
+  };
+  assert.equal(classifyIframeSource(host), null);
+  host.children.push(guest);
+  assert.equal(classifyIframeSource(host), "video");
+  assert.equal(readIframeAspectRatio(host), "640 / 480");
+  attrs.width = "560";
+  assert.equal(readIframeAspectRatio(host), "640 / 480");
+  attrs.height = "315";
+  assert.equal(readIframeAspectRatio(host), "560 / 315");
+  assert.equal(readIframeOriginalWidth(host), "560px");
+  delete attrs.width;
+  delete attrs.height;
+
+  src = "https://bandcamp.com/EmbeddedPlayer/album=123/";
+  dimensions["--frame-width"] = "330px";
+  assert.equal(classifyIframeSource(host), "fixed-audio");
+  assert.equal(readIframeOriginalWidth(host), "330px");
+  dimensions["--frame-width"] = "100%";
+  assert.equal(classifyIframeSource(host), "responsive-audio");
+  assert.equal(readIframeOriginalWidth(host), null);
+  assert.equal(readIframeAspectRatio(host), null);
+  host.children.push({ ...guest });
+  assert.equal(classifyIframeSource(host), null);
+});
+
 test("custom author caps are distinguished from an absent or unrestricted maximum", () => {
   for (const maxWidth of ["var(--player-limit)", "min(90%, 680px)", "fit-content", "0px", "30cqw"]) {
     const frame = { style: { maxWidth } };

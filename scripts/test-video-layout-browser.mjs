@@ -963,6 +963,195 @@ const runnerCode = `
       if (!lazyEmbed.hasAttribute("data-rl-audio-embed")) throw new Error("Lazy inserted audio[controls] must tag outer .audio-embed");
     });
 
+    await check("Obsidian 1.16+ desktop .webview-frame edit embeds size, center, clip radius and respect switches", () => {
+      const ext = document.getElementById("edit-wv-external-yt");
+      if (!ext.hasAttribute("data-rl-video-embed")) throw new Error("Missing data-rl-video-embed on external .webview-frame");
+      const extRect = rect("edit-wv-external-yt");
+      const extGuest = rect("edit-wv-external-yt-guest");
+      const content = rect("edit-content");
+      near(extRect.width, 800 * 0.85, "External webview-frame video width");
+      near(extRect.height, extRect.width * 9 / 16, "External webview-frame 16:9 height");
+      near(extGuest.width, extRect.width, "Guest webview fills external frame width");
+      near(extGuest.height, extRect.height, "Guest webview fills external frame height");
+      near(extRect.left - content.left, (content.width - extRect.width) / 2, "External webview-frame centered");
+      near(parseFloat(style("edit-wv-external-yt").marginTop), 12, "External webview-frame top margin");
+      near(parseFloat(style("edit-wv-external-yt").marginBottom), 18, "External webview-frame bottom margin");
+      near(parseFloat(style("edit-wv-external-yt").borderRadius), 10, "External webview-frame border radius");
+      near(parseFloat(style("edit-wv-external-yt-guest").borderRadius), 10, "Guest webview inherits radius");
+
+      const ytLine = rect("edit-wv-yt-line");
+      const yt = rect("edit-wv-yt-frame");
+      near(yt.width, 800 * 0.85, "WebView YouTube width");
+      near(yt.height, yt.width * 315 / 560, "WebView YouTube 560/315 height");
+      near(rect("edit-wv-yt-guest").height, yt.height, "WebView YouTube guest height");
+      near(yt.left - ytLine.left, (ytLine.width - yt.width) / 2, "WebView YouTube centered");
+      near(ytLine.height, yt.height + 12 + 18, "No extra cm-widgetBuffer rows for WebView YouTube");
+
+      const spEl = document.getElementById("edit-wv-spotify-frame");
+      if (spEl.getAttribute("data-rl-embed-kind") !== "responsive-audio") throw new Error("Missing responsive-audio on WebView Spotify");
+      const spLine = rect("edit-wv-spotify-line");
+      const sp = rect("edit-wv-spotify-frame");
+      near(sp.width, 800 * 0.85, "WebView Spotify width");
+      near(sp.height, 380, "WebView Spotify keeps 380px height");
+      near(sp.left - spLine.left, (spLine.width - sp.width) / 2, "WebView Spotify centered");
+      near(parseFloat(style("edit-wv-spotify-frame").borderRadius), 12, "WebView Spotify keeps inline 12px radius");
+      near(parseFloat(style("edit-wv-spotify-guest").borderRadius), 12, "WebView Spotify guest inherits inline 12px radius");
+      near(spLine.height, 380 + 12 + 18, "No extra cm-widgetBuffer rows for WebView Spotify");
+
+      if (document.getElementById("edit-wv-clipped-wrapper").getAttribute("data-rl-embed-wrapper") !== "media") {
+        throw new Error("Clipped div wrapping .webview-frame must get data-rl-embed-wrapper=media");
+      }
+      if (document.getElementById("edit-wv-clipped-frame").hasAttribute("data-rl-embed-wrapper")) {
+        throw new Error(".webview-frame itself must not get data-rl-embed-wrapper");
+      }
+      const clipBlock = rect("edit-wv-clipped-block");
+      const clipFrame = rect("edit-wv-clipped-frame");
+      near(clipFrame.width, 800 * 0.85, "Clipped WebView Spotify width");
+      near(clipFrame.height, 380, "Clipped WebView Spotify height");
+      near(clipFrame.left - clipBlock.left, (clipBlock.width - clipFrame.width) / 2, "Clipped WebView Spotify centered");
+
+      const neEl = document.getElementById("edit-wv-netease-frame");
+      if (neEl.getAttribute("data-rl-embed-kind") !== "fixed-audio" || neEl.getAttribute("data-rl-embed-sized") !== "fixed") {
+        throw new Error("WebView NetEase must be fixed-audio + fixed sized");
+      }
+      const neLine = rect("edit-wv-netease-line");
+      const ne = rect("edit-wv-netease-frame");
+      near(ne.width, 330, "WebView NetEase keeps 330px width");
+      near(ne.height, 86, "WebView NetEase keeps 86px height");
+      near(ne.left - neLine.left, (neLine.width - ne.width) / 2, "WebView NetEase centered");
+
+      // Generic switch off -> untouched; switch on -> capped / preserved & centered
+      near(rect("edit-wv-narrow-frame").left - rect("edit-wv-narrow-line").left, 0, "WebView generic stays left when off");
+      document.body.classList.add("rl-edit-generic-embeds");
+      try {
+        const cal = rect("edit-wv-cal-frame");
+        near(cal.width, 800 * 0.85, "Wide WebView calendar caps at 85%");
+        near(cal.height, 600, "Wide WebView calendar preserves 600px height");
+        near(cal.left - rect("edit-wv-cal-line").left, (800 - cal.width) / 2, "Wide WebView calendar centered");
+
+        const narrow = rect("edit-wv-narrow-frame");
+        near(narrow.width, 500, "Narrow WebView map preserves 500px width");
+        near(narrow.height, 300, "Narrow WebView map preserves 300px height");
+        near(narrow.left - rect("edit-wv-narrow-line").left, (800 - 500) / 2, "Narrow WebView map centered");
+
+        near(rect("edit-wv-callout-yt").width, 600 * 0.70, "Edit Callout WebView YouTube 70% width");
+        near(rect("edit-wv-callout-sp").width, 600 * 0.70, "Edit Callout WebView Spotify 70% width");
+        near(rect("edit-wv-callout-sp").height, 152, "Edit Callout WebView Spotify preserves 152px height");
+        near(rect("edit-wv-callout-cal").width, 600 * 0.70, "Edit Callout WebView Calendar caps at 70%");
+      } finally {
+        document.body.classList.remove("rl-edit-generic-embeds");
+      }
+
+      // Blank line between heading and direct .external-embed.webview-frame compresses with heading gap
+      near(parseFloat(style("edit-wv-heading-blank").lineHeight), 4, "Heading blank before external .webview-frame uses heading-gap emptyLineEm");
+
+      // Excluded and zero-sized WebView hosts remain untouched
+      for (const id of ["edit-wv-zero-frame", "edit-wv-flex-frame", "canvas-wv-frame", "dataview-wv-frame"]) {
+        const el = document.getElementById(id);
+        if (el.hasAttribute("data-rl-video-embed") || el.hasAttribute("data-rl-embed-kind")) {
+          throw new Error(\`WebView host \${id} must not be tagged\`);
+        }
+      }
+      if (document.getElementById("edit-wv-flex-wrapper").hasAttribute("data-rl-embed-wrapper")) {
+        throw new Error("Real flex wrapper around .webview-frame must stay untouched");
+      }
+    });
+
+    await check("Obsidian 1.16+ desktop .webview-frame reading embeds and dynamic guest lifecycle work cleanly", async () => {
+      const extP = rect("read-wv-external-p");
+      const ext = rect("read-wv-external-frame");
+      near(ext.width, 800 * 0.80, "Read external webview-frame video width");
+      near(ext.height, ext.width * 9 / 16, "Read external webview-frame 16:9 height");
+      near(rect("read-wv-external-guest").height, ext.height, "Read external guest fills frame height");
+      near(ext.left - extP.left, (extP.width - ext.width) / 2, "Read external webview-frame centered");
+      near(parseFloat(style("read-wv-external-p").marginTop), 16, "Read external webview-frame top margin");
+      near(parseFloat(style("read-wv-external-p").marginBottom), 24, "Read external webview-frame bottom margin");
+      near(parseFloat(style("read-wv-external-frame").borderRadius), 14, "Read external webview-frame radius");
+
+      if (document.getElementById("read-wv-clipped-wrapper").getAttribute("data-rl-embed-wrapper") !== "media") {
+        throw new Error("Reading clipped div around .webview-frame must get data-rl-embed-wrapper=media");
+      }
+      const readClip = rect("read-wv-clipped-frame");
+      near(readClip.width, 800 * 0.80, "Read clipped WebView Spotify width");
+      near(readClip.height, 380, "Read clipped WebView Spotify height");
+      near(readClip.left - rect("read-wv-clipped-el").left, (800 - readClip.width) / 2, "Read clipped WebView Spotify centered");
+
+      const readNe = rect("read-wv-netease-frame");
+      near(readNe.width, 330, "Read WebView NetEase keeps 330px");
+      near(readNe.height, 86, "Read WebView NetEase keeps 86px");
+      near(readNe.left - rect("read-wv-netease-el").left, (800 - 330) / 2, "Read WebView NetEase centered");
+
+      document.body.classList.add("rl-read-generic-embeds");
+      try {
+        const cal = rect("read-wv-cal-frame");
+        near(cal.width, 800 * 0.80, "Read wide WebView calendar caps at 80%");
+        near(cal.height, 600, "Read wide WebView calendar preserves 600px height");
+        near(cal.left - rect("read-wv-cal-el").left, (800 - cal.width) / 2, "Read wide WebView calendar centered");
+        near(parseFloat(style("read-wv-cal-el").marginTop), 16, "Read WebView generic top margin");
+        near(parseFloat(style("read-wv-cal-el").marginBottom), 24, "Read WebView generic bottom margin");
+        near(parseFloat(style("read-wv-cal-frame").borderRadius), 14, "Read WebView generic radius");
+        near(parseFloat(style("read-wv-cal-guest").borderRadius), 14, "Read WebView generic guest inherits radius");
+
+        const narrow = rect("read-wv-narrow-frame");
+        near(narrow.width, 500, "Read narrow WebView map preserves 500px");
+        near(narrow.left - rect("read-wv-narrow-el").left, (800 - 500) / 2, "Read narrow WebView map centered");
+      } finally {
+        document.body.classList.remove("rl-read-generic-embeds");
+      }
+
+      near(rect("read-wv-callout-yt").width, 600 * 0.68, "Read Callout WebView YouTube 68% width");
+      near(rect("read-wv-callout-sp").width, 600 * 0.68, "Read Callout WebView Spotify 68% width");
+
+      // Dynamic guest insertion, src swap, and removal inside .webview-frame + wrapper
+      const dynFrame = document.getElementById("edit-wv-dynamic-frame");
+      const dynWrapper = document.getElementById("edit-wv-dynamic-wrapper");
+      if (dynFrame.hasAttribute("data-rl-video-embed") || dynFrame.hasAttribute("data-rl-embed-kind")) {
+        throw new Error("Empty .webview-frame without guest must remain untagged");
+      }
+      const guest = document.createElement("webview");
+      guest.setAttribute("src", "https://open.spotify.com/embed/track/LazyWv");
+      dynFrame.append(guest);
+      await flush();
+      if (dynFrame.getAttribute("data-rl-embed-kind") !== "responsive-audio" || dynWrapper.getAttribute("data-rl-embed-wrapper") !== "media") {
+        throw new Error("Lazy guest insertion must classify .webview-frame and its wrapper");
+      }
+      guest.setAttribute("src", "https://www.youtube.com/embed/SwapWv");
+      await flush();
+      if (!dynFrame.hasAttribute("data-rl-video-embed") || dynFrame.hasAttribute("data-rl-embed-kind")) {
+        throw new Error("Guest src switch to YouTube must swap markers cleanly");
+      }
+      guest.remove();
+      await flush();
+      if (dynFrame.hasAttribute("data-rl-video-embed") || dynWrapper.hasAttribute("data-rl-embed-wrapper")) {
+        throw new Error("Removing guest webview must clear host and wrapper markers");
+      }
+    });
+
+    await check("Reading local .image-embed centers, caps width, preserves explicit width, and applies heading gap", async () => {
+      for (const id of ["read-local-img", "read-local-sized-img", "read-local-oversized-img", "read-after-heading-local-img"]) {
+        await document.getElementById(id).decode();
+      }
+      const pRect = rect("read-local-img-p");
+      const imgRect = rect("read-local-img");
+      near(imgRect.width, 800 * 0.80, "Read local image capped at 80%");
+      near(imgRect.height, imgRect.width * 800 / 1200, "Read local image preserves aspect ratio");
+      near(imgRect.left - pRect.left, (pRect.width - imgRect.width) / 2, "Read local image centered");
+      near(parseFloat(style("read-local-img").borderRadius), 14, "Read local image border radius");
+      near(parseFloat(style("read-local-img-p").marginTop), 16, "Read local image paragraph top margin");
+      near(parseFloat(style("read-local-img-p").marginBottom), 24, "Read local image paragraph bottom margin");
+
+      const sizedP = rect("read-local-sized-p");
+      const sizedImg = rect("read-local-sized-img");
+      near(sizedImg.width, 250, "Read local image preserves explicit width=250");
+      near(sizedImg.left - sizedP.left, (sizedP.width - 250) / 2, "Read sized local image centered");
+      near(parseFloat(style("read-local-sized-img").borderRadius), 14, "Read sized local image border radius");
+
+      near(rect("read-local-oversized-img").width, 800 * 0.80, "Read oversized local image width=1600 still capped at 80%");
+
+      near(parseFloat(style("read-after-heading-local-img-el").marginTop), 20, "Read heading -> local .image-embed uses 1.25em = 20px gap");
+      near(parseFloat(style("read-after-heading-local-img-p").marginTop), 0, "Inner paragraph top margin zeroed after heading for local .image-embed");
+    });
+
     await check("Canvas and DataviewJS iframes remain untouched", () => {
       if (document.getElementById("canvas-iframe").hasAttribute("data-rl-video-embed")) {
         throw new Error("Canvas iframe must be excluded");
@@ -980,6 +1169,12 @@ const runnerCode = `
       }
       if (document.getElementById("edit-shorts-iframe").style.getPropertyValue("--rl-video-aspect-ratio") !== "") {
         throw new Error("Residual --rl-video-aspect-ratio after stop()");
+      }
+      if (document.getElementById("edit-wv-yt-frame").style.getPropertyValue("--rl-video-aspect-ratio") !== "") {
+        throw new Error("Residual --rl-video-aspect-ratio on .webview-frame after stop()");
+      }
+      if (document.getElementById("edit-wv-netease-frame").style.getPropertyValue("--rl-embed-original-width") !== "") {
+        throw new Error("Residual --rl-embed-original-width on .webview-frame after stop()");
       }
       if (document.getElementById("edit-apple-iframe").style.getPropertyValue("--rl-embed-author-max-width") !== "") {
         throw new Error("Residual --rl-embed-author-max-width after stop()");
