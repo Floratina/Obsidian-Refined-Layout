@@ -206,6 +206,7 @@ export interface ImageBackgroundOverride {
 
 export interface ImageBackgroundSettings {
   enabled: boolean;
+  inlineEnabled: boolean;
   dark: ImageBackgroundSlotSettings;
   light: ImageBackgroundSlotSettings;
   corsFallback: ImageBackgroundSlotSettings;
@@ -214,6 +215,7 @@ export interface ImageBackgroundSettings {
 function defaultImageBackground(): ImageBackgroundSettings {
   return {
     enabled: true,
+    inlineEnabled: false,
     dark: { preset: "neutral-light-gray", customColor: NEUTRAL_LIGHT_GRAY_HEX },
     light: { preset: "off", customColor: NEUTRAL_LIGHT_GRAY_HEX },
     corsFallback: { preset: "neutral-light-gray", customColor: NEUTRAL_LIGHT_GRAY_HEX },
@@ -246,6 +248,7 @@ export function normalizeImageBackgroundSettings(candidate: unknown, defaults: I
   const source = (candidate ?? {}) as Partial<ImageBackgroundSettings>;
   return {
     enabled: typeof source.enabled === "boolean" ? source.enabled : defaults.enabled,
+    inlineEnabled: typeof source.inlineEnabled === "boolean" ? source.inlineEnabled : defaults.inlineEnabled,
     dark: normalizeImageBackgroundSlot(source.dark, defaults.dark),
     light: normalizeImageBackgroundSlot(source.light, defaults.light),
     corsFallback: normalizeImageBackgroundSlot(source.corsFallback, defaults.corsFallback),

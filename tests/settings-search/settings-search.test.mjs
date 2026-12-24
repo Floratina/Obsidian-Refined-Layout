@@ -555,7 +555,7 @@ test("catalog covers every applicable numeric setting, including all heading lev
     const toggleFields = fields.filter((field) => field.kind === "toggle");
     assert.deepEqual(
       toggleFields.map((field) => field.path.join(".")).sort(),
-      ["embeds.genericEnabled", "embeds.mediaEnabled", "imageBackground.enabled"],
+      ["embeds.genericEnabled", "embeds.mediaEnabled", "imageBackground.enabled", "imageBackground.inlineEnabled"],
       mode,
     );
     const imageBgSlotFields = fields.filter((field) => field.kind === "imageBackgroundSlot");
@@ -1164,7 +1164,7 @@ for (const mode of ["edit", "read"]) {
     const aliases = (group) => group.items.map((item) => item.aliases.at(-1));
     assert.deepEqual(aliases(body), ["image maxWidthPct", "image radiusPx", "image marginTopPx", "image marginBottomPx"]);
     assert.deepEqual(aliases(switches), ["embeds mediaEnabled", "embeds genericEnabled"]);
-    assert.deepEqual(aliases(imageBgGroup), ["imageBackground enabled", "imageBackground dark", "imageBackground light", "imageBackground corsFallback"]);
+    assert.deepEqual(aliases(imageBgGroup), ["imageBackground enabled", "imageBackground inlineEnabled", "imageBackground dark", "imageBackground light", "imageBackground corsFallback"]);
 
     const calloutPage = pages.find((p) => p.id === "callout");
     const calloutGroups = getModeGroups(calloutPage, mode);
@@ -1232,8 +1232,17 @@ for (const mode of ["edit", "read"]) {
     current.modules.images = true;
     checkDisabled(imageBgGroup, false);
 
+    // Image background inline toggle defaults to false, updates current mode only, and disables when master is off.
+    const inlineItem = imageBgGroup.items[1];
+    const inlineSetting = renderField(inlineItem);
+    assert.equal(inlineSetting.toggle.value, false);
+    assert.equal(inlineSetting.disabled, false);
+    inlineSetting.toggle.change(true);
+    assert.equal(current.imageBackground.inlineEnabled, true);
+    assert.equal(plugin.settings[otherMode].imageBackground.inlineEnabled, false);
+
     // Image background preset dropdown switches in-place without calling update().
-    const darkItem = imageBgGroup.items[1];
+    const darkItem = imageBgGroup.items[2];
     const darkSetting = renderField(darkItem);
     assert.equal(darkSetting.colorPicker, undefined, "Preset neutral-light-gray hides color picker");
     darkSetting.dropdown.change("custom");
@@ -1250,6 +1259,7 @@ for (const mode of ["edit", "read"]) {
     renderField(imageBgGroup.items[0]).toggle.change(false);
     assert.equal(current.imageBackground.enabled, false);
     assert.equal(renderField(imageBgGroup.items[0]).disabled, false);
+    assert.equal(renderField(inlineItem).disabled, true);
     assert.equal(renderField(darkItem).disabled, true);
     current.modules.callouts = false;
     checkDisabled(card, true);

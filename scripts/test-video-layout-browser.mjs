@@ -6,9 +6,12 @@ import { chromium } from "playwright-core";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const runnerCode = `
   import { VideoEmbedClassifier } from "./src/video-embed";
+  import { ImageLayoutClassifier } from "./src/image-layout";
 
   const classifier = new VideoEmbedClassifier();
   classifier.start();
+  const imageLayout = new ImageLayoutClassifier();
+  imageLayout.start();
 
   const rect = (id) => document.getElementById(id).getBoundingClientRect();
   const style = (id) => getComputedStyle(document.getElementById(id));
@@ -1152,6 +1155,128 @@ const runnerCode = `
       near(parseFloat(style("read-after-heading-local-img-p").marginTop), 0, "Inner paragraph top margin zeroed after heading for local .image-embed");
     });
 
+    await check("Edit standalone vs inline, same-line multi-image, Callout inline, and backdrop padding", async () => {
+      for (const id of [
+        "edit-standalone-img", "edit-inline-img-1", "edit-inline-img-2",
+        "edit-same-line-img-a", "edit-same-line-img-b", "edit-callout-inline-img",
+      ]) {
+        await document.getElementById(id).decode();
+      }
+      // Standalone edit image after heading: centered, radius 10px, 6px backdrop padding, heading-gap-body-image-em (unset -> fallback? wait set 0 or verify padding-top)
+      const standaloneLine = rect("edit-standalone-img-after-heading");
+      const standaloneImg = rect("edit-standalone-img");
+      near(standaloneImg.width, 280, "Standalone edit image keeps explicit width=280");
+      near(standaloneImg.left - standaloneLine.left, (standaloneLine.width - standaloneImg.width) / 2, "Standalone edit image centered");
+      near(parseFloat(style("edit-standalone-img").borderRadius), 10, "Standalone edit image gets plugin radius");
+      near(parseFloat(style("edit-standalone-img").paddingLeft), 6, "Standalone detected backdrop keeps 6px padding");
+
+      // Inline edit mixed text + 2 images: stays inline on same flow, keeps explicit width, no plugin radius, no 6px backdrop padding, uses paragraph heading gap (0.3em = 4.8px)
+      const inlineLine = rect("edit-inline-img-after-heading");
+      const inline1 = rect("edit-inline-img-1");
+      const inline2 = rect("edit-inline-img-2");
+      near(inline1.width, 135, "Inline edit image 1 keeps width=135");
+      near(inline2.width, 100, "Inline edit image 2 keeps width=100");
+      near(parseFloat(style("edit-inline-img-1").borderRadius), 0, "Inline edit image 1 has no plugin radius");
+      near(parseFloat(style("edit-inline-img-2").borderRadius), 0, "Inline edit image 2 has no plugin radius");
+      near(parseFloat(style("edit-inline-img-1").paddingLeft), 0, "Inline edit backdrop omits 6px padding");
+      if (style("edit-inline-img-1").backgroundColor !== "rgb(220, 223, 228)") {
+        throw new Error("Inline edit backdrop color missing: " + style("edit-inline-img-1").backgroundColor);
+      }
+      near(parseFloat(style("edit-inline-img-after-heading").paddingTop), 4.8, "Heading -> inline image line uses paragraph heading gap (0.3em = 4.8px)");
+      near(parseFloat(style("edit-inline-img-after-heading").paddingBottom), 0, "Inline image line has no body image bottom padding");
+      if (inline1.left - inlineLine.left < 20) {
+        throw new Error("Inline edit image 1 should follow leading text, not start at left edge");
+      }
+
+      // Same-line two images in edit mode stay side by side on the same visual row
+      const multiA = rect("edit-same-line-img-a");
+      const multiB = rect("edit-same-line-img-b");
+      near(multiA.width, 120, "Edit same-line image A width");
+      near(multiB.width, 120, "Edit same-line image B width");
+      near(multiA.top, multiB.top, "Edit same-line two images share same visual row");
+      if (multiB.left <= multiA.right - 1) {
+        throw new Error("Edit same-line image B should sit to the right of image A");
+      }
+      near(parseFloat(style("edit-same-line-img-a").borderRadius), 0, "Edit same-line image has no plugin radius");
+
+      // Edit Callout inline paragraph stays unmarked, left-aligned, keeps explicit 24px size and no Callout image radius
+      const editCalloutP = document.getElementById("edit-callout-inline-p");
+      if (editCalloutP.hasAttribute("data-rl-standalone-image")) {
+        throw new Error("Edit Callout mixed paragraph must not receive data-rl-standalone-image");
+      }
+      near(rect("edit-callout-inline-img").width, 24, "Edit Callout inline image keeps width=24");
+      near(parseFloat(style("edit-callout-inline-img").borderRadius), 0, "Edit Callout inline image has no Callout radius");
+      if (style("edit-callout-inline-p").textAlign === "center") {
+        throw new Error("Edit Callout inline paragraph must not be centered");
+      }
+    });
+
+    await check("Reading inline, same-line multi, <br>-separated multi, Callout inline, and backdrop padding", async () => {
+      for (const id of [
+        "read-inline-img-1", "read-inline-img-2", "read-inline-ext-img",
+        "read-same-line-img-a", "read-same-line-img-b", "read-br-img-a", "read-br-img-b", "read-callout-inline-img",
+      ]) {
+        await document.getElementById(id).decode();
+      }
+      // Mixed reading paragraph: NOT marked standalone, stays inline, no plugin radius, no image margins, paragraph heading gap (0.25em = 4px)
+      const mixedP = document.getElementById("read-inline-mixed-p");
+      if (mixedP.hasAttribute("data-rl-standalone-image")) {
+        throw new Error("Reading mixed paragraph must not receive data-rl-standalone-image");
+      }
+      near(rect("read-inline-img-1").width, 135, "Read inline image 1 keeps width=135");
+      near(rect("read-inline-img-2").width, 100, "Read inline image 2 keeps width=100");
+      near(parseFloat(style("read-inline-img-1").borderRadius), 0, "Read inline image 1 has no plugin radius");
+      near(parseFloat(style("read-inline-img-1").paddingLeft), 0, "Read inline backdrop omits 6px padding");
+      if (style("read-inline-img-1").backgroundColor !== "rgb(220, 223, 228)") {
+        throw new Error("Read inline backdrop color missing: " + style("read-inline-img-1").backgroundColor);
+      }
+      near(parseFloat(style("read-inline-mixed-el").marginTop), 4, "Heading -> inline reading paragraph uses paragraph gap (0.25em = 4px), not 20px image gap");
+      near(parseFloat(style("read-inline-mixed-p").marginTop), 0, "Inline reading paragraph keeps body paragraph top margin (0px), not 16px image margin");
+      near(parseFloat(style("read-inline-mixed-p").marginBottom), 8, "Inline reading paragraph keeps body paragraph bottom spacing (0.5em = 8px), not 24px image margin");
+
+      // Inline external <img> preserves explicit width=24 (not overridden by width: auto !important)
+      near(rect("read-inline-ext-img").width, 24, "Read inline external img preserves explicit width=24");
+      near(parseFloat(style("read-inline-ext-img").borderRadius), 0, "Read inline external img has no plugin radius");
+
+      // Same-line two images stay side by side on the same visual row
+      if (document.getElementById("read-same-line-multi-p").hasAttribute("data-rl-standalone-image")) {
+        throw new Error("Reading same-line multi-image paragraph must not receive data-rl-standalone-image");
+      }
+      const rMultiA = rect("read-same-line-img-a");
+      const rMultiB = rect("read-same-line-img-b");
+      near(rMultiA.top, rMultiB.top, "Read same-line two images share same visual row");
+      if (rMultiB.left <= rMultiA.right - 1) {
+        throw new Error("Read same-line image B should sit to the right of image A");
+      }
+
+      // <br>-separated consecutive images remain standalone, centered, stacked, with plugin radius and 6px backdrop padding
+      const brP = document.getElementById("read-br-multi-p");
+      if (!brP.hasAttribute("data-rl-standalone-image")) {
+        throw new Error("Reading <br>-separated images must receive data-rl-standalone-image");
+      }
+      const brPRect = rect("read-br-multi-p");
+      const brA = rect("read-br-img-a");
+      const brB = rect("read-br-img-b");
+      near(brA.left - brPRect.left, (brPRect.width - brA.width) / 2, "Read <br> image A centered");
+      near(brB.left - brPRect.left, (brPRect.width - brB.width) / 2, "Read <br> image B centered");
+      if (brB.top <= brA.bottom - 1) {
+        throw new Error("Read <br> images should stack vertically");
+      }
+      near(parseFloat(style("read-br-img-a").borderRadius), 14, "Read <br> standalone image gets plugin radius");
+      near(parseFloat(style("read-br-img-a").paddingLeft), 6, "Read standalone detected backdrop keeps 6px padding");
+
+      // Read Callout inline paragraph stays unmarked, left-aligned, keeps explicit 24px size and no Callout image radius
+      const readCalloutP = document.getElementById("read-callout-inline-p");
+      if (readCalloutP.hasAttribute("data-rl-standalone-image")) {
+        throw new Error("Read Callout mixed paragraph must not receive data-rl-standalone-image");
+      }
+      near(rect("read-callout-inline-img").width, 24, "Read Callout inline image keeps width=24");
+      near(parseFloat(style("read-callout-inline-img").borderRadius), 0, "Read Callout inline image has no Callout radius");
+      if (style("read-callout-inline-p").textAlign === "center") {
+        throw new Error("Read Callout inline paragraph must not be centered");
+      }
+    });
+
     await check("Canvas and DataviewJS iframes remain untouched", () => {
       if (document.getElementById("canvas-iframe").hasAttribute("data-rl-video-embed")) {
         throw new Error("Canvas iframe must be excluded");
@@ -1163,7 +1288,8 @@ const runnerCode = `
 
     await check("Classifier stop() cleans up all attributes and inline custom properties", () => {
       classifier.stop();
-      const residuals = document.querySelectorAll("[data-rl-video-embed], [data-rl-embed-kind], [data-rl-embed-sized], [data-rl-embed-author-cap], [data-rl-audio-embed], [data-rl-embed-wrapper]");
+      imageLayout.stop();
+      const residuals = document.querySelectorAll("[data-rl-video-embed], [data-rl-embed-kind], [data-rl-embed-sized], [data-rl-embed-author-cap], [data-rl-audio-embed], [data-rl-embed-wrapper], p[data-rl-standalone-image]");
       if (residuals.length !== 0) {
         throw new Error(\`Residual classifier attributes after stop(): \${residuals.length}\`);
       }
@@ -1183,6 +1309,7 @@ const runnerCode = `
         throw new Error("Residual --rl-embed-original-width after stop()");
       }
       classifier.start();
+      imageLayout.start();
     });
 
     document.getElementById("result").textContent = results
@@ -1198,6 +1325,15 @@ const bundle = await build({
     resolveDir: root,
     loader: "ts",
   },
+  plugins: [{
+    name: "obsidian-browser-stub",
+    setup(pluginBuild) {
+      pluginBuild.onResolve({ filter: /^obsidian$/ }, () => ({ path: "obsidian", namespace: "obsidian-stub" }));
+      pluginBuild.onLoad({ filter: /.*/, namespace: "obsidian-stub" }, () => ({
+        contents: "export const editorLivePreviewField = undefined;",
+      }));
+    },
+  }],
   bundle: true,
   format: "esm",
   write: false,

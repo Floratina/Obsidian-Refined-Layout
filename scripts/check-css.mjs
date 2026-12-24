@@ -255,9 +255,10 @@ const requiredEmbedAndImageRules = [
   ':is(iframe, :where(.webview-frame))[data-rl-embed-kind="fixed-audio"]',
   ':is(iframe, :where(.webview-frame))[data-rl-embed-kind="generic"]',
   ".webview-frame:is([data-rl-video-embed]",
-  ".markdown-preview-section > .el-p > p > .image-embed:",
-  ".markdown-preview-section > .el-p > p > .image-embed img[src]:",
-  "+ .el-p:has(> p > :is(img[src], .image-embed)):",
+  ".cm-content > .cm-line[data-rl-standalone-image] > .image-embed",
+  ".markdown-preview-section > .el-p > p[data-rl-standalone-image] > .image-embed:",
+  ".markdown-preview-section > .el-p > p[data-rl-standalone-image] > .image-embed img[src]:",
+  "+ .el-p:has(> p[data-rl-standalone-image] > :is(img[src], .image-embed)):",
 ];
 for (const rule of requiredEmbedAndImageRules) {
   if (!css.includes(rule)) {
@@ -295,6 +296,7 @@ const requiredImageBackgroundRules = [
   'data-rl-img-bg="detected"',
   'data-rl-img-bg="override"',
   'data-rl-img-bg="cors"',
+  "data-rl-img-bg-inline",
   "--rl-img-bg-color",
   ".lightbox .media-wrapper > img[src]",
   ".rl-image-bg-modal",

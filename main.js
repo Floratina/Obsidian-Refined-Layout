@@ -35,7 +35,7 @@ __export(main_exports, {
 });
 module.exports = __toCommonJS(main_exports);
 var import_obsidian7 = require("obsidian");
-var Obsidian2 = __toESM(require("obsidian"), 1);
+var Obsidian3 = __toESM(require("obsidian"), 1);
 
 // src/settings-export.ts
 var BASENAME = "refined-layout-settings";
@@ -255,6 +255,302 @@ function createBlankLineNavigation() {
   };
 }
 
+// src/image-layout.ts
+var import_state2 = require("@codemirror/state");
+var import_view2 = require("@codemirror/view");
+var Obsidian = __toESM(require("obsidian"), 1);
+var STANDALONE_IMAGE_ATTR = "data-rl-standalone-image";
+var STANDALONE_CONTEXT_IMAGE_ATTR = "data-rl-standalone-context-image";
+var IMAGE_EXTENSION = /\.(?:png|jpe?g|jfif|gif|webp|svg|bmp|avif|ico|tiff?|heic|heif)$/i;
+var CONTEXT_PREFIX = /^[ \t]*(?:>[ \t]?|(?:[-*+]|\d{1,9}[.)])[ \t]+(?:\[[ xX]\][ \t]+)?)/;
+var EXCLUDED2 = ".canvas-wrapper, .canvas-node, .canvas-embed, .mermaid, .block-language-dataviewjs, .block-language-dataview, .pdf-embed, .metadata-container, .view-header, .embedded-backlinks";
+var READ_CONTENT = ".markdown-preview-view.markdown-rendered .markdown-preview-section";
+var EDIT_CALLOUT = ".markdown-source-view.mod-cm6 :is(.callout, .cm-callout) .callout-content";
+function wikiImage(text) {
+  let end = text.length - 2;
+  for (let i = 3; i < text.length; i++) {
+    if (text[i] === "\\") {
+      if (text[i + 1] === "|") end = Math.min(end, i);
+      i++;
+    } else if (text[i] === "|" || text[i] === "#") end = Math.min(end, i);
+    else if (text.startsWith("]]", i)) {
+      return i === text.length - 2 && IMAGE_EXTENSION.test(text.slice(3, end).trim());
+    }
+  }
+  return false;
+}
+function afterPair(text, start, close) {
+  const open = text[start];
+  let depth = 1;
+  for (let i = start + 1; i < text.length; i++) {
+    if (text[i] === "\\") i++;
+    else if (text[i] === close) {
+      if (--depth === 0) return i + 1;
+    } else if (text[i] === open && (open === "[" || open === "(")) depth++;
+    else if (open === "<" && text[i] === "<") return -1;
+  }
+  return -1;
+}
+function markdownImage(text) {
+  const labelEnd = afterPair(text, 1, "]");
+  if (labelEnd < 0) return false;
+  if (text[labelEnd] === "[") return afterPair(text, labelEnd, "]") === text.length;
+  if (text[labelEnd] !== "(" || !text.endsWith(")")) return false;
+  const body = text.slice(labelEnd + 1, -1).trim();
+  if (!body) return false;
+  let i = 0;
+  if (body[0] === "<") {
+    i = afterPair(body, 0, ">");
+    if (i < 0 || !body.slice(1, i - 1).trim()) return false;
+  } else {
+    while (i < body.length && !/\s/.test(body[i])) {
+      if (body[i] === "\\") i += 2;
+      else if (body[i] === "(") {
+        i = afterPair(body, i, ")");
+        if (i < 0) return false;
+      } else if (body[i] === ")" || body[i] === "<" || body[i] === ">") return false;
+      else i++;
+    }
+  }
+  if (i === body.length) return true;
+  if (i > body.length || !/\s/.test(body[i])) return false;
+  const title = body.slice(i).trimStart();
+  const quote = title[0];
+  return (quote === '"' || quote === "'" || quote === "(") && afterPair(title, 0, quote === "(" ? ")" : quote) === title.length;
+}
+function htmlImage(text) {
+  if (!/^<img\s/i.test(text) || !text.endsWith(">")) return false;
+  const attribute2 = /\s+([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'`=<>]+)))?/y;
+  let src = false;
+  let offset = 4;
+  while (offset < text.length) {
+    attribute2.lastIndex = offset;
+    const match = attribute2.exec(text);
+    if (!match) break;
+    if (match[1].toLowerCase() === "src") {
+      if (src || !(match[2] ?? match[3] ?? match[4])?.trim()) return false;
+      src = true;
+    }
+    offset = attribute2.lastIndex;
+  }
+  return src && /^\s*\/?>$/.test(text.slice(offset));
+}
+function isStandaloneImageMarkdownLine(line) {
+  if (/^(?: {4}| {0,3}\t)|[\r\n]/.test(line)) return false;
+  const text = line.trim();
+  if (text[0] === "<") return htmlImage(text);
+  if (!text.startsWith("![")) return false;
+  if (text.startsWith("![[") && text.endsWith("]]")) return wikiImage(text);
+  return markdownImage(text);
+}
+function classifyImageMarkdownLine(line) {
+  let rest = line;
+  let prefix;
+  while (prefix = CONTEXT_PREFIX.exec(rest)) rest = rest.slice(prefix[0].length);
+  if (!isStandaloneImageMarkdownLine(rest)) return "none";
+  return rest === line ? "standalone" : "context-standalone";
+}
+function isStandaloneImageParagraph(paragraph) {
+  const list = paragraph.tagName === "LI";
+  let found = false;
+  let onLine = false;
+  for (const node of paragraph.childNodes) {
+    if (node.nodeType === 8 || node.nodeType === 3 && !node.textContent?.trim()) continue;
+    if (node.nodeType !== 1) return false;
+    const element = node;
+    if (element.tagName === "BR") {
+      onLine = false;
+      continue;
+    }
+    if (list && element.matches(".list-bullet, .list-collapse-indicator, input.task-list-item-checkbox, ul, ol")) continue;
+    if (onLine || !element.matches("img[src], .image-embed")) return false;
+    found = onLine = true;
+  }
+  return found;
+}
+function isStandaloneImageContainer(container) {
+  return container.matches("p, li, td, th") && isStandaloneImageParagraph(container);
+}
+function isInlineNoteImage(img) {
+  if (img.closest(".lightbox")) return false;
+  const container = img.closest("p, li, td, th, .cm-line");
+  if (!container) return false;
+  if (!container.matches(".cm-line")) return !isStandaloneImageContainer(container);
+  return !container.hasAttribute(STANDALONE_IMAGE_ATTR) && !container.hasAttribute(STANDALONE_CONTEXT_IMAGE_ATTR);
+}
+function nextFence(line, fence) {
+  const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+  if (!match) return fence;
+  const marker = match[1];
+  const tail = match[2];
+  if (fence) return marker.startsWith(fence) && !tail.trim() ? "" : fence;
+  return marker[0] === "`" && tail.includes("`") ? "" : marker;
+}
+var FencePrefix = class {
+  constructor() {
+    this.line = 1;
+    this.from = 0;
+    this.fence = "";
+  }
+  invalidate(from) {
+    if (from >= this.from) return;
+    this.line = 1;
+    this.from = 0;
+    this.fence = "";
+  }
+  before(doc, line) {
+    this.invalidate(line.from);
+    if (line.number > this.line) {
+      const lines = doc.iterLines(this.line, line.number);
+      while (!lines.next().done) this.fence = nextFence(lines.value, this.fence);
+      this.line = line.number;
+      this.from = line.from;
+    }
+    return this.fence;
+  }
+};
+function createImageLayoutExtension() {
+  const host = Obsidian;
+  const livePreviewField = host.editorLivePreviewField;
+  const standalone = import_view2.Decoration.line({ attributes: { [STANDALONE_IMAGE_ATTR]: "" } });
+  const context = import_view2.Decoration.line({ attributes: { [STANDALONE_CONTEXT_IMAGE_ATTR]: "" } });
+  function livePreview(view) {
+    const field = livePreviewField ? view.state.field(livePreviewField, false) : void 0;
+    if (typeof field === "boolean") return field;
+    const source = view.dom.closest(".markdown-source-view");
+    return !source || source.classList.contains("is-live-preview");
+  }
+  function build(view, prefix, live) {
+    if (!live || view.dom.closest(EXCLUDED2) || !view.visibleRanges.length) return import_view2.Decoration.none;
+    const table = !!view.dom.closest(".cm-table-widget");
+    const doc = view.state.doc;
+    const ranges = [];
+    const first = doc.lineAt(view.visibleRanges[0].from);
+    let next = first.number;
+    let fence = prefix.before(doc, first);
+    for (const { from, to } of view.visibleRanges) {
+      const start = doc.lineAt(from).number;
+      const end = doc.lineAt(to).number;
+      if (start > next) {
+        const skipped = doc.iterLines(next, start);
+        while (!skipped.next().done) fence = nextFence(skipped.value, fence);
+        next = start;
+      }
+      for (; next <= end; next++) {
+        const line = doc.line(next);
+        fence = nextFence(line.text, fence);
+        if (fence || !/^[ \t]*[!<>*+\d-]/.test(line.text)) continue;
+        const kind = classifyImageMarkdownLine(line.text);
+        if (kind !== "none") ranges.push((table || kind === "context-standalone" ? context : standalone).range(line.from));
+      }
+    }
+    return ranges.length ? import_view2.Decoration.set(ranges) : import_view2.Decoration.none;
+  }
+  return import_view2.ViewPlugin.define((view) => {
+    const prefix = new FencePrefix();
+    let live = livePreview(view);
+    return {
+      decorations: build(view, prefix, live),
+      update(update) {
+        const active = livePreview(update.view);
+        if (!update.docChanged && !update.viewportChanged && active === live) return;
+        live = active;
+        if (update.docChanged) update.changes.iterChangedRanges((from) => prefix.invalidate(from));
+        const decorations = build(update.view, prefix, live);
+        if (this.decorations !== decorations && !import_state2.RangeSet.eq([this.decorations], [decorations])) {
+          this.decorations = decorations;
+          update.view.requestMeasure();
+        }
+      }
+    };
+  }, { decorations: (plugin) => plugin.decorations });
+}
+var MARKED = `p[${STANDALONE_IMAGE_ATTR}]:not(.cm-line)`;
+var CANDIDATES = `${MARKED}, p:has(> img[src], > .image-embed)`;
+var SCOPE_CLASS = /(?:^|\s)(?:markdown-preview-view|markdown-rendered|markdown-preview-section|markdown-source-view|mod-cm6|cm-callout|callout|callout-content|canvas-wrapper|canvas-node|canvas-embed|mermaid|block-language-dataviewjs|block-language-dataview|pdf-embed|metadata-container|view-header|embedded-backlinks)(?:\s|$)/;
+var ImageLayoutClassifier = class {
+  constructor(requestMeasure) {
+    this.requestMeasure = requestMeasure;
+    this.observers = /* @__PURE__ */ new Map();
+    this.measureFrames = /* @__PURE__ */ new Map();
+  }
+  start() {
+    this.attachDocument(document);
+  }
+  attachDocument(doc) {
+    if (this.observers.has(doc)) return;
+    const observer = new MutationObserver((records) => {
+      const paragraphs = /* @__PURE__ */ new Set();
+      const collect = (node) => {
+        if (node.nodeType !== 1) return;
+        const element = node;
+        if (element.matches(CANDIDATES)) paragraphs.add(element);
+        for (const p of element.querySelectorAll(CANDIDATES)) paragraphs.add(p);
+      };
+      for (const record of records) {
+        const target = record.type === "characterData" ? record.target.parentElement : record.target;
+        if (!target) continue;
+        if (target.tagName === "P") paragraphs.add(target);
+        if (record.type === "attributes") {
+          const parent = target.parentElement;
+          if (parent?.tagName === "P") paragraphs.add(parent);
+          if (record.attributeName === "class" && (SCOPE_CLASS.test(target.getAttribute("class") ?? "") || SCOPE_CLASS.test(record.oldValue ?? ""))) collect(target);
+        } else if (record.type === "childList") {
+          for (const node of record.addedNodes) collect(node);
+          for (const node of record.removedNodes) collect(node);
+        }
+      }
+      if (paragraphs.size) this.update(doc, paragraphs);
+    });
+    observer.observe(doc.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeOldValue: true,
+      attributeFilter: ["src", "class"]
+    });
+    this.observers.set(doc, observer);
+    this.refresh(doc);
+  }
+  refresh(doc) {
+    if (!doc) {
+      for (const attached of this.observers.keys()) this.refresh(attached);
+    } else if (this.observers.has(doc)) this.update(doc, doc.querySelectorAll(CANDIDATES));
+  }
+  update(doc, paragraphs) {
+    let measure = false;
+    for (const p of paragraphs) {
+      if (p.ownerDocument !== doc || p.matches(".cm-line")) continue;
+      const edit = p.closest(EDIT_CALLOUT);
+      const standalone = p.isConnected && !!(edit || p.closest(READ_CONTENT)) && !p.closest(EXCLUDED2) && isStandaloneImageParagraph(p);
+      if (p.hasAttribute(STANDALONE_IMAGE_ATTR) === standalone) continue;
+      p.toggleAttribute(STANDALONE_IMAGE_ATTR, standalone);
+      if (edit && p.isConnected) measure = true;
+    }
+    const win = doc.defaultView;
+    if (measure && win && this.requestMeasure && !this.measureFrames.has(doc)) {
+      this.measureFrames.set(doc, win.requestAnimationFrame(() => {
+        this.measureFrames.delete(doc);
+        this.requestMeasure?.();
+      }));
+    }
+  }
+  detachDocument(doc) {
+    const observer = this.observers.get(doc);
+    if (!observer) return;
+    observer.disconnect();
+    this.observers.delete(doc);
+    const frame = this.measureFrames.get(doc);
+    if (frame !== void 0) doc.defaultView?.cancelAnimationFrame(frame);
+    this.measureFrames.delete(doc);
+    for (const p of doc.querySelectorAll(MARKED)) p.removeAttribute(STANDALONE_IMAGE_ATTR);
+  }
+  stop() {
+    for (const doc of this.observers.keys()) this.detachDocument(doc);
+  }
+};
+
 // src/i18n/language.ts
 function normalizeLanguagePreference(value) {
   switch (value) {
@@ -287,6 +583,7 @@ var NEUTRAL_LIGHT_GRAY_HEX = "#dcdfe4";
 function defaultImageBackground() {
   return {
     enabled: true,
+    inlineEnabled: false,
     dark: { preset: "neutral-light-gray", customColor: NEUTRAL_LIGHT_GRAY_HEX },
     light: { preset: "off", customColor: NEUTRAL_LIGHT_GRAY_HEX },
     corsFallback: { preset: "neutral-light-gray", customColor: NEUTRAL_LIGHT_GRAY_HEX }
@@ -314,6 +611,7 @@ function normalizeImageBackgroundSettings(candidate, defaults) {
   const source = candidate ?? {};
   return {
     enabled: typeof source.enabled === "boolean" ? source.enabled : defaults.enabled,
+    inlineEnabled: typeof source.inlineEnabled === "boolean" ? source.inlineEnabled : defaults.inlineEnabled,
     dark: normalizeImageBackgroundSlot(source.dark, defaults.dark),
     light: normalizeImageBackgroundSlot(source.light, defaults.light),
     corsFallback: normalizeImageBackgroundSlot(source.corsFallback, defaults.corsFallback)
@@ -1062,6 +1360,7 @@ function resolveEffectiveImageBackground(params) {
   }
   const slot = settings[theme];
   if (!settings.enabled || slot.preset === "off") return NONE;
+  if (params.isInline && !settings.inlineEnabled) return NONE;
   if (analysisStatus === "cors-blocked") {
     if (settings.corsFallback.preset === "off" || isOpaqueOnlyImageUrl(params.rawSrc ?? "")) return NONE;
     return { state: "cors", color: resolveSlotColor(settings.corsFallback) };
@@ -1073,8 +1372,9 @@ function resolveEffectiveImageBackground(params) {
 }
 var EDIT_VIEW = ".markdown-source-view.mod-cm6";
 var CONTENT = `${EDIT_VIEW} .cm-content, .markdown-preview-view.markdown-rendered .markdown-preview-section`;
-var EXCLUDED2 = ".canvas-wrapper, .canvas-node, .canvas-embed, .mermaid, .block-language-dataviewjs, .block-language-dataview, .pdf-embed, .callout-icon, .metadata-container, .view-header, .embedded-backlinks";
+var EXCLUDED3 = ".canvas-wrapper, .canvas-node, .canvas-embed, .mermaid, .block-language-dataviewjs, .block-language-dataview, .pdf-embed, .callout-icon, .metadata-container, .view-header, .embedded-backlinks";
 var ATTRIBUTE = "data-rl-img-bg";
+var INLINE_ATTRIBUTE = "data-rl-img-bg-inline";
 var COLOR = "--rl-img-bg-color";
 var PENDING = { analysisStatus: "pending", analysis: null };
 var BLOCKED = { analysisStatus: "cors-blocked", analysis: null };
@@ -1168,7 +1468,7 @@ var ImageBackgroundController = class {
     };
   }
   isEligibleNoteImage(element) {
-    return element?.tagName === "IMG" && !!element.getAttribute("src")?.trim() && !element.matches("img.cm-widgetBuffer, img.emoji") && !!element.closest(CONTENT) && !element.closest(`${EXCLUDED2}, .lightbox, .rl-image-bg-modal`);
+    return element?.tagName === "IMG" && !!element.getAttribute("src")?.trim() && !element.matches("img.cm-widgetBuffer, img.emoji") && !!element.closest(CONTENT) && !element.closest(`${EXCLUDED3}, .lightbox, .rl-image-bg-modal`);
   }
   isEligibleLightboxImage(element) {
     return element?.tagName === "IMG" && !!element.getAttribute("src")?.trim() && !!element.closest(".lightbox .media-wrapper") && !element.closest(".rl-image-bg-modal, .clickable-icon");
@@ -1347,11 +1647,13 @@ var ImageBackgroundController = class {
     const mode = lightbox ? this.lightboxMode(img.ownerDocument, settings) : img.closest(EDIT_VIEW) ? "edit" : "read";
     const theme = themeOf(img.ownerDocument);
     const override = settings.imageBackgroundOverrides[identity.key] ?? null;
+    const isInline = !lightbox && isInlineNoteImage(img);
     const invertEffective = theme === "dark" && hashHint === "invert-dark" && this.hasEffectiveInversion(img);
     return {
       mode,
       identity,
       theme,
+      isInline,
       moduleEnabled: settings[mode].modules.images,
       settings: settings[mode].imageBackground,
       override,
@@ -1363,7 +1665,7 @@ var ImageBackgroundController = class {
   inspectImage(img, onReady) {
     const context = this.imageContext(img);
     if (!context) return null;
-    const { identity, mode, theme, override, hashHint, invertEffective } = context;
+    const { identity, mode, theme, isInline, override, hashHint, invertEffective } = context;
     const measurement = this.analyze(img, identity.file);
     const effective = resolveEffectiveImageBackground({ ...context, ...measurement });
     const info = {
@@ -1372,6 +1674,7 @@ var ImageBackgroundController = class {
       previewSrc: img.currentSrc || img.src,
       mode,
       theme,
+      isInline,
       override,
       hashHint,
       invertEffective,
@@ -1402,11 +1705,14 @@ var ImageBackgroundController = class {
     let effective = NONE;
     if (context?.moduleEnabled) {
       const { override, hashHint, settings, theme, invertEffective } = context;
-      const detect = !override && settings.enabled && settings[theme].preset !== "off" && !isImageHashHintActive(hashHint, theme, invertEffective);
+      const detect = !override && settings.enabled && settings[theme].preset !== "off" && (!context.isInline || settings.inlineEnabled) && !isImageHashHintActive(hashHint, theme, invertEffective);
       effective = resolveEffectiveImageBackground(detect ? { ...context, ...this.analyze(img, context.identity.file) } : { ...context, analysisStatus: "pending" });
     }
     const state = effective.state === "none" || !effective.color ? null : effective.state;
-    if (img.getAttribute(ATTRIBUTE) === state && img.style.getPropertyValue(COLOR) === (effective.color ?? "")) return;
+    const inline = state && context?.isInline ? "" : null;
+    if (img.getAttribute(ATTRIBUTE) === state && img.style.getPropertyValue(COLOR) === (effective.color ?? "") && img.getAttribute(INLINE_ATTRIBUTE) === inline) return;
+    if (inline === null) img.removeAttribute(INLINE_ATTRIBUTE);
+    else img.setAttribute(INLINE_ATTRIBUTE, inline);
     if (state && effective.color) {
       img.setAttribute(ATTRIBUTE, state);
       img.style.setProperty(COLOR, effective.color);
@@ -1469,8 +1775,9 @@ var ImageBackgroundController = class {
         else for (const img of element.querySelectorAll("img")) images.add(img);
       };
       for (const record of records) {
-        const target = record.target;
-        if (target.matches("img, .internal-embed, .image-wrapper") || target.closest(".lightbox")) collect(target);
+        const target = record.type === "characterData" ? record.target.parentElement : record.target;
+        if (!target) continue;
+        if (record.attributeName === STANDALONE_IMAGE_ATTR || record.attributeName === STANDALONE_CONTEXT_IMAGE_ATTR || target.matches("img, .internal-embed, .image-wrapper") || target.closest(".lightbox") || record.type !== "attributes" && target.matches("p, li, td, th")) collect(target);
         for (const node of record.addedNodes) collect(node);
       }
       for (const img of images) {
@@ -1479,7 +1786,13 @@ var ImageBackgroundController = class {
         if (img.closest(".lightbox")) this.scheduleLightboxUpdate(doc, img);
       }
     });
-    observer.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["src", "class"] });
+    observer.observe(doc.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ["src", "class", STANDALONE_IMAGE_ATTR, STANDALONE_CONTEXT_IMAGE_ATTR]
+    });
     this.observers.set(doc, observer);
     doc.addEventListener("load", this.onLoad, true);
     this.refresh(doc);
@@ -1526,8 +1839,10 @@ var ImageBackgroundController = class {
     doc.removeEventListener("load", this.onLoad, true);
     for (const img of doc.querySelectorAll(`img[${ATTRIBUTE}]`)) {
       img.removeAttribute(ATTRIBUTE);
+      img.removeAttribute(INLINE_ATTRIBUTE);
       img.style.removeProperty(COLOR);
     }
+    for (const img of doc.querySelectorAll(`img[${INLINE_ATTRIBUTE}]`)) img.removeAttribute(INLINE_ATTRIBUTE);
   }
   stop() {
     this.generation++;
@@ -1761,6 +2076,8 @@ var en = {
   "imageBg.groupDesc": "Detect transparent images (including embedded SVG files) and add a backdrop when foreground details blend into the theme background.",
   "imageBg.enabled": "Automatic transparent image backdrop",
   "imageBg.enabledDesc": "Inspect loaded images in the note body and Callouts for transparency and contrast, adding a backdrop only when needed.",
+  "imageBg.inlineEnabled": "Automatic backdrop for inline images",
+  "imageBg.inlineEnabledDesc": "Also detect and apply automatic backdrops (without extra frame padding) to transparent images mixed with text or placed side by side on one line. Per-image overrides remain available from the context menu.",
   "imageBg.dark": "Dark mode background",
   "imageBg.darkDesc": "Background applied to transparent images containing dark text or details in dark mode.",
   "imageBg.light": "Light mode background",
@@ -1783,6 +2100,7 @@ var en = {
   "imageBg.statusAutoNone": "Current: No automatic backdrop needed",
   "imageBg.statusPending": "Current: Waiting for the image to finish loading",
   "imageBg.statusDisabled": "Current: Automatic backdrop is disabled for this view or theme",
+  "imageBg.statusInlineDisabled": "Current: Automatic backdrop is off for inline images (per-image override is still available)",
   "imageBg.statusCors": "Current: Cross-origin image (using fallback setting)",
   "imageBg.statusCorsOff": "Current: Cross-origin image (fallback is off)",
   "imageBg.statusCorsOpaque": "Current: Cross-origin image (opaque format; fallback skipped)",
@@ -2083,6 +2401,8 @@ var translations = {
   "imageBg.groupDesc": "\u81EA\u52A8\u68C0\u6D4B\u5305\u542B SVG \u6587\u4EF6\u5728\u5185\u7684\u900F\u660E\u5E95\u56FE\u7247\uFF0C\u5728\u524D\u666F\u6587\u5B57\u6216\u7EBF\u6761\u4E0E\u5F53\u524D\u4E3B\u9898\u80CC\u666F\u63A5\u8FD1\u65F6\u8865\u5145\u67D4\u548C\u5E95\u8272\u3002",
   "imageBg.enabled": "\u542F\u7528\u900F\u660E\u5E95\u56FE\u7247\u81EA\u52A8\u57AB\u5E95",
   "imageBg.enabledDesc": "\u68C0\u6D4B\u6B63\u6587\u4E0E Callout \u5185\u5DF2\u52A0\u8F7D\u56FE\u7247\u7684\u900F\u660E\u5EA6\u4E0E\u524D\u666F\u660E\u6697\uFF0C\u4EC5\u5728\u9700\u8981\u65F6\u8865\u5145\u80CC\u666F\u8272\u3002",
+  "imageBg.inlineEnabled": "\u884C\u5185\u56FE\u7247\u81EA\u52A8\u57AB\u5E95",
+  "imageBg.inlineEnabledDesc": "\u5F00\u542F\u540E\uFF0C\u6B63\u6587\u6216 Callout \u4E2D\u4E0E\u6587\u5B57\u6DF7\u6392\u3001\u6216\u540C\u884C\u5E76\u6392\u7684\u900F\u660E\u56FE\u7247\u4E5F\u4F1A\u53C2\u4E0E\u81EA\u52A8\u68C0\u6D4B\u4E0E\u57AB\u5E95\uFF08\u4E0D\u9644\u52A0\u5916\u6846\u7559\u767D\uFF09\uFF1B\u5173\u95ED\u65F6\u4ECD\u53EF\u901A\u8FC7\u53F3\u952E\u5355\u72EC\u6307\u5B9A\u80CC\u666F\u8272\u3002",
   "imageBg.dark": "\u6DF1\u8272\u6A21\u5F0F\u80CC\u666F\u8272",
   "imageBg.darkDesc": "\u5728\u6DF1\u8272\u6A21\u5F0F\u4E0B\uFF0C\u4E3A\u5305\u542B\u6DF1\u8272\u6587\u5B57\u6216\u7EBF\u6761\u7684\u900F\u660E\u56FE\u7247\u8865\u5145\u7684\u80CC\u666F\u8272\u3002",
   "imageBg.light": "\u6D45\u8272\u6A21\u5F0F\u80CC\u666F\u8272",
@@ -2105,6 +2425,7 @@ var translations = {
   "imageBg.statusAutoNone": "\u5F53\u524D\u72B6\u6001\uFF1A\u81EA\u52A8\u68C0\u6D4B\u5224\u5B9A\u65E0\u9700\u57AB\u5E95",
   "imageBg.statusPending": "\u5F53\u524D\u72B6\u6001\uFF1A\u56FE\u7247\u5C1A\u672A\u52A0\u8F7D\u5B8C\u6210\uFF0C\u6682\u672A\u5206\u6790",
   "imageBg.statusDisabled": "\u5F53\u524D\u72B6\u6001\uFF1A\u5F53\u524D\u6A21\u5F0F\u6216\u4E3B\u9898\u672A\u542F\u7528\u81EA\u52A8\u57AB\u5E95",
+  "imageBg.statusInlineDisabled": "\u5F53\u524D\u72B6\u6001\uFF1A\u884C\u5185\u56FE\u7247\u81EA\u52A8\u57AB\u5E95\u5DF2\u5173\u95ED\uFF08\u53EF\u5355\u72EC\u6307\u5B9A\u80CC\u666F\u8272\uFF09",
   "imageBg.statusCors": "\u5F53\u524D\u72B6\u6001\uFF1A\u8DE8\u57DF\u5916\u94FE\u56FE\u7247\uFF08\u6B63\u6309\u56DE\u9000\u9009\u9879\u5904\u7406\uFF09",
   "imageBg.statusCorsOff": "\u5F53\u524D\u72B6\u6001\uFF1A\u8DE8\u57DF\u5916\u94FE\u56FE\u7247\uFF08\u56DE\u9000\u80CC\u666F\u5DF2\u5173\u95ED\uFF09",
   "imageBg.statusCorsOpaque": "\u5F53\u524D\u72B6\u6001\uFF1A\u8DE8\u57DF\u5916\u94FE\u56FE\u7247\uFF08\u4E0D\u900F\u660E\u683C\u5F0F\uFF0C\u5DF2\u8DF3\u8FC7\u56DE\u9000\u57AB\u5E95\uFF09",
@@ -2405,6 +2726,8 @@ var translations2 = {
   "imageBg.groupDesc": "\u81EA\u52D5\u5075\u6E2C\u5305\u542B SVG \u6A94\u6848\u5728\u5167\u7684\u900F\u660E\u5E95\u5716\u7247\uFF0C\u5728\u524D\u666F\u6587\u5B57\u6216\u7DDA\u689D\u8207\u76EE\u524D\u4E3B\u984C\u80CC\u666F\u63A5\u8FD1\u6642\u88DC\u5145\u67D4\u548C\u5E95\u8272\u3002",
   "imageBg.enabled": "\u555F\u7528\u900F\u660E\u5E95\u5716\u7247\u81EA\u52D5\u588A\u5E95",
   "imageBg.enabledDesc": "\u5075\u6E2C\u5167\u6587\u8207 Callout \u5167\u5DF2\u8F09\u5165\u5716\u7247\u7684\u900F\u660E\u5EA6\u8207\u524D\u666F\u660E\u6697\uFF0C\u50C5\u5728\u9700\u8981\u6642\u88DC\u5145\u80CC\u666F\u8272\u3002",
+  "imageBg.inlineEnabled": "\u884C\u5167\u5716\u7247\u81EA\u52D5\u588A\u5E95",
+  "imageBg.inlineEnabledDesc": "\u958B\u555F\u5F8C\uFF0C\u5167\u6587\u6216 Callout \u4E2D\u8207\u6587\u5B57\u6DF7\u6392\u3001\u6216\u540C\u884C\u4E26\u6392\u7684\u900F\u660E\u5716\u7247\u4E5F\u6703\u53C3\u8207\u81EA\u52D5\u5075\u6E2C\u8207\u588A\u5E95\uFF08\u4E0D\u9644\u52A0\u5916\u6846\u7559\u767D\uFF09\uFF1B\u95DC\u9589\u6642\u4ECD\u53EF\u900F\u904E\u53F3\u9375\u55AE\u7368\u6307\u5B9A\u80CC\u666F\u8272\u3002",
   "imageBg.dark": "\u6DF1\u8272\u6A21\u5F0F\u80CC\u666F\u8272",
   "imageBg.darkDesc": "\u5728\u6DF1\u8272\u6A21\u5F0F\u4E0B\uFF0C\u70BA\u5305\u542B\u6DF1\u8272\u6587\u5B57\u6216\u7DDA\u689D\u7684\u900F\u660E\u5716\u7247\u88DC\u5145\u7684\u80CC\u666F\u8272\u3002",
   "imageBg.light": "\u6DFA\u8272\u6A21\u5F0F\u80CC\u666F\u8272",
@@ -2427,6 +2750,7 @@ var translations2 = {
   "imageBg.statusAutoNone": "\u76EE\u524D\u72C0\u614B\uFF1A\u81EA\u52D5\u5075\u6E2C\u5224\u5B9A\u7121\u9700\u588A\u5E95",
   "imageBg.statusPending": "\u76EE\u524D\u72C0\u614B\uFF1A\u5716\u7247\u5C1A\u672A\u8F09\u5165\u5B8C\u6210\uFF0C\u66AB\u672A\u5206\u6790",
   "imageBg.statusDisabled": "\u76EE\u524D\u72C0\u614B\uFF1A\u76EE\u524D\u6A21\u5F0F\u6216\u4E3B\u984C\u672A\u555F\u7528\u81EA\u52D5\u588A\u5E95",
+  "imageBg.statusInlineDisabled": "\u76EE\u524D\u72C0\u614B\uFF1A\u884C\u5167\u5716\u7247\u81EA\u52D5\u588A\u5E95\u5DF2\u95DC\u9589\uFF08\u53EF\u55AE\u7368\u6307\u5B9A\u80CC\u666F\u8272\uFF09",
   "imageBg.statusCors": "\u76EE\u524D\u72C0\u614B\uFF1A\u8DE8\u7DB2\u57DF\u5916\u9023\u5716\u7247\uFF08\u4F9D\u56DE\u9000\u8A2D\u5B9A\u8655\u7406\u4E2D\uFF09",
   "imageBg.statusCorsOff": "\u76EE\u524D\u72C0\u614B\uFF1A\u8DE8\u7DB2\u57DF\u5916\u9023\u5716\u7247\uFF08\u56DE\u9000\u80CC\u666F\u5DF2\u95DC\u9589\uFF09",
   "imageBg.statusCorsOpaque": "\u76EE\u524D\u72C0\u614B\uFF1A\u8DE8\u7DB2\u57DF\u5916\u9023\u5716\u7247\uFF08\u4E0D\u900F\u660E\u683C\u5F0F\uFF0C\u5DF2\u7565\u904E\u56DE\u9000\u588A\u5E95\uFF09",
@@ -2727,6 +3051,8 @@ var translations3 = {
   "imageBg.groupDesc": "SVG \u30D5\u30A1\u30A4\u30EB\u3092\u542B\u3080\u900F\u904E\u753B\u50CF\u3092\u81EA\u52D5\u5224\u5B9A\u3057\u3001\u6587\u5B57\u3084\u7DDA\u306A\u3069\u304C\u30C6\u30FC\u30DE\u80CC\u666F\u306B\u6EB6\u3051\u8FBC\u3080\u5834\u5408\u306B\u80CC\u666F\u8272\u3092\u88DC\u3044\u307E\u3059\u3002",
   "imageBg.enabled": "\u900F\u904E\u753B\u50CF\u306E\u81EA\u52D5\u80CC\u666F\u3092\u6709\u52B9\u306B\u3059\u308B",
   "imageBg.enabledDesc": "\u672C\u6587\u3068 Callout \u5185\u306E\u8AAD\u307F\u8FBC\u307F\u6E08\u307F\u753B\u50CF\u306E\u900F\u660E\u5EA6\u3068\u660E\u6697\u3092\u78BA\u8A8D\u3057\u3001\u5FC5\u8981\u306A\u5834\u5408\u306E\u307F\u80CC\u666F\u8272\u3092\u8FFD\u52A0\u3057\u307E\u3059\u3002",
+  "imageBg.inlineEnabled": "\u30A4\u30F3\u30E9\u30A4\u30F3\u753B\u50CF\u306E\u81EA\u52D5\u80CC\u666F",
+  "imageBg.inlineEnabledDesc": "\u6709\u52B9\u306B\u3059\u308B\u3068\u3001\u672C\u6587\u3084 Callout \u5185\u3067\u6587\u7AE0\u3068\u6DF7\u5728\u3059\u308B\u900F\u904E\u753B\u50CF\u3084\u540C\u3058\u884C\u306B\u4E26\u3076\u900F\u904E\u753B\u50CF\u306B\u3082\u81EA\u52D5\u80CC\u666F\u3092\u9069\u7528\u3057\u307E\u3059\uFF08\u4F59\u767D\u30D5\u30EC\u30FC\u30E0\u306A\u3057\uFF09\u3002\u7121\u52B9\u3067\u3082\u53F3\u30AF\u30EA\u30C3\u30AF\u304B\u3089\u500B\u5225\u6307\u5B9A\u3067\u304D\u307E\u3059\u3002",
   "imageBg.dark": "\u30C0\u30FC\u30AF\u30E2\u30FC\u30C9\u306E\u80CC\u666F\u8272",
   "imageBg.darkDesc": "\u30C0\u30FC\u30AF\u30E2\u30FC\u30C9\u3067\u6697\u3044\u6587\u5B57\u3084\u7DDA\u3092\u542B\u3080\u900F\u904E\u753B\u50CF\u306B\u9069\u7528\u3059\u308B\u80CC\u666F\u8272\u3002",
   "imageBg.light": "\u30E9\u30A4\u30C8\u30E2\u30FC\u30C9\u306E\u80CC\u666F\u8272",
@@ -2749,6 +3075,7 @@ var translations3 = {
   "imageBg.statusAutoNone": "\u73FE\u5728\u306E\u72B6\u614B\uFF1A\u81EA\u52D5\u5224\u5B9A\u3067\u306F\u80CC\u666F\u4E0D\u8981",
   "imageBg.statusPending": "\u73FE\u5728\u306E\u72B6\u614B\uFF1A\u753B\u50CF\u306E\u8AAD\u307F\u8FBC\u307F\u5F85\u3061\u306E\u305F\u3081\u672A\u5224\u5B9A",
   "imageBg.statusDisabled": "\u73FE\u5728\u306E\u72B6\u614B\uFF1A\u3053\u306E\u30D3\u30E5\u30FC\u307E\u305F\u306F\u30C6\u30FC\u30DE\u3067\u306F\u81EA\u52D5\u80CC\u666F\u304C\u7121\u52B9",
+  "imageBg.statusInlineDisabled": "\u73FE\u5728\u306E\u72B6\u614B\uFF1A\u30A4\u30F3\u30E9\u30A4\u30F3\u753B\u50CF\u306E\u81EA\u52D5\u80CC\u666F\u306F\u7121\u52B9\uFF08\u500B\u5225\u6307\u5B9A\u306F\u5229\u7528\u53EF\u80FD\uFF09",
   "imageBg.statusCors": "\u73FE\u5728\u306E\u72B6\u614B\uFF1A\u5916\u90E8\u753B\u50CF\uFF08CORS \u30D5\u30A9\u30FC\u30EB\u30D0\u30C3\u30AF\u8A2D\u5B9A\u3092\u9069\u7528\u4E2D\uFF09",
   "imageBg.statusCorsOff": "\u73FE\u5728\u306E\u72B6\u614B\uFF1A\u5916\u90E8\u753B\u50CF\uFF08CORS \u30D5\u30A9\u30FC\u30EB\u30D0\u30C3\u30AF\u306F\u7121\u52B9\uFF09",
   "imageBg.statusCorsOpaque": "\u73FE\u5728\u306E\u72B6\u614B\uFF1A\u5916\u90E8\u753B\u50CF\uFF08\u4E0D\u900F\u904E\u5F62\u5F0F\u306E\u305F\u3081\u30D5\u30A9\u30FC\u30EB\u30D0\u30C3\u30AF\u3092\u30B9\u30AD\u30C3\u30D7\u4E2D\uFF09",
@@ -2881,7 +3208,7 @@ function getTranslator(preference = "auto") {
 }
 
 // src/image-background-modal.ts
-var Obsidian = __toESM(require("obsidian"), 1);
+var Obsidian2 = __toESM(require("obsidian"), 1);
 var import_obsidian2 = require("obsidian");
 
 // src/modal-keyboard-avoidance.ts
@@ -3049,6 +3376,7 @@ function resolveImageBackgroundStatusKey(info, moduleEnabled, bgSettings) {
     return info.hashHint === "invert-dark" ? "imageBg.statusInvert" : "imageBg.statusHashHint";
   }
   if (!bgSettings.enabled || bgSettings[info.theme].preset === "off") return "imageBg.statusDisabled";
+  if (info.isInline && !bgSettings.inlineEnabled) return "imageBg.statusInlineDisabled";
   if (info.analysisStatus === "pending") return "imageBg.statusPending";
   if (info.analysisStatus === "cors-blocked") {
     if (bgSettings.corsFallback.preset === "off") return "imageBg.statusCorsOff";
@@ -3100,6 +3428,7 @@ var ImageBackgroundOverrideModal = class extends import_obsidian2.Modal {
     const updatePreview = () => {
       const effective = selectedPreset === "auto" ? resolveEffectiveImageBackground({
         theme: info.theme,
+        isInline: info.isInline,
         moduleEnabled: this.plugin.settings[info.mode].modules.images,
         settings: this.plugin.getImageBackground(info.mode),
         override: null,
@@ -3114,7 +3443,7 @@ var ImageBackgroundOverrideModal = class extends import_obsidian2.Modal {
       };
       if (effective.state !== "none" && effective.color) {
         previewImg.style.backgroundColor = effective.color;
-        previewImg.toggleClass("rl-image-bg-preview-padded", effective.state !== "cors");
+        previewImg.toggleClass("rl-image-bg-preview-padded", effective.state !== "cors" && !info.isInline);
       } else {
         previewImg.style.removeProperty("background-color");
         previewImg.removeClass("rl-image-bg-preview-padded");
@@ -3201,7 +3530,7 @@ var ImageBackgroundOverrideModal = class extends import_obsidian2.Modal {
       }
       this.close();
     }));
-    const isMobile = (Obsidian.Platform?.isMobile ?? false) || this.modalEl.ownerDocument.body.classList.contains("is-mobile");
+    const isMobile = (Obsidian2.Platform?.isMobile ?? false) || this.modalEl.ownerDocument.body.classList.contains("is-mobile");
     this.detachKeyboardAvoidance = attachModalKeyboardAvoidance({
       mobile: isMobile,
       modalEl: this.modalEl,
@@ -3242,6 +3571,15 @@ var ImageContextMenu = class {
       menu.addItem((item) => {
         item.setSection("refined-layout").setTitle(t("imageBg.contextMenu")).setIcon("palette").onClick(() => {
           new ImageBackgroundOverrideModal(this.app, this.plugin, img).open();
+        });
+      });
+      if (!this.plugin.isInlineNoteImage(img)) return;
+      const bg = this.plugin.getImageBackground(mode);
+      menu.addItem((item) => {
+        item.setSection("refined-layout").setTitle(t("imageBg.inlineEnabled")).setChecked(bg.enabled && bg.inlineEnabled).setDisabled(!bg.enabled).onClick(() => {
+          const current = this.plugin.getImageBackground(mode);
+          if (!current.enabled) return;
+          this.plugin.setImageBackgroundInlineEnabled(mode, !current.inlineEnabled);
         });
       });
     };
@@ -3578,6 +3916,7 @@ var SettingsCatalog = class {
     this.addToggle(embedsCard, ["embeds", "genericEnabled"], this.t("embeds.generic"), this.t("embeds.genericDesc"));
     const imageBgCard = this.addGroup(content, "imageBackground", this.t("imageBg.group"), { infoBoxes: [this.t("imageBg.groupDesc")] });
     this.addToggle(imageBgCard, ["imageBackground", "enabled"], this.t("imageBg.enabled"), this.t("imageBg.enabledDesc"));
+    this.addToggle(imageBgCard, ["imageBackground", "inlineEnabled"], this.t("imageBg.inlineEnabled"), this.t("imageBg.inlineEnabledDesc"));
     this.addImageBackgroundSlot(imageBgCard, "dark", this.t("imageBg.dark"), this.t("imageBg.darkDesc"));
     this.addImageBackgroundSlot(imageBgCard, "light", this.t("imageBg.light"), this.t("imageBg.lightDesc"));
     this.addImageBackgroundSlot(imageBgCard, "corsFallback", this.t("imageBg.corsFallback"), this.t("imageBg.corsFallbackDesc"));
@@ -5410,10 +5749,15 @@ var RefinedLayoutSettingTab = class extends import_obsidian5.PluginSettingTab {
   renderToggle(setting, mode, field, onMutate) {
     const [section, key] = field.path;
     const isImageBg = section === "imageBackground";
-    const isDisabled = () => isImageBg && !this.plugin.settings[mode].modules.images;
+    const isInlineImageBg = isImageBg && key === "inlineEnabled";
+    const isDisabled = () => {
+      if (!isImageBg) return false;
+      if (!this.plugin.settings[mode].modules.images) return true;
+      return isInlineImageBg && !this.plugin.getImageBackground(mode).enabled;
+    };
     let toggleRef = null;
     let syncing = false;
-    const readValue = () => isImageBg ? this.plugin.getImageBackground(mode).enabled : this.plugin.getEmbedEnabled(mode, key);
+    const readValue = () => isImageBg ? isInlineImageBg ? this.plugin.getImageBackground(mode).inlineEnabled : this.plugin.getImageBackground(mode).enabled : this.plugin.getEmbedEnabled(mode, key);
     const sync = () => {
       const disabled = isDisabled();
       if (toggleRef) {
@@ -5428,7 +5772,11 @@ var RefinedLayoutSettingTab = class extends import_obsidian5.PluginSettingTab {
       toggle.setValue(readValue()).setDisabled(isDisabled()).onChange((next) => {
         if (syncing || isDisabled()) return;
         if (isImageBg) {
-          this.plugin.setImageBackgroundEnabled(mode, next);
+          if (isInlineImageBg) {
+            this.plugin.setImageBackgroundInlineEnabled(mode, next);
+          } else {
+            this.plugin.setImageBackgroundEnabled(mode, next);
+          }
         } else {
           this.plugin.setEmbedEnabled(mode, key, next);
         }
@@ -5758,7 +6106,7 @@ var UpdateNotesModal = class extends import_obsidian6.Modal {
 // src/table-typography.ts
 var TABLE_ATTRIBUTE = "data-rl-table-typography";
 var BLANK_CLASS = "rl-table-blank-line";
-var EXCLUDED3 = ".canvas-wrapper, .canvas-node, .mermaid, .block-language-dataviewjs";
+var EXCLUDED4 = ".canvas-wrapper, .canvas-node, .mermaid, .block-language-dataviewjs";
 var BREAK_EXCLUDED = "pre, code, svg, math, .math, .MathJax, .markdown-embed";
 function previousContent(node) {
   let previous = node.previousSibling;
@@ -5861,7 +6209,7 @@ var TableTypography = class {
     const mode = table.closest(".markdown-source-view.mod-cm6") ? "edit" : table.closest(".markdown-preview-view.markdown-rendered") ? "read" : null;
     const context = table.closest(".callout, .cm-callout") ? "callout" : table.closest("blockquote, .el-blockquote") ? "blockquote" : null;
     const module2 = context === "callout" ? "callouts" : context === "blockquote" ? "blockquotes" : "tables";
-    const enabled = mode !== null && !table.closest(EXCLUDED3) && this.getSettings()[mode].modules[module2];
+    const enabled = mode !== null && !table.closest(EXCLUDED4) && this.getSettings()[mode].modules[module2];
     const expected = enabled ? `${mode}-${context ? `${context}-table` : "table"}` : null;
     if (table.getAttribute(TABLE_ATTRIBUTE) !== expected) {
       if (expected === null) table.removeAttribute(TABLE_ATTRIBUTE);
@@ -5903,7 +6251,7 @@ var VIDEO_EMBED_ATTRIBUTE = "data-rl-video-embed";
 var VIDEO_ASPECT_RATIO_PROPERTY = "--rl-video-aspect-ratio";
 var EDIT_VIEW2 = ".markdown-source-view.mod-cm6";
 var NOTE_VIEWS = `${EDIT_VIEW2}, .markdown-preview-view.markdown-rendered`;
-var EXCLUDED4 = ".canvas-wrapper, .canvas-node, .canvas-embed, .markdown-embed, .pdf-embed, .mermaid, .block-language-dataviewjs, .block-language-dataview, .cm-table-widget, table";
+var EXCLUDED5 = ".canvas-wrapper, .canvas-node, .canvas-embed, .markdown-embed, .pdf-embed, .mermaid, .block-language-dataviewjs, .block-language-dataview, .cm-table-widget, table";
 var KIND = "data-rl-embed-kind";
 var SIZED = "data-rl-embed-sized";
 var AUDIO = "data-rl-audio-embed";
@@ -6148,7 +6496,7 @@ var BLOCKS = ".cm-line, .cm-html-embed, .el-p, .el-iframe, .el-audio, .el-div, .
 var MULTI_BLOCK = ".cm-content, .callout-content";
 var EDIT_LINE = ".cm-content > .cm-line:not(.HyperMD-header, .HyperMD-list-line, .HyperMD-quote, .HyperMD-codeblock)";
 var INLINE_HTML = `${EDIT_LINE} > .cm-html-embed`;
-var EXCLUDED_CLASSES = new Set(EXCLUDED4.split(", ").filter((selector) => selector.startsWith(".")).map((selector) => selector.slice(1)));
+var EXCLUDED_CLASSES = new Set(EXCLUDED5.split(", ").filter((selector) => selector.startsWith(".")).map((selector) => selector.slice(1)));
 var HIDDEN = '[hidden], [aria-hidden="true"]';
 var MEDIA_WRAPPER = ".cm-html-embed > div:not(.webview-frame), .el-div > div:not(.webview-frame)";
 var BLOCK_HTML = ".cm-content > div.cm-html-embed.cm-embed-block";
@@ -6334,7 +6682,7 @@ var VideoEmbedClassifier = class {
           if (host && (target.matches(".cm-html-embed > div") || ACTION_CLASS.test(target.classList.value) || ACTION_CLASS.test(record.oldValue ?? ""))) blocks.add(host);
           if (target.matches(TARGETS) || target.matches(".el-div > div")) {
             blocks.add(target.closest(".audio-embed") ?? target);
-          } else if ((target.matches(`${EXCLUDED4}, .cm-line, .callout, .callout-content, .cm-line > .cm-html-embed, .cm-html-embed > p, ${BLOCK_HTML}`) || record.oldValue?.split(/\s+/).some((name) => EXCLUDED_CLASSES.has(name) || name === "cm-html-embed" || name === "cm-line" || name === "cm-embed-block" && target.matches(".cm-content > .cm-html-embed"))) && target.querySelector(TARGETS)) {
+          } else if ((target.matches(`${EXCLUDED5}, .cm-line, .callout, .callout-content, .cm-line > .cm-html-embed, .cm-html-embed > p, ${BLOCK_HTML}`) || record.oldValue?.split(/\s+/).some((name) => EXCLUDED_CLASSES.has(name) || name === "cm-html-embed" || name === "cm-line" || name === "cm-embed-block" && target.matches(".cm-content > .cm-html-embed"))) && target.querySelector(TARGETS)) {
             blocks.add(target);
           }
           continue;
@@ -6390,7 +6738,7 @@ var VideoEmbedClassifier = class {
     for (const element of targets) {
       if (element.hasAttribute(WRAPPER)) wrappers.add(element);
       const view = element.isConnected && element.closest(NOTE_VIEWS);
-      const eligible = view && !element.closest(EXCLUDED4);
+      const eligible = view && !element.closest(EXCLUDED5);
       let changed = false;
       const frame = element.matches(FRAME_TARGETS);
       if (frame) {
@@ -6492,6 +6840,7 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
     this.blankLineNavigation = createBlankLineNavigation();
     this.tableTypography = new TableTypography(() => this.settings);
     this.videoEmbeds = new VideoEmbedClassifier(() => this.blankLineNavigation.requestMeasure());
+    this.imageLayout = new ImageLayoutClassifier(() => this.blankLineNavigation.requestMeasure());
     this.imageBackgrounds = new ImageBackgroundController(this.app, () => this.settings, () => this.blankLineNavigation.requestMeasure());
     this.imageContextMenu = new ImageContextMenu(this.app, this);
     this.hadPersistedDataOnLoad = false;
@@ -6508,6 +6857,7 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
       this.lastSeenUpdateNotesId = data.lastSeenUpdateNotesId;
     }
     this.registerEditorExtension(this.blankLineNavigation.extension);
+    this.registerEditorExtension(createImageLayoutExtension());
     if (typeof window !== "undefined" && window.document?.body) this.attachDocument(window.document);
     this.app.workspace.iterateAllLeaves?.((leaf) => {
       const doc = leaf.view?.containerEl?.ownerDocument;
@@ -6531,6 +6881,7 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
     for (const doc of this.attachedDocuments) this.detachDocument(doc);
     this.tableTypography.stop();
     this.videoEmbeds.stop();
+    this.imageLayout.stop();
     this.imageBackgrounds.stop();
     this.imageContextMenu.stop();
     if (this.saveTimer !== null) {
@@ -6598,6 +6949,11 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
     this.settings[mode].imageBackground.enabled = enabled;
     this.applyAndScheduleSave("images");
   }
+  setImageBackgroundInlineEnabled(mode, enabled) {
+    if (this.settings[mode].imageBackground.inlineEnabled === enabled) return;
+    this.settings[mode].imageBackground.inlineEnabled = enabled;
+    this.applyAndScheduleSave("images");
+  }
   setImageBackgroundSlot(mode, slot, patch) {
     const background = this.settings[mode].imageBackground;
     background[slot] = normalizeImageBackgroundSlot(patch, background[slot]);
@@ -6633,6 +6989,9 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
   }
   isEligibleNoteImage(element) {
     return this.imageBackgrounds.isEligibleNoteImage(element);
+  }
+  isInlineNoteImage(element) {
+    return this.isEligibleNoteImage(element) && isInlineNoteImage(element);
   }
   setModule(mode, module2, enabled) {
     if (this.settings[mode].modules[module2] === enabled) return;
@@ -6681,7 +7040,7 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
     new import_obsidian7.Notice(getTranslator(language)("notice.resetAll"));
   }
   async exportSettings(ownerDoc) {
-    const { Platform: Platform2 } = Obsidian2;
+    const { Platform: Platform2 } = Obsidian3;
     const result = await exportSettingsFile(this.settings, this.app.vault, Platform2?.isMobile ?? false, ownerDoc ?? document);
     const t = getTranslator(this.settings.language);
     switch (result.status) {
@@ -6738,6 +7097,7 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
     this.startMermaidObserver(doc);
     this.tableTypography.attachDocument(doc);
     this.videoEmbeds.attachDocument(doc);
+    this.imageLayout.attachDocument(doc);
     this.imageBackgrounds.attachDocument(doc);
     this.imageContextMenu.attachDocument(doc);
     this.blankLineNavigation.requestMeasure();
@@ -6748,6 +7108,7 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
     this.mermaidObservers.delete(doc);
     this.tableTypography.detachDocument(doc);
     this.videoEmbeds.detachDocument(doc);
+    this.imageLayout.detachDocument(doc);
     this.imageBackgrounds.detachDocument(doc);
     this.imageContextMenu.detachDocument(doc);
     this.clearAppliedStyles(doc);
@@ -6787,6 +7148,7 @@ var RefinedLayoutPlugin = class extends import_obsidian7.Plugin {
     }
     this.tableTypography.refresh();
     this.videoEmbeds.refresh();
+    this.imageLayout.refresh();
     this.imageBackgrounds.refresh();
     this.blankLineNavigation.requestMeasure();
   }

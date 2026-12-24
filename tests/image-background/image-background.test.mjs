@@ -295,8 +295,8 @@ test("colors, link hints and external identities normalize without losing query 
 
 test("default and custom mode settings and overrides round-trip through load and import", () => {
   const saved = structuredClone(DEFAULT_SETTINGS);
-  saved.edit.imageBackground = { enabled: false, dark: custom, light: off, corsFallback: custom };
-  saved.read.imageBackground = { enabled: true, dark: off, light: custom, corsFallback: off };
+  saved.edit.imageBackground = { enabled: false, inlineEnabled: true, dark: custom, light: off, corsFallback: custom };
+  saved.read.imageBackground = { enabled: true, inlineEnabled: false, dark: off, light: custom, corsFallback: off };
   saved.imageBackgroundOverrides = { "vault:图.png": custom, "url:https://example.org/image": off };
   assert.deepEqual(mergeSettings(saved), saved);
   assert.deepEqual(parseSettingsJson(JSON.stringify(saved)), saved);
@@ -304,7 +304,7 @@ test("default and custom mode settings and overrides round-trip through load and
 
 test("invalid fields fall back independently and malformed overrides are dropped", () => {
   const saved = parseSettingsJson(JSON.stringify({
-    schemaVersion: 3, edit: { imageBackground: { enabled: 0, dark: { preset: "bad", customColor: "#ABC" }, light: null } },
+    schemaVersion: 3, edit: { imageBackground: { enabled: 0, inlineEnabled: "true", dark: { preset: "bad", customColor: "#ABC" }, light: null } },
     imageBackgroundOverrides: { "": custom, " ": off, bad: null, unknown: { preset: "bad" }, good: { preset: "custom", customColor: "invalid" } },
   }));
   assert.deepEqual(saved.edit.imageBackground, { ...DEFAULT_SETTINGS.edit.imageBackground, dark: { preset: "neutral-light-gray", customColor: "#aabbcc" } });
@@ -316,9 +316,34 @@ test("older configurations inherit independent edit and read defaults", () => {
     const saved = parseSettingsJson(JSON.stringify({ schemaVersion, edit: {}, read: {} }));
     assert.equal(saved.schemaVersion, 3);
     assert.deepEqual(saved.imageBackgroundOverrides, {});
-    for (const mode of ["edit", "read"]) assert.deepEqual(saved[mode].imageBackground, DEFAULT_SETTINGS[mode].imageBackground);
+    for (const mode of ["edit", "read"]) {
+      assert.deepEqual(saved[mode].imageBackground, DEFAULT_SETTINGS[mode].imageBackground);
+      assert.equal(saved[mode].imageBackground.inlineEnabled, false);
+    }
     saved.edit.imageBackground.dark.preset = "off";
     assert.equal(saved.read.imageBackground.dark.preset, "neutral-light-gray");
+  }
+});
+
+test("inline detection gates pixels and CORS after module, override, hint and theme choices", () => {
+  const enabled = { ...settings, inlineEnabled: true };
+  for (const analysisStatus of ["analyzed", "cors-blocked"]) {
+    const inline = { isInline: true, analysisStatus, rawSrc: "https://example.org/icon" };
+    assert.deepEqual(resolve(inline), none);
+    assert.equal(modalStatus(inline), "imageBg.statusInlineDisabled");
+    assert.equal(modalStatus({ ...inline, settings: { ...settings, enabled: false } }), "imageBg.statusDisabled");
+    assert.equal(modalStatus({ ...inline, settings: { ...settings, dark: off } }), "imageBg.statusDisabled");
+    const expected = { state: analysisStatus === "analyzed" ? "detected" : "cors", color: "#dcdfe4" };
+    assert.deepEqual(resolve({ ...inline, isInline: false }), expected);
+    assert.deepEqual(resolve({ ...inline, settings: enabled }), expected);
+    assert.deepEqual(resolve({ ...inline, hashHint: "neutral-light-gray" }), { state: "override", color: "#dcdfe4" });
+    assert.deepEqual(resolve({ ...inline, override: custom, hashHint: "off" }), { state: "override", color: custom.customColor });
+    assert.deepEqual(resolve({ ...inline, moduleEnabled: false, override: custom }), none);
+    assert.deepEqual(resolve({ ...inline, settings: enabled, hashHint: "off" }), none);
+    assert.deepEqual(resolve({ ...inline, settings: enabled, hashHint: "invert-dark", invertEffective: true }), none);
+    assert.equal(modalStatus({ ...inline, hashHint: "invert-dark", invertEffective: true }), "imageBg.statusInvert");
+    assert.equal(modalStatus({ ...inline, hashHint: "off" }), "imageBg.statusHashHint");
+    assert.equal(modalStatus({ ...inline, override: custom }), "imageBg.statusOverride");
   }
 });
 
@@ -328,7 +353,8 @@ function imageFixture() {
   const doc = Object.assign(new EventTarget(), {
     querySelectorAll(selector) {
       if (selector === "img") return images.filter(img => img.isConnected);
-      if (selector === "img[data-rl-img-bg]") return images.filter(img => img.isConnected && img.getAttribute("data-rl-img-bg"));
+      const attr = /^img\[([\w-]+)\]$/.exec(selector)?.[1];
+      if (attr) return images.filter(img => img.isConnected && img.getAttribute(attr) !== null);
       return [];
     },
     body: { classList: { contains: name => name === "theme-dark" } },
@@ -371,6 +397,7 @@ function imageFixture() {
       matches: selector => selector.split(", ").includes("img"),
       closest(selector) {
         if (selector === "img") return this;
+        if (selector === "p, li, td, th, .cm-line") return this.line ?? null;
         if (selector === ".internal-embed" || selector === ".internal-embed[src]") return this.embed ?? null;
         if (selector === ".internal-embed.image-embed") return this.embed?.type === "image-embed" ? this.embed : null;
         if (selector === ".lightbox" || selector === ".lightbox .media-wrapper") return mode === "lightbox" ? this.mediaWrapper ?? this : null;
@@ -559,9 +586,12 @@ function observeImages(t, controller, doc) {
   globalThis.Node = { ELEMENT_NODE: 1 };
   globalThis.MutationObserver = class {
     constructor(callback) { this.callback = callback; }
-    observe(body) {
+    observe(body, options) {
       this.body = body;
-      body.mutate = (target, addedNodes = []) => this.callback([{ target, addedNodes }]);
+      body.mutate = (target, addedNodes = [], attributeName = null) => {
+        if (attributeName && !options.attributeFilter.includes(attributeName)) return;
+        this.callback([{ target, addedNodes, attributeName, type: attributeName ? "attributes" : "childList" }]);
+      };
     }
     disconnect() { delete this.body.mutate; }
   };
@@ -574,6 +604,64 @@ function observeImages(t, controller, doc) {
   });
   controller.attachDocument(doc);
 }
+
+function editorLine(img) {
+  const attrs = new Set();
+  img.line = {
+    nodeType: 1, matches: selector => selector === ".cm-line", closest: () => null,
+    hasAttribute: name => attrs.has(name), querySelectorAll: selector => selector === "img" ? [img] : [],
+  };
+  return (name, active) => {
+    if (active) attrs.add(name);
+    else attrs.delete(name);
+    img.ownerDocument.body.mutate(img.line, [], name);
+  };
+}
+
+test("both editor markers switch detection and padding even when the color is unchanged", t => {
+  const { controller, config, doc, image } = imageFixture();
+  const img = image("https://example.org/icon.png", "edit");
+  const mark = editorLine(img);
+  observeImages(t, controller, doc);
+  const state = () => [img.getAttribute("data-rl-img-bg"), img.getAttribute("data-rl-img-bg-inline")];
+  assert.deepEqual(state(), [null, null]);
+  assert.equal(doc.canvases, 0);
+  for (const attr of ["data-rl-standalone-image", "data-rl-standalone-context-image"]) {
+    mark(attr, true);
+    assert.deepEqual(state(), ["detected", null]);
+    mark(attr, false);
+    assert.deepEqual(state(), [null, null]);
+    assert.equal(img.style.getPropertyValue("--rl-img-bg-color"), "");
+  }
+  config.edit.imageBackground.inlineEnabled = true;
+  controller.refresh();
+  assert.deepEqual(state(), ["detected", ""]);
+  mark("data-rl-standalone-image", true);
+  assert.deepEqual(state(), ["detected", null]);
+  mark("data-rl-standalone-image", false);
+  assert.deepEqual(state(), ["detected", ""]);
+  assert.equal(doc.canvases, 1);
+  controller.stop();
+  assert.deepEqual(state(), [null, null]);
+});
+
+test("disabled inline detection skips vault decoding, while manual and link colors keep the icon unpadded", t => {
+  const { controller, local, log, config } = vaultFixture(t);
+  const img = local("Icon.png", "edit");
+  editorLine(img);
+  controller.update(img);
+  assert.equal(img.getAttribute("data-rl-img-bg"), null);
+  img.embed.getAttribute = () => "Icon.png#light-bg";
+  controller.update(img);
+  assert.equal(img.getAttribute("data-rl-img-bg"), "override");
+  assert.equal(img.getAttribute("data-rl-img-bg-inline"), "");
+  config.imageBackgroundOverrides["vault:Icon.png"] = custom;
+  controller.update(img);
+  assert.equal(img.style.getPropertyValue("--rl-img-bg-color"), custom.customColor);
+  assert.equal(img.getAttribute("data-rl-img-bg-inline"), "");
+  assert.equal(log.direct, 0);
+  assert.deepEqual(log.reads, []);
+});
 
 function animationFrames(doc) {
   let next = 0;
@@ -940,6 +1028,30 @@ test("the live modal replaces pending status and preview, leaving a closed modal
   open.modal.onClose();
 });
 
+test("inline modal previews honor automatic and explicit colors without a frame; lightbox stays independent", () => {
+  const { app, config, controller, image } = imageFixture();
+  const plugin = new LayoutPlugin(app);
+  plugin.settings = config;
+  plugin.imageBackgrounds = controller;
+  const src = "https://example.org/icon.png";
+  const icon = image(src, "edit");
+  editorLine(icon);
+  assert.equal(controller.inspectImage(icon).isInline, true);
+  for (const [enabled, override, color] of [[false, null, undefined], [true, null, "#dcdfe4"], [false, custom, custom.customColor]]) {
+    config.edit.imageBackground.inlineEnabled = enabled;
+    config.imageBackgroundOverrides[`url:${src}`] = override;
+    const { preview, modal } = openPreview(plugin, icon);
+    assert.equal(preview.style.backgroundColor, color);
+    assert.equal(preview.classes.has("rl-image-bg-preview-padded"), false);
+    modal.onClose();
+  }
+  const box = image(src, "lightbox");
+  assert.equal(controller.inspectImage(box).isInline, false);
+  controller.update(box);
+  assert.equal(box.getAttribute("data-rl-img-bg"), "override");
+  assert.equal(box.getAttribute("data-rl-img-bg-inline"), null);
+});
+
 test("editor wrapper class changes re-evaluate the enclosed image filter", t => {
   const { controller, doc, image, embed } = imageFixture();
   const img = image("app://vault/a.png", "edit");
@@ -1040,7 +1152,10 @@ test("automatic updates only read pixels when needed; inspection always analyzes
 
 test("image menu follows the clicked view's module independently of the other view", () => {
   const { app, config, image, controller } = imageFixture();
-  const menu = new ImageContextMenu(app, { settings: config, isEligibleNoteImage: img => controller.isEligibleNoteImage(img) });
+  const plugin = new LayoutPlugin(app);
+  plugin.settings = config;
+  plugin.imageBackgrounds = controller;
+  const menu = new ImageContextMenu(app, plugin);
   const listeners = new Map();
   const doc = { addEventListener: (name, fn) => listeners.set(name, fn), removeEventListener: name => listeners.delete(name) };
   menu.attachDocument(doc);
@@ -1063,6 +1178,66 @@ test("image menu follows the clicked view's module independently of the other vi
   }
   menu.stop();
   assert.equal(listeners.has("contextmenu"), false);
+});
+
+test("inline menu keeps the palette and toggles only the clicked mode using current settings", async () => {
+  const { app, config, controller, image } = imageFixture();
+  const plugin = new LayoutPlugin(app);
+  plugin.settings = config;
+  plugin.imageBackgrounds = controller;
+  const menu = new ImageContextMenu(app, plugin);
+  const writes = [];
+  plugin.saveData = async data => { writes.push(data); };
+  let refreshes = 0;
+  controller.refresh = () => { refreshes++; };
+  let show;
+  menu.attachDocument({ addEventListener: (_, listener) => { show = listener; }, removeEventListener() {} });
+  function open(target) {
+    const items = [];
+    show({ target, menu: { addItem(setup) {
+      const item = {};
+      for (const key of ["Section", "Title", "Icon", "Checked", "Disabled"]) {
+        item[`set${key}`] = value => { item[key] = value; return item; };
+      }
+      item.onClick = fn => { item.click = fn; return item; };
+      setup(item);
+      items.push(item);
+    } } });
+    return items;
+  }
+  try {
+    const target = image("https://example.org/icon.png", "edit");
+    editorLine(target);
+    const bg = config.edit.imageBackground;
+    plugin.setImageBackgroundInlineEnabled("edit", false);
+    assert.equal(refreshes, 0);
+    assert.equal(plugin.saveTimer, null);
+    const [palette, toggle] = open(target);
+    assert.equal(palette.Icon, "palette");
+    assert.equal(toggle.Section, "refined-layout");
+    assert.equal(toggle.Icon, undefined);
+    assert.equal(toggle.Checked, false);
+    assert.equal(toggle.Disabled, false);
+    toggle.click();
+    assert.equal(bg.inlineEnabled, true);
+    assert.equal(config.read.imageBackground.inlineEnabled, false);
+    assert.equal(open(target)[1].Checked, true);
+    bg.enabled = false;
+    toggle.click();
+    const disabled = open(target);
+    assert.deepEqual(disabled.map(item => item.Icon), ["palette", undefined]);
+    assert.equal(disabled[1].Disabled, true);
+    assert.equal(disabled[1].Checked, false);
+    assert.equal(bg.inlineEnabled, true);
+    assert.equal(refreshes, 1);
+    config.edit.modules.images = false;
+    assert.deepEqual(open(target), []);
+  } finally {
+    menu.stop();
+    plugin.onunload();
+    await plugin.saveQueue;
+  }
+  assert.deepEqual(writes.map(data => data.edit.imageBackground.inlineEnabled), [true]);
 });
 
 test("vault rename and delete migrate exact and nested overrides without touching similar folders or URLs", async () => {

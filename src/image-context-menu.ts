@@ -62,5 +62,19 @@ export class ImageContextMenu {
           new ImageBackgroundOverrideModal(this.app, this.plugin, img).open();
         });
     });
+    if (!this.plugin.isInlineNoteImage(img)) return;
+    const bg = this.plugin.getImageBackground(mode);
+    menu.addItem((item) => {
+      item
+        .setSection("refined-layout")
+        .setTitle(t("imageBg.inlineEnabled"))
+        .setChecked(bg.enabled && bg.inlineEnabled)
+        .setDisabled(!bg.enabled)
+        .onClick(() => {
+          const current = this.plugin.getImageBackground(mode);
+          if (!current.enabled) return;
+          this.plugin.setImageBackgroundInlineEnabled(mode, !current.inlineEnabled);
+        });
+    });
   };
 }

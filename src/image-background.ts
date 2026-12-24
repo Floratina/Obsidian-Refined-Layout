@@ -1,4 +1,5 @@
 import type { App, MarkdownView, TFile } from "obsidian";
+import { isInlineNoteImage, STANDALONE_CONTEXT_IMAGE_ATTR, STANDALONE_IMAGE_ATTR } from "./image-layout";
 import {
   NEUTRAL_LIGHT_GRAY_HEX, normalizeHexColor,
   type ImageBackgroundOverride, type ImageBackgroundSettings,
@@ -36,6 +37,7 @@ export interface ImageInspectionInfo {
   label: string;
   previewSrc: string;
   mode: ModeKey;
+  isInline: boolean;
   theme: ImageTheme;
   override: ImageBackgroundOverride | null;
   hashHint: ImageHashHint | null;
@@ -187,6 +189,7 @@ export function hashDataUri(dataUri: string): string {
 
 interface BackgroundParams {
   theme: ImageTheme;
+  isInline?: boolean;
   moduleEnabled: boolean;
   settings: ImageBackgroundSettings;
   override: ImageBackgroundOverride | null;
@@ -208,6 +211,7 @@ export function resolveEffectiveImageBackground(params: BackgroundParams): Effec
   }
   const slot = settings[theme];
   if (!settings.enabled || slot.preset === "off") return NONE;
+  if (params.isInline && !settings.inlineEnabled) return NONE;
   if (analysisStatus === "cors-blocked") {
     if (settings.corsFallback.preset === "off" || isOpaqueOnlyImageUrl(params.rawSrc ?? "")) return NONE;
     return { state: "cors", color: resolveSlotColor(settings.corsFallback) };
@@ -222,6 +226,7 @@ const EDIT_VIEW = ".markdown-source-view.mod-cm6";
 const CONTENT = `${EDIT_VIEW} .cm-content, .markdown-preview-view.markdown-rendered .markdown-preview-section`;
 const EXCLUDED = ".canvas-wrapper, .canvas-node, .canvas-embed, .mermaid, .block-language-dataviewjs, .block-language-dataview, .pdf-embed, .callout-icon, .metadata-container, .view-header, .embedded-backlinks";
 const ATTRIBUTE = "data-rl-img-bg";
+const INLINE_ATTRIBUTE = "data-rl-img-bg-inline";
 const COLOR = "--rl-img-bg-color";
 type Measurement = Pick<ImageInspectionInfo, "analysisStatus" | "analysis">;
 type ResolvedImage = ImageIdentity & { file: TFile | null };
@@ -520,9 +525,10 @@ export class ImageBackgroundController {
     const mode = lightbox ? this.lightboxMode(img.ownerDocument, settings) : img.closest(EDIT_VIEW) ? "edit" : "read";
     const theme = themeOf(img.ownerDocument);
     const override = settings.imageBackgroundOverrides[identity.key] ?? null;
+    const isInline = !lightbox && isInlineNoteImage(img);
     const invertEffective = theme === "dark" && hashHint === "invert-dark" && this.hasEffectiveInversion(img);
     return {
-      mode, identity, theme, moduleEnabled: settings[mode].modules.images, settings: settings[mode].imageBackground,
+      mode, identity, theme, isInline, moduleEnabled: settings[mode].modules.images, settings: settings[mode].imageBackground,
       override, hashHint, invertEffective, rawSrc: identity.rawLinkOrSrc,
     };
   }
@@ -530,12 +536,12 @@ export class ImageBackgroundController {
   inspectImage(img: HTMLImageElement, onReady?: InspectionCallback): ImageInspectionInfo | null {
     const context = this.imageContext(img);
     if (!context) return null;
-    const { identity, mode, theme, override, hashHint, invertEffective } = context;
+    const { identity, mode, theme, isInline, override, hashHint, invertEffective } = context;
     const measurement = this.analyze(img, identity.file);
     const effective = resolveEffectiveImageBackground({ ...context, ...measurement });
     const info: ImageInspectionInfo = {
       key: identity.key, label: identity.label, previewSrc: img.currentSrc || img.src,
-      mode, theme, override, hashHint, invertEffective, ...measurement, effective,
+      mode, theme, isInline, override, hashHint, invertEffective, ...measurement, effective,
     };
     if (onReady && measurement.analysisStatus === "pending") {
       const listeners = this.inspections.get(img) ?? new Set<InspectionCallback>();
@@ -564,13 +570,18 @@ export class ImageBackgroundController {
     if (context?.moduleEnabled) {
       const { override, hashHint, settings, theme, invertEffective } = context;
       const detect = !override && settings.enabled && settings[theme].preset !== "off"
+        && (!context.isInline || settings.inlineEnabled)
         && !isImageHashHintActive(hashHint, theme, invertEffective);
       effective = resolveEffectiveImageBackground(detect
         ? { ...context, ...this.analyze(img, context.identity.file) }
         : { ...context, analysisStatus: "pending" });
     }
     const state = effective.state === "none" || !effective.color ? null : effective.state;
-    if (img.getAttribute(ATTRIBUTE) === state && img.style.getPropertyValue(COLOR) === (effective.color ?? "")) return;
+    const inline = state && context?.isInline ? "" : null;
+    if (img.getAttribute(ATTRIBUTE) === state && img.style.getPropertyValue(COLOR) === (effective.color ?? "")
+      && img.getAttribute(INLINE_ATTRIBUTE) === inline) return;
+    if (inline === null) img.removeAttribute(INLINE_ATTRIBUTE);
+    else img.setAttribute(INLINE_ATTRIBUTE, inline);
     if (state && effective.color) {
       img.setAttribute(ATTRIBUTE, state);
       img.style.setProperty(COLOR, effective.color);
@@ -645,8 +656,12 @@ export class ImageBackgroundController {
         else for (const img of element.querySelectorAll("img")) images.add(img);
       };
       for (const record of records) {
-        const target = record.target as Element;
-        if (target.matches("img, .internal-embed, .image-wrapper") || target.closest(".lightbox")) collect(target);
+        const target = record.type === "characterData" ? record.target.parentElement : record.target as Element;
+        if (!target) continue;
+        // Tight lists and table cells have no paragraph marker to signal a change of layout.
+        if (record.attributeName === STANDALONE_IMAGE_ATTR || record.attributeName === STANDALONE_CONTEXT_IMAGE_ATTR
+          || target.matches("img, .internal-embed, .image-wrapper") || target.closest(".lightbox")
+          || (record.type !== "attributes" && target.matches("p, li, td, th"))) collect(target);
         for (const node of record.addedNodes) collect(node);
       }
       for (const img of images) {
@@ -655,7 +670,10 @@ export class ImageBackgroundController {
         if (img.closest(".lightbox")) this.scheduleLightboxUpdate(doc, img);
       }
     });
-    observer.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["src", "class"] });
+    observer.observe(doc.body, {
+      childList: true, subtree: true, characterData: true, attributes: true,
+      attributeFilter: ["src", "class", STANDALONE_IMAGE_ATTR, STANDALONE_CONTEXT_IMAGE_ATTR],
+    });
     this.observers.set(doc, observer);
     doc.addEventListener("load", this.onLoad, true);
     this.refresh(doc);
@@ -705,8 +723,10 @@ export class ImageBackgroundController {
     doc.removeEventListener("load", this.onLoad, true);
     for (const img of doc.querySelectorAll<HTMLImageElement>(`img[${ATTRIBUTE}]`)) {
       img.removeAttribute(ATTRIBUTE);
+      img.removeAttribute(INLINE_ATTRIBUTE);
       img.style.removeProperty(COLOR);
     }
+    for (const img of doc.querySelectorAll(`img[${INLINE_ATTRIBUTE}]`)) img.removeAttribute(INLINE_ATTRIBUTE);
   }
 
   stop(): void {

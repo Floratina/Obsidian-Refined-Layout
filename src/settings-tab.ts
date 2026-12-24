@@ -1257,13 +1257,20 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
   ): { sync: () => void } {
     const [section, key] = field.path;
     const isImageBg = section === "imageBackground";
-    const isDisabled = () => isImageBg && !this.plugin.settings[mode].modules.images;
+    const isInlineImageBg = isImageBg && key === "inlineEnabled";
+    const isDisabled = () => {
+      if (!isImageBg) return false;
+      if (!this.plugin.settings[mode].modules.images) return true;
+      return isInlineImageBg && !this.plugin.getImageBackground(mode).enabled;
+    };
     let toggleRef: ToggleComponent | null = null;
     let syncing = false;
 
     const readValue = () => (
       isImageBg
-        ? this.plugin.getImageBackground(mode).enabled
+        ? (isInlineImageBg
+          ? this.plugin.getImageBackground(mode).inlineEnabled
+          : this.plugin.getImageBackground(mode).enabled)
         : this.plugin.getEmbedEnabled(mode, key)
     );
 
@@ -1285,7 +1292,11 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
         toggle.setValue(readValue()).setDisabled(isDisabled()).onChange((next) => {
           if (syncing || isDisabled()) return;
           if (isImageBg) {
-            this.plugin.setImageBackgroundEnabled(mode, next);
+            if (isInlineImageBg) {
+              this.plugin.setImageBackgroundInlineEnabled(mode, next);
+            } else {
+              this.plugin.setImageBackgroundEnabled(mode, next);
+            }
           } else {
             this.plugin.setEmbedEnabled(mode, key, next);
           }

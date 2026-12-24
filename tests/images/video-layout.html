@@ -121,6 +121,22 @@
   .cm-embed-block > :is(.embed-actions, .edit-block-button) {
     position: absolute;
   }
+  /* Mirror Obsidian native edit-mode inline .image-embed layout. */
+  .cm-content .image-embed {
+    vertical-align: bottom;
+    width: fit-content;
+  }
+  .cm-line > .image-embed {
+    position: relative;
+    display: inline-flex;
+  }
+  .cm-line > .image-embed .image-wrapper {
+    display: inline-flex;
+    position: relative;
+  }
+  .cm-content .image-embed .image-wrapper img:not([width]) {
+    width: 100%;
+  }
   .side-by-side {
     display: flex;
     gap: 8px;
@@ -298,6 +314,23 @@
       <div id="edit-wv-after-blank" class="external-embed mod-receives-events webview-frame" contenteditable="false"><webview src="https://releases.obsidian.md/youtube?v=afterBlank"></webview></div>
       <div id="edit-wv-dynamic-block" class="cm-html-embed cm-embed-block" contenteditable="false"><div id="edit-wv-dynamic-wrapper"><div id="edit-wv-dynamic-frame" class="webview-frame" style="--frame-width: 560px; --frame-height: 315px;"></div></div></div>
 
+      <!-- Edit-mode standalone vs inline & same-line multi-image regression fixtures -->
+      <div class="HyperMD-header HyperMD-header-2 cm-line">Edit Heading Before Standalone Image</div>
+      <div id="edit-standalone-img-after-heading" class="cm-line" data-rl-standalone-image dir="ltr"><img class="cm-widgetBuffer" aria-hidden="true"><div id="edit-standalone-img-embed" class="internal-embed media-embed image-embed is-loaded" contenteditable="false" width="280"><div class="image-wrapper"><img id="edit-standalone-img" width="280" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='140'%3E%3Crect width='280' height='140' fill='teal'/%3E%3C/svg%3E" data-rl-img-bg="detected" style="--rl-img-bg-color: #dcdfe4;"></div></div><img class="cm-widgetBuffer" aria-hidden="true"></div>
+      <div class="HyperMD-header HyperMD-header-2 cm-line">Edit Heading Before Inline Image</div>
+      <div id="edit-inline-img-after-heading" class="cm-line cm-active" dir="ltr">这一段用来观察文字中间的<img class="cm-widgetBuffer" aria-hidden="true"><div id="edit-inline-img-embed-1" class="internal-embed media-embed image-embed is-loaded" contenteditable="false" width="135"><div class="image-wrapper"><img id="edit-inline-img-1" width="135" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='135' height='40'%3E%3Crect width='135' height='40' fill='navy'/%3E%3C/svg%3E" data-rl-img-bg="override" data-rl-img-bg-inline="" style="--rl-img-bg-color: #dcdfe4;"></div></div><img class="cm-widgetBuffer" aria-hidden="true">流式表现和另一张图<img class="cm-widgetBuffer" aria-hidden="true"><div id="edit-inline-img-embed-2" class="internal-embed media-embed image-embed is-loaded" contenteditable="false" width="100"><div class="image-wrapper"><img id="edit-inline-img-2" width="100" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='40'%3E%3Crect width='100' height='40' fill='purple'/%3E%3C/svg%3E"></div></div><img class="cm-widgetBuffer" aria-hidden="true">结尾文字。</div>
+      <div id="edit-same-line-multi-img" class="cm-line" dir="ltr"><img class="cm-widgetBuffer" aria-hidden="true"><div id="edit-same-line-embed-a" class="internal-embed media-embed image-embed is-loaded" contenteditable="false" width="120"><div class="image-wrapper"><img id="edit-same-line-img-a" width="120" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='60'%3E%3Crect width='120' height='60' fill='teal'/%3E%3C/svg%3E"></div></div><img class="cm-widgetBuffer" aria-hidden="true"> <img class="cm-widgetBuffer" aria-hidden="true"><div id="edit-same-line-embed-b" class="internal-embed media-embed image-embed is-loaded" contenteditable="false" width="120"><div class="image-wrapper"><img id="edit-same-line-img-b" width="120" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='60'%3E%3Crect width='120' height='60' fill='olive'/%3E%3C/svg%3E"></div></div><img class="cm-widgetBuffer" aria-hidden="true"></div>
+      <div class="cm-embed-block cm-callout" contenteditable="false">
+        <div class="markdown-rendered">
+          <div class="callout drop-shadow">
+            <div class="callout-content">
+              <h3>Edit Callout Inline Image Heading</h3>
+              <p id="edit-callout-inline-p" dir="auto">点击 <span class="internal-embed media-embed image-embed is-loaded" width="24"><img id="edit-callout-inline-img" width="24" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Crect width='24' height='24' fill='crimson'/%3E%3C/svg%3E"></span> 即可保存。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div class="canvas-wrapper">
         <div class="cm-line"><iframe id="canvas-iframe" width="400" height="200" src="https://www.youtube.com/embed/inCanvas"></iframe></div>
         <div class="cm-line"><div id="canvas-wv-frame" class="webview-frame" style="--frame-width: 400px; --frame-height: 200px;"><webview src="https://www.youtube.com/embed/inCanvasWv"></webview></div></div>
@@ -366,6 +399,21 @@
       <div id="read-local-oversized-el" class="el-p"><p dir="auto"><span id="read-local-oversized-embed" class="internal-embed media-embed image-embed is-loaded" src="wide.svg" width="1600"><img id="read-local-oversized-img" width="1600" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800'%3E%3Crect width='1200' height='800' fill='teal'/%3E%3C/svg%3E"></span></p></div>
       <div class="el-h2"><h2>Read Local Image Heading</h2></div>
       <div id="read-after-heading-local-img-el" class="el-p"><p id="read-after-heading-local-img-p" dir="auto"><span class="internal-embed media-embed image-embed is-loaded" src="wide.svg"><img id="read-after-heading-local-img" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800'%3E%3Crect width='1200' height='800' fill='teal'/%3E%3C/svg%3E"></span></p></div>
+
+      <!-- Reading-mode inline, same-line multi, <br>-separated multi, Callout inline, and backdrop padding fixtures -->
+      <div class="el-h2"><h2>Read Inline Image Heading</h2></div>
+      <div id="read-inline-mixed-el" class="el-p"><p id="read-inline-mixed-p" dir="auto">这一段用来观察文字中间的<span id="read-inline-embed-1" class="internal-embed media-embed image-embed is-loaded" width="135"><img id="read-inline-img-1" width="135" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='135' height='40'%3E%3Crect width='135' height='40' fill='navy'/%3E%3C/svg%3E" data-rl-img-bg="override" data-rl-img-bg-inline="" style="--rl-img-bg-color: #dcdfe4;"></span>流式表现和另一张图<span id="read-inline-embed-2" class="internal-embed media-embed image-embed is-loaded" width="100"><img id="read-inline-img-2" width="100" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='40'%3E%3Crect width='100' height='40' fill='purple'/%3E%3C/svg%3E"></span>结尾文字。</p></div>
+      <div id="read-inline-ext-el" class="el-p"><p id="read-inline-ext-p" dir="auto">点击 <img id="read-inline-ext-img" width="24" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Crect width='240' height='240' fill='crimson'/%3E%3C/svg%3E"> 保存。</p></div>
+      <div id="read-same-line-multi-el" class="el-p"><p id="read-same-line-multi-p" dir="auto"><span class="internal-embed media-embed image-embed is-loaded" width="120"><img id="read-same-line-img-a" width="120" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='60'%3E%3Crect width='120' height='60' fill='teal'/%3E%3C/svg%3E"></span> <span class="internal-embed media-embed image-embed is-loaded" width="120"><img id="read-same-line-img-b" width="120" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='60'%3E%3Crect width='120' height='60' fill='olive'/%3E%3C/svg%3E"></span></p></div>
+      <div id="read-br-multi-el" class="el-p"><p id="read-br-multi-p" dir="auto"><span class="internal-embed media-embed image-embed is-loaded" width="200"><img id="read-br-img-a" width="200" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='80'%3E%3Crect width='200' height='80' fill='teal'/%3E%3C/svg%3E" data-rl-img-bg="detected" style="--rl-img-bg-color: #dcdfe4;"></span><br><span class="internal-embed media-embed image-embed is-loaded" width="200"><img id="read-br-img-b" width="200" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='80'%3E%3Crect width='200' height='80' fill='olive'/%3E%3C/svg%3E"></span></p></div>
+      <div class="el-div">
+        <div class="callout drop-shadow">
+          <div class="callout-content">
+            <h3>Read Callout Inline Image Heading</h3>
+            <p id="read-callout-inline-p" dir="auto">点击 <span class="internal-embed media-embed image-embed is-loaded" width="24"><img id="read-callout-inline-img" width="24" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Crect width='24' height='24' fill='crimson'/%3E%3C/svg%3E"></span> 即可保存。</p>
+          </div>
+        </div>
+      </div>
 
       <div class="block-language-dataviewjs">
         <iframe id="dataview-iframe" width="400" height="200" src="https://www.youtube.com/embed/inDataview"></iframe>

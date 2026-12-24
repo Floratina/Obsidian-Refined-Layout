@@ -81,7 +81,7 @@ export interface NumberField {
 
 export interface ToggleField {
   kind: "toggle";
-  path: ["embeds", keyof EmbedSettings] | ["imageBackground", "enabled"];
+  path: ["embeds", keyof EmbedSettings] | ["imageBackground", "enabled" | "inlineEnabled"];
   name: string;
   description: string;
   disabled?: boolean;
@@ -418,6 +418,7 @@ export class SettingsCatalog {
     this.addToggle(embedsCard, ["embeds", "genericEnabled"], this.t("embeds.generic"), this.t("embeds.genericDesc"));
     const imageBgCard = this.addGroup(content, "imageBackground", this.t("imageBg.group"), { infoBoxes: [this.t("imageBg.groupDesc")] });
     this.addToggle(imageBgCard, ["imageBackground", "enabled"], this.t("imageBg.enabled"), this.t("imageBg.enabledDesc"));
+    this.addToggle(imageBgCard, ["imageBackground", "inlineEnabled"], this.t("imageBg.inlineEnabled"), this.t("imageBg.inlineEnabledDesc"));
     this.addImageBackgroundSlot(imageBgCard, "dark", this.t("imageBg.dark"), this.t("imageBg.darkDesc"));
     this.addImageBackgroundSlot(imageBgCard, "light", this.t("imageBg.light"), this.t("imageBg.lightDesc"));
     this.addImageBackgroundSlot(imageBgCard, "corsFallback", this.t("imageBg.corsFallback"), this.t("imageBg.corsFallbackDesc"));

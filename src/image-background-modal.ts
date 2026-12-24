@@ -17,7 +17,7 @@ import {
 } from "./settings";
 
 export function resolveImageBackgroundStatusKey(
-  info: Pick<ImageInspectionInfo, "override" | "hashHint" | "invertEffective" | "theme" | "analysisStatus" | "effective">,
+  info: Pick<ImageInspectionInfo, "override" | "hashHint" | "invertEffective" | "theme" | "analysisStatus" | "effective"> & { isInline?: boolean },
   moduleEnabled: boolean,
   bgSettings: ImageBackgroundSettings,
 ): TranslationKey {
@@ -27,6 +27,7 @@ export function resolveImageBackgroundStatusKey(
     return info.hashHint === "invert-dark" ? "imageBg.statusInvert" : "imageBg.statusHashHint";
   }
   if (!bgSettings.enabled || bgSettings[info.theme].preset === "off") return "imageBg.statusDisabled";
+  if (info.isInline && !bgSettings.inlineEnabled) return "imageBg.statusInlineDisabled";
   if (info.analysisStatus === "pending") return "imageBg.statusPending";
   if (info.analysisStatus === "cors-blocked") {
     if (bgSettings.corsFallback.preset === "off") return "imageBg.statusCorsOff";
@@ -97,6 +98,7 @@ export class ImageBackgroundOverrideModal extends Modal {
       const effective = selectedPreset === "auto"
         ? resolveEffectiveImageBackground({
             theme: info.theme,
+            isInline: info.isInline,
             moduleEnabled: this.plugin.settings[info.mode].modules.images,
             settings: this.plugin.getImageBackground(info.mode),
             override: null,
@@ -115,7 +117,7 @@ export class ImageBackgroundOverrideModal extends Modal {
 
       if (effective.state !== "none" && effective.color) {
         previewImg.style.backgroundColor = effective.color;
-        previewImg.toggleClass("rl-image-bg-preview-padded", effective.state !== "cors");
+        previewImg.toggleClass("rl-image-bg-preview-padded", effective.state !== "cors" && !info.isInline);
       } else {
         previewImg.style.removeProperty("background-color");
         previewImg.removeClass("rl-image-bg-preview-padded");

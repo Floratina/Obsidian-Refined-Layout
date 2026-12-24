@@ -4,6 +4,7 @@ import { exportSettingsFile } from "./settings-export";
 import { createBlankLineNavigation } from "./blank-line-navigation";
 import { ImageBackgroundController, type ImageInspectionInfo } from "./image-background";
 import { ImageContextMenu } from "./image-context-menu";
+import { createImageLayoutExtension, ImageLayoutClassifier, isInlineNoteImage } from "./image-layout";
 import { getTranslator } from "./i18n";
 import { normalizeLanguagePreference } from "./i18n/language";
 import { formatImportError } from "./i18n/import-error";
@@ -88,6 +89,7 @@ export default class RefinedLayoutPlugin extends Plugin {
   private blankLineNavigation = createBlankLineNavigation();
   private tableTypography = new TableTypography(() => this.settings);
   private videoEmbeds = new VideoEmbedClassifier(() => this.blankLineNavigation.requestMeasure());
+  private imageLayout = new ImageLayoutClassifier(() => this.blankLineNavigation.requestMeasure());
   private imageBackgrounds = new ImageBackgroundController(this.app, () => this.settings, () => this.blankLineNavigation.requestMeasure());
   private imageContextMenu = new ImageContextMenu(this.app, this);
   private lastSeenUpdateNotesId: string | undefined;
@@ -109,6 +111,7 @@ export default class RefinedLayoutPlugin extends Plugin {
       this.lastSeenUpdateNotesId = data.lastSeenUpdateNotesId;
     }
     this.registerEditorExtension(this.blankLineNavigation.extension);
+    this.registerEditorExtension(createImageLayoutExtension());
     if (typeof window !== "undefined" && window.document?.body) this.attachDocument(window.document);
     this.app.workspace.iterateAllLeaves?.(leaf => {
       const doc = leaf.view?.containerEl?.ownerDocument;
@@ -133,6 +136,7 @@ export default class RefinedLayoutPlugin extends Plugin {
     for (const doc of this.attachedDocuments) this.detachDocument(doc);
     this.tableTypography.stop();
     this.videoEmbeds.stop();
+    this.imageLayout.stop();
     this.imageBackgrounds.stop();
     this.imageContextMenu.stop();
     if (this.saveTimer !== null) {
@@ -213,6 +217,12 @@ export default class RefinedLayoutPlugin extends Plugin {
     this.applyAndScheduleSave("images");
   }
 
+  setImageBackgroundInlineEnabled(mode: ModeKey, enabled: boolean): void {
+    if (this.settings[mode].imageBackground.inlineEnabled === enabled) return;
+    this.settings[mode].imageBackground.inlineEnabled = enabled;
+    this.applyAndScheduleSave("images");
+  }
+
   setImageBackgroundSlot(mode: ModeKey, slot: "dark" | "light" | "corsFallback", patch: Partial<ImageBackgroundSlotSettings>): void {
     const background = this.settings[mode].imageBackground;
     background[slot] = normalizeImageBackgroundSlot(patch, background[slot]);
@@ -252,6 +262,10 @@ export default class RefinedLayoutPlugin extends Plugin {
 
   isEligibleNoteImage(element: Element | null): element is HTMLImageElement {
     return this.imageBackgrounds.isEligibleNoteImage(element);
+  }
+
+  isInlineNoteImage(element: Element | null): boolean {
+    return this.isEligibleNoteImage(element) && isInlineNoteImage(element);
   }
 
   setModule(mode: ModeKey, module: ModuleKey, enabled: boolean): void {
@@ -368,6 +382,7 @@ export default class RefinedLayoutPlugin extends Plugin {
     this.startMermaidObserver(doc);
     this.tableTypography.attachDocument(doc);
     this.videoEmbeds.attachDocument(doc);
+    this.imageLayout.attachDocument(doc);
     this.imageBackgrounds.attachDocument(doc);
     this.imageContextMenu.attachDocument(doc);
     this.blankLineNavigation.requestMeasure();
@@ -379,6 +394,7 @@ export default class RefinedLayoutPlugin extends Plugin {
     this.mermaidObservers.delete(doc);
     this.tableTypography.detachDocument(doc);
     this.videoEmbeds.detachDocument(doc);
+    this.imageLayout.detachDocument(doc);
     this.imageBackgrounds.detachDocument(doc);
     this.imageContextMenu.detachDocument(doc);
     this.clearAppliedStyles(doc);
@@ -421,6 +437,7 @@ export default class RefinedLayoutPlugin extends Plugin {
     }
     this.tableTypography.refresh();
     this.videoEmbeds.refresh();
+    this.imageLayout.refresh();
     this.imageBackgrounds.refresh();
     this.blankLineNavigation.requestMeasure();
   }
