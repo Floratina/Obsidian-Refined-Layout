@@ -137,6 +137,8 @@ export const translations = {
   "callout.paddingLeftDesc": "Callout 卡片左侧内边距。",
   "callout.paddingRight": "卡片右内边距",
   "callout.paddingRightDesc": "Callout 卡片右侧内边距。",
+  "callout.stripContentIndent": "强制消除内容区左侧缩进",
+  "callout.stripContentIndentDesc": "将 Callout 内容容器（.callout-content）的左侧内外边距清零，消除 Obsidian 或部分主题默认添加的额外缩进；不影响卡片本身的内边距和上下间距。",
   "callout.title": "标题栏排版与常规内边距",
   "callout.titleLineHeight": "标题行高",
   "callout.titleLineHeightDesc": "标题栏文字行高。",

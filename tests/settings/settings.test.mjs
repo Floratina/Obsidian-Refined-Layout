@@ -82,6 +82,22 @@ test("exported settings round-trip without changing mode-specific values", () =>
   assert.deepEqual(importSettings(saved), saved);
 });
 
+test("Callout indent removal is opt-in per mode and round-trips without adding CSS variables", () => {
+  const variables = collectActiveCssVariables(DEFAULT_SETTINGS);
+  for (const mode of modes) {
+    assert.equal(DEFAULT_SETTINGS[mode].callout.stripContentIndent, false);
+    assert.equal(variables.has(`--rl-${mode}-callout-strip-content-indent`), false);
+    const saved = structuredClone(DEFAULT_SETTINGS);
+    saved[mode].callout.stripContentIndent = true;
+    const loaded = mergeSettings(saved);
+    assert.equal(loaded[mode].callout.stripContentIndent, true);
+    assert.equal(loaded[mode === "edit" ? "read" : "edit"].callout.stripContentIndent, false);
+    const imported = importSettings(loaded);
+    assert.deepEqual(imported, saved);
+    assert.deepEqual(collectActiveCssVariables(imported), variables);
+  }
+});
+
 test("a UTF-8 BOM and surrounding whitespace preserve the imported settings", () => {
   const saved = structuredClone(DEFAULT_SETTINGS);
   saved.language = "ja";
@@ -140,6 +156,7 @@ for (const [action, load] of [["load", mergeSettings], ["import", importSettings
       assert.deepEqual(result.edit.embeds, { ...saved.edit.embeds, lineBreakImagesEnabled: true });
       for (const mode of modes) {
         assert.equal(result[mode].embeds.lineBreakImagesEnabled, true);
+        assert.equal(result[mode].callout.stripContentIndent, false);
         const quote = result[mode].blockquote;
         assert.deepEqual(quote.image, { maxWidthPct: 85, radiusPx: 8 });
         assert.equal(quote.embedMarginTopPx, 0);
@@ -192,6 +209,17 @@ for (const [action, load] of [["load", mergeSettings], ["import", importSettings
       assert.deepEqual([value.listBlockStartEm, value.listBlockEndEm, value.listItemStartEm, value.listItemEndEm],
         [start, end, items ? start : 0, items ? end : 0], `${mode}.${context}`);
       assert.equal("listStartEm" in value || "listEndEm" in value, false);
+    }
+  });
+
+  test(`${action}: non-boolean Callout indent preferences fall back to off without changing the other mode`, () => {
+    for (const value of ["true", 1, null, {}, []]) {
+      const result = load({ schemaVersion: 3,
+        edit: { callout: { stripContentIndent: value } },
+        read: { callout: { stripContentIndent: true } },
+      });
+      assert.equal(result.edit.callout.stripContentIndent, false, JSON.stringify(value));
+      assert.equal(result.read.callout.stripContentIndent, true);
     }
   });
 

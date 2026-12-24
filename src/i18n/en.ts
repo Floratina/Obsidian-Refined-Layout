@@ -135,6 +135,8 @@ export const en = {
   "callout.paddingLeftDesc": "Padding on the left of the Callout card.",
   "callout.paddingRight": "Card right padding",
   "callout.paddingRightDesc": "Padding on the right of the Callout card.",
+  "callout.stripContentIndent": "Remove content left indent",
+  "callout.stripContentIndentDesc": "Resets the left padding and margin of the Callout content container (.callout-content) to 0 to strip extra indentation added by Obsidian or themes, without affecting card padding or vertical spacing.",
   "callout.title": "Title bar typography & padding",
   "callout.titleLineHeight": "Title line height",
   "callout.titleLineHeightDesc": "Line height of the title bar text.",

@@ -221,6 +221,34 @@ for (const selector of requiredCalloutRules) {
   }
 }
 
+const stripIndentModes = new Set();
+const calloutBoundary = ":not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *))";
+for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+  if (!selector.includes("-callout-strip-indent")) continue;
+  for (const [part, subject] of selectorSubjects(selector.trim())) {
+    const mode = part.match(/\.rl-(edit|read)-callout-strip-indent(?![\w-])/)?.[1];
+    if (!mode) continue;
+    stripIndentModes.add(mode);
+    const root = `body.refined-layout-enabled.rl-${mode}-callouts.rl-${mode}-callout-strip-indent`;
+    const view = mode === "edit" ? ".markdown-source-view.mod-cm6" : ".markdown-preview-view.markdown-rendered";
+    if (!part.replace(/\s+/g, " ").startsWith(`${root} ${view} `) || !subject.startsWith(".callout-content:")
+      || !subject.includes(dataviewJsBoundary) || !subject.includes(calloutBoundary)) {
+      failures.push(`Callout 内容区消除缩进规则缺少模式或隔离限制：${part}`);
+    }
+    for (const property of ["padding-left", "padding-inline-start", "margin-left", "margin-inline-start"]) {
+      if (!new RegExp(`(?:^|;)\\s*${property}\\s*:\\s*0\\s*!important\\s*(?:;|$)`, "i").test(body)) {
+        failures.push(`Callout 内容区消除缩进规则缺少 ${property}: 0 !important：${mode}`);
+      }
+    }
+    if (/(?:^|;)\s*(?:margin|padding)(?:-top|-bottom|-block(?:-start|-end)?)?\s*:/i.test(body)) {
+      failures.push(`Callout 内容区消除缩进规则不应修改纵向内外边距：${mode}`);
+    }
+  }
+}
+for (const mode of MODE_KEYS) {
+  if (!stripIndentModes.has(mode)) failures.push(`缺少 Callout 内容区消除缩进规则：${mode}`);
+}
+
 const customPropertyDefinitions = css.match(/--[a-z0-9-]+\s*:/gi) ?? [];
 const unscopedDefinitions = customPropertyDefinitions.filter(
   (definition) => !definition.startsWith("--rl-"),

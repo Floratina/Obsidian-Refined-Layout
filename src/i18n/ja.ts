@@ -137,6 +137,8 @@ export const translations = {
   "callout.paddingLeftDesc": "Callout カードの左側の内側余白。",
   "callout.paddingRight": "カードの右の内側余白",
   "callout.paddingRightDesc": "Callout カードの右側の内側余白。",
+  "callout.stripContentIndent": "本文エリアの左インデントを強制解除",
+  "callout.stripContentIndentDesc": "Callout 本文コンテナ（.callout-content）の左側の内側・外側余白を 0 にリセットし、Obsidian や一部テーマによる余分な字下げを取り除きます。カード自体の内側余白や上下の間隔には影響しません。",
   "callout.title": "タイトルバーの書式と余白",
   "callout.titleLineHeight": "タイトルの行の高さ",
   "callout.titleLineHeightDesc": "タイトルバーの文字の行の高さ。",

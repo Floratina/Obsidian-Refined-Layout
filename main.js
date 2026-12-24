@@ -1051,6 +1051,7 @@ var DEFAULT_SETTINGS = {
       paddingBottomPx: 4,
       paddingLeftPx: 18,
       paddingRightPx: 18,
+      stripContentIndent: false,
       marginTopPx: 4,
       marginBottomPx: 4,
       nestedMarginTopPx: 4,
@@ -1175,6 +1176,7 @@ var DEFAULT_SETTINGS = {
       paddingBottomPx: 3,
       paddingLeftPx: 18,
       paddingRightPx: 18,
+      stripContentIndent: false,
       marginTopPx: 10,
       marginBottomPx: 9,
       nestedMarginTopPx: 10,
@@ -2312,6 +2314,8 @@ var en = {
   "callout.paddingLeftDesc": "Padding on the left of the Callout card.",
   "callout.paddingRight": "Card right padding",
   "callout.paddingRightDesc": "Padding on the right of the Callout card.",
+  "callout.stripContentIndent": "Remove content left indent",
+  "callout.stripContentIndentDesc": "Resets the left padding and margin of the Callout content container (.callout-content) to 0 to strip extra indentation added by Obsidian or themes, without affecting card padding or vertical spacing.",
   "callout.title": "Title bar typography & padding",
   "callout.titleLineHeight": "Title line height",
   "callout.titleLineHeightDesc": "Line height of the title bar text.",
@@ -2652,6 +2656,8 @@ var translations = {
   "callout.paddingLeftDesc": "Callout \u5361\u7247\u5DE6\u4FA7\u5185\u8FB9\u8DDD\u3002",
   "callout.paddingRight": "\u5361\u7247\u53F3\u5185\u8FB9\u8DDD",
   "callout.paddingRightDesc": "Callout \u5361\u7247\u53F3\u4FA7\u5185\u8FB9\u8DDD\u3002",
+  "callout.stripContentIndent": "\u5F3A\u5236\u6D88\u9664\u5185\u5BB9\u533A\u5DE6\u4FA7\u7F29\u8FDB",
+  "callout.stripContentIndentDesc": "\u5C06 Callout \u5185\u5BB9\u5BB9\u5668\uFF08.callout-content\uFF09\u7684\u5DE6\u4FA7\u5185\u5916\u8FB9\u8DDD\u6E05\u96F6\uFF0C\u6D88\u9664 Obsidian \u6216\u90E8\u5206\u4E3B\u9898\u9ED8\u8BA4\u6DFB\u52A0\u7684\u989D\u5916\u7F29\u8FDB\uFF1B\u4E0D\u5F71\u54CD\u5361\u7247\u672C\u8EAB\u7684\u5185\u8FB9\u8DDD\u548C\u4E0A\u4E0B\u95F4\u8DDD\u3002",
   "callout.title": "\u6807\u9898\u680F\u6392\u7248\u4E0E\u5E38\u89C4\u5185\u8FB9\u8DDD",
   "callout.titleLineHeight": "\u6807\u9898\u884C\u9AD8",
   "callout.titleLineHeightDesc": "\u6807\u9898\u680F\u6587\u5B57\u884C\u9AD8\u3002",
@@ -2992,6 +2998,8 @@ var translations2 = {
   "callout.paddingLeftDesc": "Callout \u5361\u7247\u5DE6\u5074\u5167\u8DDD\u3002",
   "callout.paddingRight": "\u5361\u7247\u53F3\u5167\u8DDD",
   "callout.paddingRightDesc": "Callout \u5361\u7247\u53F3\u5074\u5167\u8DDD\u3002",
+  "callout.stripContentIndent": "\u5F37\u5236\u6D88\u9664\u5167\u5BB9\u5340\u5DE6\u5074\u7E2E\u6392",
+  "callout.stripContentIndentDesc": "\u5C07 Callout \u5167\u5BB9\u5BB9\u5668\uFF08.callout-content\uFF09\u7684\u5DE6\u5074\u5167\u5916\u8DDD\u6B78\u96F6\uFF0C\u6D88\u9664 Obsidian \u6216\u90E8\u5206\u4F48\u666F\u4E3B\u984C\u9810\u8A2D\u52A0\u5165\u7684\u984D\u5916\u7E2E\u6392\uFF1B\u4E0D\u5F71\u97FF\u5361\u7247\u672C\u8EAB\u7684\u5167\u8DDD\u8207\u4E0A\u4E0B\u9593\u8DDD\u3002",
   "callout.title": "\u6A19\u984C\u5217\u6392\u7248\u8207\u4E00\u822C\u5167\u8DDD",
   "callout.titleLineHeight": "\u6A19\u984C\u884C\u9AD8",
   "callout.titleLineHeightDesc": "\u6A19\u984C\u5217\u6587\u5B57\u884C\u9AD8\u3002",
@@ -3332,6 +3340,8 @@ var translations3 = {
   "callout.paddingLeftDesc": "Callout \u30AB\u30FC\u30C9\u306E\u5DE6\u5074\u306E\u5185\u5074\u4F59\u767D\u3002",
   "callout.paddingRight": "\u30AB\u30FC\u30C9\u306E\u53F3\u306E\u5185\u5074\u4F59\u767D",
   "callout.paddingRightDesc": "Callout \u30AB\u30FC\u30C9\u306E\u53F3\u5074\u306E\u5185\u5074\u4F59\u767D\u3002",
+  "callout.stripContentIndent": "\u672C\u6587\u30A8\u30EA\u30A2\u306E\u5DE6\u30A4\u30F3\u30C7\u30F3\u30C8\u3092\u5F37\u5236\u89E3\u9664",
+  "callout.stripContentIndentDesc": "Callout \u672C\u6587\u30B3\u30F3\u30C6\u30CA\uFF08.callout-content\uFF09\u306E\u5DE6\u5074\u306E\u5185\u5074\u30FB\u5916\u5074\u4F59\u767D\u3092 0 \u306B\u30EA\u30BB\u30C3\u30C8\u3057\u3001Obsidian \u3084\u4E00\u90E8\u30C6\u30FC\u30DE\u306B\u3088\u308B\u4F59\u5206\u306A\u5B57\u4E0B\u3052\u3092\u53D6\u308A\u9664\u304D\u307E\u3059\u3002\u30AB\u30FC\u30C9\u81EA\u4F53\u306E\u5185\u5074\u4F59\u767D\u3084\u4E0A\u4E0B\u306E\u9593\u9694\u306B\u306F\u5F71\u97FF\u3057\u307E\u305B\u3093\u3002",
   "callout.title": "\u30BF\u30A4\u30C8\u30EB\u30D0\u30FC\u306E\u66F8\u5F0F\u3068\u4F59\u767D",
   "callout.titleLineHeight": "\u30BF\u30A4\u30C8\u30EB\u306E\u884C\u306E\u9AD8\u3055",
   "callout.titleLineHeightDesc": "\u30BF\u30A4\u30C8\u30EB\u30D0\u30FC\u306E\u6587\u5B57\u306E\u884C\u306E\u9AD8\u3055\u3002",
@@ -4199,6 +4209,7 @@ var SettingsCatalog = class {
     this.addNumber(paddingCard, ["callout", "paddingBottomPx"], this.t("callout.paddingBottom"), this.t("callout.paddingBottomDesc"));
     this.addNumber(paddingCard, ["callout", "paddingLeftPx"], this.t("callout.paddingLeft"), this.t("callout.paddingLeftDesc"));
     this.addNumber(paddingCard, ["callout", "paddingRightPx"], this.t("callout.paddingRight"), this.t("callout.paddingRightDesc"));
+    this.addToggle(paddingCard, ["callout", "stripContentIndent"], this.t("callout.stripContentIndent"), this.t("callout.stripContentIndentDesc"));
     const titleCard = this.addGroup(content, "title", this.t("callout.title"), {
       shortLabel: this.t("short.calloutTitle")
     });
@@ -6307,16 +6318,19 @@ var RefinedLayoutSettingTab = class extends import_obsidian6.PluginSettingTab {
   }
   renderToggle(setting, mode, field, onMutate) {
     const [section, key] = field.path;
-    const isImageBg = section === "imageBackground";
-    const isInlineImageBg = isImageBg && key === "inlineEnabled";
     const isDisabled = () => {
-      if (!isImageBg) return false;
+      if (section === "callout") return !this.plugin.settings[mode].modules.callouts;
+      if (section === "embeds") return false;
       if (!this.plugin.settings[mode].modules.images) return true;
-      return isInlineImageBg && !this.plugin.getImageBackground(mode).enabled;
+      return key === "inlineEnabled" && !this.plugin.getImageBackground(mode).enabled;
     };
     let toggleRef = null;
     let syncing = false;
-    const readValue = () => isImageBg ? isInlineImageBg ? this.plugin.getImageBackground(mode).inlineEnabled : this.plugin.getImageBackground(mode).enabled : this.plugin.getEmbedEnabled(mode, key);
+    const readValue = () => {
+      if (section === "callout") return this.plugin.getCalloutStripContentIndent(mode);
+      if (section === "embeds") return this.plugin.getEmbedEnabled(mode, key);
+      return this.plugin.getImageBackground(mode)[key];
+    };
     const sync = () => {
       const disabled = isDisabled();
       if (toggleRef) {
@@ -6330,14 +6344,14 @@ var RefinedLayoutSettingTab = class extends import_obsidian6.PluginSettingTab {
       toggleRef = toggle;
       toggle.setValue(readValue()).setDisabled(isDisabled()).onChange((next) => {
         if (syncing || isDisabled()) return;
-        if (isImageBg) {
-          if (isInlineImageBg) {
-            this.plugin.setImageBackgroundInlineEnabled(mode, next);
-          } else {
-            this.plugin.setImageBackgroundEnabled(mode, next);
-          }
-        } else {
+        if (section === "callout") {
+          this.plugin.setCalloutStripContentIndent(mode, next);
+        } else if (section === "embeds") {
           this.plugin.setEmbedEnabled(mode, key, next);
+        } else if (key === "inlineEnabled") {
+          this.plugin.setImageBackgroundInlineEnabled(mode, next);
+        } else {
+          this.plugin.setImageBackgroundEnabled(mode, next);
         }
         onMutate();
       });
@@ -7562,6 +7576,14 @@ var RefinedLayoutPlugin = class extends import_obsidian8.Plugin {
     writeNestedNumber(this.settings[mode], path, value);
     this.applyAndScheduleSave(path[path.length - 1] === "portraitAspectRatio" ? "all" : "layout");
   }
+  getCalloutStripContentIndent(mode) {
+    return this.settings[mode].callout.stripContentIndent;
+  }
+  setCalloutStripContentIndent(mode, enabled) {
+    if (this.settings[mode].callout.stripContentIndent === enabled) return;
+    this.settings[mode].callout.stripContentIndent = enabled;
+    this.applyAndScheduleSave();
+  }
   getEmbedEnabled(mode, key) {
     return this.settings[mode].embeds[key];
   }
@@ -7742,6 +7764,7 @@ var RefinedLayoutPlugin = class extends import_obsidian8.Plugin {
       if (embeds.mediaEnabled) classes.add(`rl-${mode}-media`);
       if (embeds.genericEnabled) classes.add(`rl-${mode}-generic-embeds`);
       if (image.radiusPx > 0) classes.add(`rl-${mode}-image-radius`);
+      if (callout.stripContentIndent) classes.add(`rl-${mode}-callout-strip-indent`);
       if (callout.image.radiusPx > 0) classes.add(`rl-${mode}-callout-image-radius`);
       if (blockquote.image.radiusPx > 0) classes.add(`rl-${mode}-blockquote-image-radius`);
     }

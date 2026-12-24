@@ -83,6 +83,7 @@ export interface CalloutSettings {
   paddingBottomPx: number;
   paddingLeftPx: number;
   paddingRightPx: number;
+  stripContentIndent: boolean;
   marginTopPx: number;
   marginBottomPx: number;
   nestedMarginTopPx: number;
@@ -425,6 +426,7 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
       paddingBottomPx: 4,
       paddingLeftPx: 18,
       paddingRightPx: 18,
+      stripContentIndent: false,
       marginTopPx: 4,
       marginBottomPx: 4,
       nestedMarginTopPx: 4,
@@ -549,6 +551,7 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
       paddingBottomPx: 3,
       paddingLeftPx: 18,
       paddingRightPx: 18,
+      stripContentIndent: false,
       marginTopPx: 10,
       marginBottomPx: 9,
       nestedMarginTopPx: 10,

@@ -206,6 +206,16 @@ export default class RefinedLayoutPlugin extends Plugin {
     this.applyAndScheduleSave(path[path.length - 1] === "portraitAspectRatio" ? "all" : "layout");
   }
 
+  getCalloutStripContentIndent(mode: ModeKey): boolean {
+    return this.settings[mode].callout.stripContentIndent;
+  }
+
+  setCalloutStripContentIndent(mode: ModeKey, enabled: boolean): void {
+    if (this.settings[mode].callout.stripContentIndent === enabled) return;
+    this.settings[mode].callout.stripContentIndent = enabled;
+    this.applyAndScheduleSave();
+  }
+
   getEmbedEnabled(mode: ModeKey, key: keyof EmbedSettings): boolean {
     return this.settings[mode].embeds[key];
   }
@@ -409,6 +419,7 @@ export default class RefinedLayoutPlugin extends Plugin {
       if (embeds.mediaEnabled) classes.add(`rl-${mode}-media`);
       if (embeds.genericEnabled) classes.add(`rl-${mode}-generic-embeds`);
       if (image.radiusPx > 0) classes.add(`rl-${mode}-image-radius`);
+      if (callout.stripContentIndent) classes.add(`rl-${mode}-callout-strip-indent`);
       if (callout.image.radiusPx > 0) classes.add(`rl-${mode}-callout-image-radius`);
       if (blockquote.image.radiusPx > 0) classes.add(`rl-${mode}-blockquote-image-radius`);
     }

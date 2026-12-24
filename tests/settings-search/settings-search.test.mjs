@@ -629,7 +629,7 @@ test("catalog covers every applicable numeric setting, including all heading lev
     const toggleFields = fields.filter((field) => field.kind === "toggle");
     assert.deepEqual(
       toggleFields.map((field) => field.path.join(".")).sort(),
-      ["embeds.genericEnabled", "embeds.lineBreakImagesEnabled", "embeds.mediaEnabled", "imageBackground.enabled", "imageBackground.inlineEnabled"],
+      ["callout.stripContentIndent", "embeds.genericEnabled", "embeds.lineBreakImagesEnabled", "embeds.mediaEnabled", "imageBackground.enabled", "imageBackground.inlineEnabled"],
       mode,
     );
     const imageBgSlotFields = fields.filter((field) => field.kind === "imageBackgroundSlot");
@@ -791,6 +791,75 @@ test("in-place module toggle updates mounted controls' disabled state and allows
   assert.equal(plugin.settings.edit.body.lineHeight, 2.4, "Re-enabled mounted control saves new value");
   assert.equal(tab.updates, undefined, "In-place module toggle does not rebuild the page");
   view.cleanupAll();
+});
+
+test("Callout indent toggles stay in sync across search, mode changes, module switches and section resets", () => {
+  const { plugin, tab } = fixture();
+  const t = translatorForLocale("en");
+  const page = getCategoryPages(tab).find(p => p.id === "callout");
+  const view = renderDeclarativePage(page);
+  const [edit, read] = ["edit", "read"].map(mode => {
+    const group = getModeGroups(page, mode).find(item => item.heading === t("callout.padding"));
+    const index = group.items.findIndex(item => item.aliases.at(-1) === "callout stripContentIndent");
+    assert.equal(group.items[index - 1]?.aliases.at(-1), "callout paddingRightPx");
+    const search = renderField(group.items[index]);
+    const label = getModeLabel(mode);
+    assert.equal(search.name, `${t("callout.stripContentIndent")} (${label})`);
+    const field = view.settingsByAlias.get(`${label}::callout stripContentIndent`);
+    return { field, search };
+  });
+
+  edit.search.toggle.change(true);
+  assert.equal(edit.field.toggle.value, true);
+  assert.equal(plugin.saved.edit.callout.stripContentIndent, true);
+  assert.equal(plugin.saved.read.callout.stripContentIndent, false);
+  view.moduleSetting.toggle.change(false);
+  assert.equal(edit.field.disabled, true);
+  assert.equal(edit.field.toggle.disabled, true);
+  assert.equal(edit.search.toggle.disabled, true);
+  edit.field.toggle.change(false);
+  assert.equal(plugin.settings.edit.callout.stripContentIndent, true, "Disabled controls cannot overwrite the preference");
+
+  view.modeButtons[1].click();
+  assert.equal(read.field.toggle.disabled, false);
+  assert.equal(read.field.toggle.value, false);
+  read.field.toggle.change(true);
+  assert.equal(read.search.toggle.value, true);
+  view.modeButtons[0].click();
+  assert.equal(edit.field.toggle.disabled, true);
+  assert.equal(edit.field.toggle.value, true);
+  view.moduleSetting.toggle.change(true);
+  assert.equal(edit.field.toggle.disabled, false);
+  assert.equal(edit.search.toggle.disabled, false);
+  view.moduleSetting.extraButton.click();
+  assert.equal(edit.field.toggle.value, false);
+  assert.equal(edit.search.toggle.value, false);
+  assert.equal(plugin.saved.edit.callout.stripContentIndent, false);
+  assert.equal(plugin.saved.read.callout.stripContentIndent, true);
+  assert.equal(read.field.toggle.value, true);
+  view.cleanupAll();
+});
+
+test("Callout indent classes follow each mode and are removed from the body on reset", () => {
+  const { plugin } = fixture();
+  const doc = createMockDocument();
+  const variables = new Map();
+  doc.body.style = { setProperty: variables.set.bind(variables), removeProperty: variables.delete.bind(variables) };
+  plugin.applyAndScheduleSave = () => plugin.applyStyles(doc, plugin.currentStyles());
+  const classes = doc.body.classList;
+  plugin.setCalloutStripContentIndent("edit", true);
+  assert.equal(classes.contains("rl-edit-callout-strip-indent"), true);
+  assert.equal(classes.contains("rl-read-callout-strip-indent"), false);
+  plugin.setCalloutStripContentIndent("read", true);
+  plugin.resetSection("edit", "callout", "callouts");
+  assert.equal(classes.contains("rl-edit-callout-strip-indent"), false);
+  assert.equal(classes.contains("rl-read-callout-strip-indent"), true);
+  plugin.setCalloutStripContentIndent("edit", true);
+  plugin.resetAll();
+  for (const mode of ["edit", "read"]) {
+    assert.equal(plugin.getCalloutStripContentIndent(mode), false);
+    assert.equal(classes.contains(`rl-${mode}-callout-strip-indent`), false);
+  }
 });
 
 test("language refresh rebuilds translated search entries, preserves navigation state, and legacy hosts run cleanups", () => {

@@ -29,7 +29,7 @@ The plugin is organized into ten settings categories (Headings and Heading Decor
 
 Callouts have layout settings independent of ordinary body text, helping mixed content—headings, paragraphs, lists, tables, media, and diagrams—stay structured inside a card without affecting the rest of the note.
 
-- **Card appearance and title bar**: Adjust corner radius, outer top and bottom margins, separate top and bottom margins for nested callouts, and padding on all four sides. For the title bar, adjust text line height and padding on all four sides, with separate top and bottom spacing for title-only and collapsed callouts.
+- **Card appearance and title bar**: Adjust corner radius, outer top and bottom margins, separate top and bottom margins for nested callouts, and padding on all four sides, plus an optional per-view toggle (off by default) to remove left padding and margin from `.callout-content` without changing card padding or vertical spacing. For the title bar, adjust text line height and padding on all four sides, with separate top and bottom spacing for title-only and collapsed callouts.
 - **Body text, lists, horizontal rules, and headings**: Independently configure internal body line height and paragraph spacing, list item and block spacing (with a separate bottom spacing option when a list is the last element), top and bottom spacing for horizontal rules, and line height and vertical spacing for H1–H6 headings.
 
 ![Comparison of callout title bar, horizontal rule spacing, nested callout top margin, and corner radius](docs/images/readme-en/callout-nested.png)

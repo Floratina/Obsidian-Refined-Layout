@@ -1234,23 +1234,20 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
     onMutate: () => void,
   ): { sync: () => void } {
     const [section, key] = field.path;
-    const isImageBg = section === "imageBackground";
-    const isInlineImageBg = isImageBg && key === "inlineEnabled";
     const isDisabled = () => {
-      if (!isImageBg) return false;
+      if (section === "callout") return !this.plugin.settings[mode].modules.callouts;
+      if (section === "embeds") return false;
       if (!this.plugin.settings[mode].modules.images) return true;
-      return isInlineImageBg && !this.plugin.getImageBackground(mode).enabled;
+      return key === "inlineEnabled" && !this.plugin.getImageBackground(mode).enabled;
     };
     let toggleRef: ToggleComponent | null = null;
     let syncing = false;
 
-    const readValue = () => (
-      isImageBg
-        ? (isInlineImageBg
-          ? this.plugin.getImageBackground(mode).inlineEnabled
-          : this.plugin.getImageBackground(mode).enabled)
-        : this.plugin.getEmbedEnabled(mode, key)
-    );
+    const readValue = () => {
+      if (section === "callout") return this.plugin.getCalloutStripContentIndent(mode);
+      if (section === "embeds") return this.plugin.getEmbedEnabled(mode, key);
+      return this.plugin.getImageBackground(mode)[key];
+    };
 
     const sync = () => {
       const disabled = isDisabled();
@@ -1269,14 +1266,14 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
         toggleRef = toggle;
         toggle.setValue(readValue()).setDisabled(isDisabled()).onChange((next) => {
           if (syncing || isDisabled()) return;
-          if (isImageBg) {
-            if (isInlineImageBg) {
-              this.plugin.setImageBackgroundInlineEnabled(mode, next);
-            } else {
-              this.plugin.setImageBackgroundEnabled(mode, next);
-            }
-          } else {
+          if (section === "callout") {
+            this.plugin.setCalloutStripContentIndent(mode, next);
+          } else if (section === "embeds") {
             this.plugin.setEmbedEnabled(mode, key, next);
+          } else if (key === "inlineEnabled") {
+            this.plugin.setImageBackgroundInlineEnabled(mode, next);
+          } else {
+            this.plugin.setImageBackgroundEnabled(mode, next);
           }
           onMutate();
         });

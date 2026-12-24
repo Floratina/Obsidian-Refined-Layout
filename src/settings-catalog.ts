@@ -81,7 +81,7 @@ export interface NumberField {
 
 export interface ToggleField {
   kind: "toggle";
-  path: ["embeds", keyof EmbedSettings] | ["imageBackground", "enabled" | "inlineEnabled"];
+  path: ["callout", "stripContentIndent"] | ["embeds", keyof EmbedSettings] | ["imageBackground", "enabled" | "inlineEnabled"];
   name: string;
   description: string;
   disabled?: boolean;
@@ -316,6 +316,7 @@ export class SettingsCatalog {
     this.addNumber(paddingCard, ["callout", "paddingBottomPx"], this.t("callout.paddingBottom"), this.t("callout.paddingBottomDesc"));
     this.addNumber(paddingCard, ["callout", "paddingLeftPx"], this.t("callout.paddingLeft"), this.t("callout.paddingLeftDesc"));
     this.addNumber(paddingCard, ["callout", "paddingRightPx"], this.t("callout.paddingRight"), this.t("callout.paddingRightDesc"));
+    this.addToggle(paddingCard, ["callout", "stripContentIndent"], this.t("callout.stripContentIndent"), this.t("callout.stripContentIndentDesc"));
 
     const titleCard = this.addGroup(content, "title", this.t("callout.title"), {
       shortLabel: this.t("short.calloutTitle"),
