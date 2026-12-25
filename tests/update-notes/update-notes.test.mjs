@@ -17,6 +17,7 @@ const result = await build({
     setup(builder) {
       builder.onResolve({ filter: /^obsidian$/ }, () => ({ path: "obsidian", namespace: "host" }));
       builder.onLoad({ filter: /.*/, namespace: "host" }, () => ({ contents: `
+        export const Platform = { isMobile: false };
         function makeMockNode(tag = "DIV", cls = "", ownerDocument = null) {
           const set = new Set(cls.split(/\\s+/).filter(Boolean));
           const attrs = {};

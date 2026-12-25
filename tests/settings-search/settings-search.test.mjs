@@ -22,6 +22,7 @@ const result = await build({
     setup(builder) {
       builder.onResolve({ filter: /^obsidian$/ }, () => ({ path: "obsidian", namespace: "host" }));
       builder.onLoad({ filter: /.*/, namespace: "host" }, () => ({ contents: `
+        export const Platform = { isMobile: false };
         export class Plugin { constructor(app, manifest) { this.app = app; this.manifest = manifest; } }
         export class App {}
         export class Modal {
@@ -476,7 +477,7 @@ test("home exposes global settings and 10 unified category entries without home 
   }
 });
 
-test("global actions export via modal, import via paste or JSON file, and reset both views with feedback", async () => {
+test("global actions export via modal, import via paste or JSON file, and reset both views with feedback", async ctx => {
   const { plugin, tab } = fixture();
   const definitions = nativeFields(tab.getSettingDefinitions());
   const setting = new Setting();
@@ -536,6 +537,7 @@ test("global actions export via modal, import via paste or JSON file, and reset 
   const errorEl = importModal.contentEl.querySelector(".rl-settings-transfer-error");
   const confirmImport = importModal.contentEl.settings[0].buttons[1];
   assert.equal(errorEl.hidden, true);
+  const log = ctx.mock.method(console, "error", () => {});
   confirmImport.click();
   assert.equal(errorEl.hidden, false);
   assert.equal(errorEl.textContent, "Import failed: No settings JSON was provided.");
@@ -548,6 +550,8 @@ test("global actions export via modal, import via paste or JSON file, and reset 
   assert.equal(errorEl.hidden, false);
   assert.equal(errorEl.textContent, "Import failed: The input is not valid JSON.");
   assert.deepEqual(plugin.settings, before);
+  assert.deepEqual(log.mock.calls.map(call => call.arguments[1]?.code), ["emptyInput", "invalidJson"]);
+  log.mock.restore();
 
   // Paste valid JSON and import.
   const pasted = cloneDefaultSettings();

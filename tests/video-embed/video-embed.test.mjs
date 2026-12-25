@@ -16,13 +16,20 @@ const {
   readIframeAuthorMaxWidth, readIframeOriginalWidth, resolveBandcampKind,
 } = await import(moduleUrl);
 
-let browser;
-after(() => browser?.close());
+let browserPromise;
+after(async () => {
+  const browser = await browserPromise?.catch(() => null);
+  await browser?.close();
+});
 
 async function quoteFixture(t, read, edit = "") {
-  browser ??= await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
-    ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH }
-    : { channel: process.env.PLAYWRIGHT_CHANNEL || (process.platform === "win32" ? "msedge" : "chrome") });
+  browserPromise ??= chromium.launch({
+    timeout: 30_000,
+    ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+      ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH }
+      : { channel: process.env.PLAYWRIGHT_CHANNEL || (process.platform === "win32" ? "msedge" : "chrome") }),
+  });
+  const browser = await browserPromise;
   const page = await browser.newPage();
   t.after(() => page.close());
   await page.route("**/*", route => route.abort());
