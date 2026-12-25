@@ -28,9 +28,7 @@ function copySelection(text: string, doc: Document, source?: HTMLTextAreaElement
     if (!reuse) {
       textarea.readOnly = true;
       textarea.value = text;
-      if (textarea.style) {
-        textarea.style.cssText = "position: fixed; left: -10000px; top: 0; opacity: 0; pointer-events: none;";
-      }
+      textarea.className = "rl-clipboard-fallback";
       doc.body.appendChild(textarea);
     }
     textarea.focus?.({ preventScroll: true });

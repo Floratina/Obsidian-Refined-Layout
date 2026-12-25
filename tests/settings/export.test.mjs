@@ -147,7 +147,7 @@ function temporaryFieldDocument() {
     defaultView: { navigator: {} }, activeElement: button, body,
     createElement(tag) {
       return {
-        tag, style: {},
+        tag,
         focus() { doc.activeElement = this; },
         setSelectionRange(start, end) { this.selection = this.value.slice(start, end); },
         remove() { body.child = null; },
@@ -163,11 +163,17 @@ test("without a clipboard or source, a temporary read-only textarea is selected,
   let copied;
   doc.execCommand = command => {
     const field = doc.body.child;
-    copied = { command, tag: field.tag, focused: field === doc.activeElement, readOnly: field.readOnly, text: field.selection };
+    copied = {
+      command, tag: field.tag, className: field.className,
+      focused: field === doc.activeElement, readOnly: field.readOnly, text: field.selection,
+    };
     return true;
   };
   assert.deepEqual(await copyTextToClipboard(text, doc), { status: "copied", method: "execCommand" });
-  assert.deepEqual(copied, { command: "copy", tag: "textarea", focused: true, readOnly: true, text });
+  assert.deepEqual(copied, {
+    command: "copy", tag: "textarea", className: "rl-clipboard-fallback",
+    focused: true, readOnly: true, text,
+  });
   assert.equal(doc.body.child, null);
   assert.equal(doc.activeElement, button);
 });
