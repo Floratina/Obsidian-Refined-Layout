@@ -68,11 +68,16 @@ const requiredSettingsStyles = [
   ".rl-settings-number",
   ".rl-settings-unit",
   ".rl-settings-infobox",
+  ".rl-settings-config-actions",
 ];
 for (const rule of requiredSettingsStyles) {
   if (!css.includes(rule)) {
     failures.push(`缺少设置页标签或卡片样式：${rule}`);
   }
+}
+
+if (!/@container\s*\(\s*max-width\s*:\s*400px\s*\)\s*\{(?:[^{}]|\{[^{}]*\})*?\.refined-layout-settings\s+\.rl-settings-config-actions\s+\.setting-item-info\s*\{[^}]*\bflex\s*:\s*0\s+1\s+auto\s*;/i.test(css)) {
+  failures.push("缺少 <= 400px 窄容器下配置管理信息区的 flex 还原规则");
 }
 
 // Every context/mode pair must drive all four list variables, so a missing

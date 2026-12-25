@@ -3352,6 +3352,15 @@ body.refined-layout-enabled.rl-read-code-blocks :is(.markdown-preview-view.markd
   flex: 1 1 180px;
 }
 
+/* Obsidian 1.16 switches regular .setting-item rows to flex-direction: column
+   inside <= 400px settings containers. Reset the horizontal 180px flex-basis so
+   it does not become a 180px vertical height in column layout. */
+@container (max-width: 400px) {
+  .refined-layout-settings .rl-settings-config-actions .setting-item-info {
+    flex: 0 1 auto;
+  }
+}
+
 .refined-layout-settings .rl-settings-config-actions .setting-item-control {
   flex-wrap: wrap;
   gap: var(--size-4-2, 8px);
