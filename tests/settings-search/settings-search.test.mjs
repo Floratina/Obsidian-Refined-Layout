@@ -132,6 +132,7 @@ const result = await build({
             ownerDocument: doc,
             doc,
             scrollLeft: 0,
+            scrollTop: 0,
             scrollWidth: 0,
             clientWidth: 0,
             settings: [],
@@ -462,7 +463,7 @@ test("home exposes global settings and 10 unified category entries without home 
   const definitions = tab.getSettingDefinitions();
   assert.equal(definitions.length, 2, "Home has only global group and category entries group");
   const all = nativeFields(definitions);
-  for (const name of ["Language", "Manage settings", "Changelog"]) {
+  for (const name of ["Language", "Manage settings", "Custom per-image backgrounds", "Changelog"]) {
     assert.deepEqual(all.find(({ item }) => item.name === name).pages, [], `${name} stays on home`);
   }
   const pages = getCategoryPages(tab);
@@ -487,14 +488,21 @@ test("global actions export via modal, import via paste or JSON file, and reset 
   assert.equal(resetButton.destructive, true);
   assert.equal(resetButton.cta, true);
 
-  // 1. Export modal displays formatted JSON and copies to clipboard on click.
+  // 1. Export modal defaults to layout-only JSON, toggles full backup cleanly, and copies the active JSON.
+  plugin.settings.imageBackgroundOverrides["vault:private/diagram.png"] = { preset: "neutral-light-gray", customColor: "#dcdfe4" };
+  plugin.settings.imageBackgroundOverrides["url:https://example.org/secret.png?token=abc"] = { preset: "custom", customColor: "#112233" };
   exportButton.click();
   const exportModal = Modal.current;
   assert.equal(exportModal.title, "Export settings");
   const exportTextarea = exportModal.contentEl.querySelector("textarea");
   assert.equal(exportTextarea.readOnly, true);
-  assert.deepEqual(JSON.parse(exportTextarea.value), plugin.settings);
-  const copyButton = exportModal.contentEl.settings[0].buttons[1];
+  const includeToggleSetting = exportModal.contentEl.settings[0];
+  const exportFooter = exportModal.contentEl.settings[1];
+  assert.equal(includeToggleSetting.toggle.value, false);
+  const { language, schemaVersion, edit, read } = plugin.settings;
+  assert.deepEqual(JSON.parse(exportTextarea.value), { language, schemaVersion, edit, read });
+  assert.equal("imageBackgroundOverrides" in JSON.parse(exportTextarea.value), false);
+  const copyButton = exportFooter.buttons[1];
   assert.equal(copyButton.label, "Copy to clipboard");
   assert.equal(copyButton.cta, true);
   copyButton.click();
@@ -502,8 +510,21 @@ test("global actions export via modal, import via paste or JSON file, and reset 
   assert.deepEqual(exportModal.modalEl.ownerDocument.copied, [exportTextarea.value]);
   assert.equal(copyButton.label, "Copied");
   assert.equal(Notice.messages.at(-1), translatorForLocale("en")("notice.copied"));
-  exportModal.contentEl.settings[0].buttons[0].click();
+
+  // Toggling full backup includes compacted per-image overrides and resets copy feedback.
+  includeToggleSetting.toggle.change(true);
+  assert.equal(copyButton.label, "Copy to clipboard");
+  const fullExport = JSON.parse(exportTextarea.value);
+  assert.deepEqual(fullExport.imageBackgroundOverrides, {
+    "vault:private/diagram.png": { preset: "neutral-light-gray" },
+    "url:https://example.org/secret.png?token=abc": { preset: "custom", customColor: "#112233" },
+  });
+  copyButton.click();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(exportModal.modalEl.ownerDocument.copied.at(-1), exportTextarea.value);
+  exportFooter.buttons[0].click();
   assert.equal(exportModal.closed, true);
+  plugin.settings.imageBackgroundOverrides = {};
 
   // 2. Import modal validates inline on paste and preserves settings on error.
   const before = structuredClone(plugin.settings);
@@ -1473,3 +1494,151 @@ for (const mode of ["edit", "read"]) {
     assert.deepEqual(plugin.settings[otherMode], otherBefore);
   });
 }
+
+test("per-image background manager modal displays stats, filters, checks missing vault files, cleans safely, and paginates", () => {
+  Notice.messages.length = 0;
+  const vaultFiles = new Set(["assets/existing.png"]);
+  const app = {
+    vault: {
+      getFileByPath: (path) => (vaultFiles.has(path) ? { path } : null),
+    },
+  };
+  const plugin = new LayoutPlugin(app, { id: "refined-layout" });
+  plugin.settings.language = "en";
+  plugin.applyAndScheduleSave = () => { plugin.saved = structuredClone(plugin.settings); };
+  plugin.settings.imageBackgroundOverrides = {
+    "vault:assets/existing.png": { preset: "neutral-light-gray", customColor: "#dcdfe4" },
+    "vault:assets/missing-1.png": { preset: "custom", customColor: "#112233" },
+    "vault:assets/missing-2.png": { preset: "off", customColor: "#dcdfe4" },
+    "url:https://example.org/chart.svg": { preset: "custom", customColor: "#445566" },
+    "data:64:0123456789abcdef": { preset: "neutral-light-gray", customColor: "#dcdfe4" },
+    "vault-link:unresolved.png": { preset: "off", customColor: "#dcdfe4" },
+  };
+  const tab = new RefinedLayoutSettingTab(app, plugin);
+
+  // Home row shows live summary and opens the manager modal.
+  const all = nativeFields(tab.getSettingDefinitions());
+  const homeItem = all.find(({ item }) => item.name === "Custom per-image backgrounds").item;
+  const homeSetting = new Setting();
+  const cleanupHome = homeItem.render(homeSetting);
+  assert.match(homeSetting.desc, /^6 saved \(/);
+
+  // Embedded content -> Transparent image background also exposes the contextual shortcut cleanly.
+  const imagePage = getCategoryPages(tab).find((p) => p.id === "image");
+  const shortcutGroups = imagePage.items.filter((group) => group.cls?.includes("rl-settings-overrides-shortcut"));
+  assert.equal(shortcutGroups.length, 2, "Shortcut appears under both edit and read Transparent image background tabs");
+  const shortcutSetting = new Setting();
+  const cleanupShortcut = shortcutGroups[0].items[0].render(shortcutSetting);
+  assert.equal(shortcutSetting.desc, homeSetting.desc);
+
+  // Open the manager modal.
+  homeSetting.buttons[0].click();
+  const modal = Modal.current;
+  assert.equal(modal.title, "Manage custom per-image backgrounds");
+  assert.equal(modal.contentEl.querySelector(".rl-image-overrides-summary-total").textContent, "6 saved");
+  assert.equal(modal.contentEl.querySelectorAll(".rl-image-overrides-row").length, 6);
+
+  // Filter by External URL and test source-scoped clear.
+  const urlFilter = modal.contentEl.querySelectorAll(".rl-image-overrides-filter")
+    .find((btn) => btn.textContent.startsWith("External URL"));
+  urlFilter.click();
+  assert.equal(modal.contentEl.querySelectorAll(".rl-image-overrides-row").length, 1);
+  assert.equal(modal.contentEl.querySelector(".rl-image-overrides-label").textContent, "https://example.org/chart.svg");
+
+  const clearUrlBtn = modal.contentEl.settings.at(-1).buttons
+    .find((btn) => btn.label.startsWith("Clear External URL"));
+  clearUrlBtn.click();
+  const confirmUrlModal = Modal.current;
+  confirmUrlModal.contentEl.settings[0].buttons[1].click();
+  assert.equal(plugin.getImageBackgroundOverridesStats().bySource.url, 0);
+  assert.equal(plugin.getImageBackgroundOverridesStats().total, 5);
+  assert.match(homeSetting.desc, /^5 saved \(/, "Home summary updates live via onSettingsChange");
+  assert.equal(shortcutSetting.desc, homeSetting.desc, "Contextual shortcut summary updates live");
+
+  // Run offline missing vault file check -> finds 2 missing files and switches to Missing filter.
+  modal.contentEl.querySelector(".rl-image-overrides-check-btn").click();
+  assert.equal(modal.contentEl.querySelectorAll(".rl-image-overrides-row").length, 2);
+  assert.equal(modal.contentEl.querySelectorAll(".rl-image-overrides-badge-missing").length, 2);
+
+  // Simulate one file finishing sync right before clicking clean -> skippedExisting preserves it!
+  vaultFiles.add("assets/missing-2.png");
+  modal.contentEl.querySelector(".rl-image-overrides-clean-btn").click();
+  assert.equal("vault:assets/missing-1.png" in plugin.settings.imageBackgroundOverrides, false);
+  assert.equal("vault:assets/missing-2.png" in plugin.settings.imageBackgroundOverrides, true);
+  assert.match(Notice.messages.at(-1), /Removed 1 missing record\(s\); kept 1 file\(s\)/);
+  assert.equal(modal.contentEl.querySelector(".rl-image-overrides-banner").classList.contains("is-ok"), true);
+
+  // If a new vault record arrives via external sync after an all-ok check, clear the stale banner.
+  plugin.settings.imageBackgroundOverrides["vault:assets/synced-missing.png"] = { preset: "custom", customColor: "#abcdef" };
+  plugin.notifySettingsChange();
+  assert.equal(modal.contentEl.querySelector(".rl-image-overrides-banner"), null, "New vault key invalidates stale check banner");
+  plugin.removeImageBackgroundOverrides(["vault:assets/synced-missing.png"]);
+
+  // Single-row remove button deletes one item and keeps layout settings intact.
+  plugin.settings.edit.body.lineHeight = 1.91;
+  const firstRemove = modal.contentEl.querySelector(".rl-image-overrides-remove-btn");
+  firstRemove.click();
+  assert.equal(plugin.getImageBackgroundOverridesStats().total, 3);
+  assert.equal(plugin.settings.edit.body.lineHeight, 1.91);
+
+  // Clear all snapshots keys at confirmation time so a record synced during confirmation is preserved.
+  const clearAllBtn = modal.contentEl.settings.at(-1).buttons.find((btn) => btn.label === "Clear all");
+  clearAllBtn.click();
+  const confirmAllModal = Modal.current;
+  plugin.settings.imageBackgroundOverrides["url:https://synced.example.org/new.png"] = { preset: "custom", customColor: "#654321" };
+  confirmAllModal.contentEl.settings[0].buttons[1].click();
+  assert.equal(plugin.getImageBackgroundOverridesStats().total, 1, "Record synced during clear confirmation survives");
+  assert.equal("url:https://synced.example.org/new.png" in plugin.settings.imageBackgroundOverrides, true);
+  plugin.clearImageBackgroundOverrides();
+  assert.equal(plugin.getImageBackgroundOverridesStats().total, 0);
+  assert.equal(plugin.settings.edit.body.lineHeight, 1.91);
+  assert.equal(modal.contentEl.querySelector(".rl-image-overrides-banner"), null, "Empty vault state clears stale check banner");
+  assert.equal(modal.contentEl.querySelector(".rl-image-overrides-check-btn").disabled, true);
+  assert.match(homeSetting.desc, /No custom per-image backgrounds saved yet/);
+
+  // Pagination renders PAGE_SIZE rows first, preserves scrollTop on Show more, and resets scrollTop on filter change.
+  for (let i = 0; i < 95; i++) {
+    plugin.settings.imageBackgroundOverrides[`vault:batch/img-${String(i).padStart(3, "0")}.png`] = {
+      preset: "neutral-light-gray", customColor: "#dcdfe4",
+    };
+  }
+  plugin.notifySettingsChange();
+  assert.equal(modal.contentEl.querySelectorAll(".rl-image-overrides-row").length, 80);
+  modal.contentEl.querySelector(".rl-image-overrides-list").scrollTop = 240;
+  const moreBtn = modal.contentEl.querySelector(".rl-image-overrides-more-btn");
+  assert.match(moreBtn.textContent, /15 remaining/);
+  moreBtn.click();
+  assert.equal(modal.contentEl.querySelectorAll(".rl-image-overrides-row").length, 95);
+  assert.equal(modal.contentEl.querySelector(".rl-image-overrides-list").scrollTop, 240, "Show more preserves scroll position");
+  assert.equal(modal.contentEl.querySelector(".rl-image-overrides-more-btn"), null);
+  modal.contentEl.querySelectorAll(".rl-image-overrides-filter")
+    .find((btn) => btn.textContent.startsWith("Vault")).click();
+  assert.equal(modal.contentEl.querySelector(".rl-image-overrides-list").scrollTop, 0, "Filter change resets scroll position");
+
+  modal.close();
+  cleanupShortcut();
+  cleanupHome();
+});
+
+test("open category page controls stay synchronized when external settings reload", async () => {
+  const plugin = new LayoutPlugin({}, { id: "refined-layout" });
+  plugin.settings.language = "en";
+  plugin.applyAndScheduleSave = () => {};
+  const external = cloneDefaultSettings();
+  external.language = "en";
+  external.edit.body.lineHeight = 2.05;
+  external.edit.modules.body = false;
+  plugin.loadData = async () => external;
+  const tab = new RefinedLayoutSettingTab({}, plugin);
+  const bodyPage = getCategoryPages(tab).find((p) => p.id === "body");
+  const view = renderDeclarativePage(bodyPage);
+  const lineHeightSetting = view.settingsByAlias.get("Editing view::body lineHeight");
+  assert.equal(lineHeightSetting.text.value, String(cloneDefaultSettings().edit.body.lineHeight));
+  assert.equal(view.moduleSetting.toggle.value, true);
+
+  await plugin.onExternalSettingsChange();
+  assert.equal(lineHeightSetting.text.value, "2.05");
+  assert.equal(view.moduleSetting.toggle.value, false);
+  assert.equal(lineHeightSetting.disabled, true);
+  view.cleanupAll();
+});

@@ -47,6 +47,7 @@ import {
   type TabsControlHandle,
 } from "./settings-tabs-ui";
 import { ExportSettingsModal, ImportSettingsModal } from "./settings-transfer-modals";
+import { formatOverridesSummary, ImageBackgroundOverridesModal } from "./image-background-overrides-modal";
 
 export type { ResettableSection } from "./settings-catalog";
 
@@ -822,6 +823,7 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
     const t = this.t;
     const modes = getModeLabels(t);
     const nativeMermaidZoom = requireApiVersion("1.15.0");
+    const initialOverridesSummary = formatOverridesSummary(this.plugin.getImageBackgroundOverridesStats(), t);
 
     const pages = getSettingsTabs(t).map((tab): SettingDefinitionPage & { id: SettingsTabId } => {
       const groupsByMode: Record<ModeKey, SettingsFieldGroup[]> = {
@@ -942,6 +944,43 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
 
           if ("fields" in catalogGroup) {
             businessGroups.push(makeNativeGroup(catalogGroup.title, catalogGroup.fields));
+            if (tab.id === "image" && catalogGroup.id === "imageBackground") {
+              businessGroups.push({
+                type: "group",
+                cls: `refined-layout-settings rl-settings-scope rl-settings-native-group rl-settings-infobox-group rl-settings-overrides-shortcut rl-settings-panel rl-settings-panel-${mode}`,
+                items: [{
+                  name: t("imageOverrides.name"),
+                  desc: initialOverridesSummary,
+                  searchable: false,
+                  render: (setting, group) => {
+                    const syncSummary = () => {
+                      setting.setDesc(formatOverridesSummary(this.plugin.getImageBackgroundOverridesStats(), t));
+                    };
+                    setting
+                      .setName(t("imageOverrides.name"))
+                      .addButton((button) => button
+                        .setButtonText(t("imageOverrides.manage"))
+                        .onClick(() => new ImageBackgroundOverridesModal(this.app, this.plugin).open()));
+                    syncSummary();
+                    const cleanups: Array<() => void> = [this.plugin.onSettingsChange(syncSummary)];
+                    const controller = resolveHostController(setting, group);
+                    const panelEl = findAncestorByClass(group?.listEl, "rl-settings-panel")
+                      ?? findAncestorByClass(setting.settingEl, "rl-settings-panel");
+                    if (controller && panelEl) {
+                      cleanups.push(controller.registerPanel({
+                        el: panelEl,
+                        mode,
+                        groupId: catalogGroup.id,
+                        infoSlot: "bottom",
+                      }));
+                    }
+                    return () => {
+                      for (const fn of cleanups) fn();
+                    };
+                  },
+                }],
+              });
+            }
           } else {
             for (const level of HEADING_LEVELS) {
               businessGroups.push(
@@ -1005,10 +1044,17 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
                 controller?.syncModuleRow();
               },
             );
+            const cleanups: Array<() => void> = [];
             if (controller) {
-              return controller.attachModuleSync(syncModule);
+              cleanups.push(controller.attachModuleSync(syncModule));
             }
-            return undefined;
+            cleanups.push(this.plugin.onSettingsChange(() => {
+              this.syncAllMountedControls();
+              syncModule();
+            }));
+            return () => {
+              for (const fn of cleanups) fn();
+            };
           },
         }],
       };
@@ -1071,6 +1117,23 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
                   .setButtonText(t("actions.resetAll"))
                   .setTooltip(t("actions.resetAllDesc"))
                   .onClick(() => this.confirmResetAll()));
+            },
+          },
+          {
+            name: t("imageOverrides.name"),
+            desc: initialOverridesSummary,
+            aliases: [t("imageOverrides.manage"), t("imageOverrides.checkMissing"), t("imageOverrides.clearAll")],
+            render: (setting) => {
+              const syncSummary = () => {
+                setting.setDesc(formatOverridesSummary(this.plugin.getImageBackgroundOverridesStats(), t));
+              };
+              setting
+                .setName(t("imageOverrides.name"))
+                .addButton((button) => button
+                  .setButtonText(t("imageOverrides.manage"))
+                  .onClick(() => new ImageBackgroundOverridesModal(this.app, this.plugin).open()));
+              syncSummary();
+              return this.plugin.onSettingsChange(syncSummary);
             },
           },
           {

@@ -7,11 +7,63 @@ const bundle = await build({
   entryPoints: [fileURLToPath(new URL("../../src/settings.ts", import.meta.url))],
   bundle: true, platform: "node", format: "esm", write: false,
 });
-const { DEFAULT_SETTINGS, collectActiveCssVariables, getNumberOptions, mergeSettings, parseSettingsJson, SettingsImportError } =
+const { DEFAULT_SETTINGS, collectActiveCssVariables, getNumberOptions, mergeSettings, parseSettingsJson,
+  parseSettingsImportJson, compactImageBackgroundOverrides, SettingsImportError } =
   await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString("base64")}`);
 
 const importSettings = value => parseSettingsJson(JSON.stringify(value));
 const modes = ["edit", "read"];
+
+test("imports distinguish an omitted override map from an explicit empty backup in every schema", () => {
+  for (const schemaVersion of [1, 2, 3]) {
+    const layout = parseSettingsImportJson(`\uFEFF ${JSON.stringify({ schemaVersion })}`);
+    const empty = parseSettingsImportJson(JSON.stringify({ schemaVersion, imageBackgroundOverrides: {} }));
+    assert.equal(layout.hasImageBackgroundOverrides, false);
+    assert.equal(empty.hasImageBackgroundOverrides, true);
+    assert.deepEqual(empty.settings.imageBackgroundOverrides, {});
+    assert.equal(layout.settings.schemaVersion, 3);
+  }
+  for (const imageBackgroundOverrides of [null, [], "", "bad", 0, 42, false, true]) {
+    const json = JSON.stringify({ schemaVersion: 3, imageBackgroundOverrides });
+    for (const parse of [parseSettingsImportJson, parseSettingsJson]) {
+      assert.throws(() => parse(json), error => error instanceof SettingsImportError
+        && error.code === "invalidImageBackgroundOverrides");
+    }
+  }
+});
+
+test("compact backups preserve explicit off, remembered colors and arbitrary own keys across a round trip", () => {
+  const records = {
+    "vault:gray": { preset: "neutral-light-gray", customColor: "#dcdfe4" },
+    "vault:custom": { preset: "custom", customColor: "#dcdfe4" },
+    "vault:off": { preset: "off", customColor: "#dcdfe4" },
+    "url:https://example.org/a": { preset: "neutral-light-gray", customColor: "#abcdef" },
+    "data:42:abcd": { preset: "off", customColor: "#123456" },
+    ["__proto__"]: { preset: "custom", customColor: "#998877" },
+  };
+  const snapshot = structuredClone(records);
+  const compact = compactImageBackgroundOverrides(records);
+  assert.deepEqual(compact, {
+    ...snapshot, "vault:gray": { preset: "neutral-light-gray" },
+    "vault:custom": { preset: "custom" }, "vault:off": { preset: "off" },
+  });
+  assert.deepEqual(records, snapshot);
+  const restored = parseSettingsImportJson(JSON.stringify({ schemaVersion: 3, imageBackgroundOverrides: compact }));
+  assert.equal(restored.hasImageBackgroundOverrides, true);
+  assert.deepEqual(restored.settings.imageBackgroundOverrides, snapshot);
+});
+
+test("migration updates legacy layout independently of the original records and input", () => {
+  const input = { schemaVersion: 2, edit: { body: { listStartEm: 0.4, listEndEm: 0.6 } },
+    imageBackgroundOverrides: { "vault:a": { preset: "custom", customColor: "#FCA" } } };
+  const before = structuredClone(input);
+  const result = mergeSettings(input);
+  assert.equal(result.edit.body.listBlockStartEm, 0.4);
+  assert.equal(result.edit.body.listItemEndEm, 0.6);
+  assert.deepEqual(result.imageBackgroundOverrides["vault:a"], { preset: "custom", customColor: "#ffccaa" });
+  result.imageBackgroundOverrides["vault:a"].customColor = "#222222";
+  assert.deepEqual(input, before);
+});
 
 test("margin bounds survive load and import while editor-only padding stays nonnegative", () => {
   const saved = structuredClone(DEFAULT_SETTINGS);

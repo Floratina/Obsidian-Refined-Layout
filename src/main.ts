@@ -1,11 +1,17 @@
-import { Notice, Plugin } from "obsidian";
-import { serializeSettings } from "./settings-export";
+import * as Obsidian from "obsidian";
+import { Notice, Plugin, type TAbstractFile } from "obsidian";
+import { serializeSettings, type SettingsExportOptions } from "./settings-export";
 import { createBlankLineNavigation } from "./blank-line-navigation";
 import {
   clearCustomDataviewBlocks, CUSTOM_DATAVIEW_BLOCK, customDataviewClass, DATAVIEW_BLOCK_SELECTOR, dataviewScopeChanged,
   markCustomDataviewBlocks, updateCustomDataviewBlock,
 } from "./dataview";
 import { ImageBackgroundController, type ImageInspectionInfo } from "./image-background";
+import {
+  classifyImageOverrideSource, findMissingVaultOverrides, getImageBackgroundOverridesStats, listImageBackgroundOverrides,
+  type ImageBackgroundOverrideEntry, type ImageBackgroundOverridesStats, type ImageOverrideSource,
+  type RemoveImageBackgroundOverridesResult,
+} from "./image-background-overrides";
 import { ImageContextMenu } from "./image-context-menu";
 import { createImageLayoutExtension, ImageLayoutClassifier, isInlineNoteImage } from "./image-layout";
 import { getTranslator } from "./i18n";
@@ -15,6 +21,7 @@ import { isPortraitMermaid, isPositiveFiniteNumber, readMermaidNaturalDimensions
 import {
   cloneDefaultSettings,
   collectActiveCssVariables,
+  compactImageBackgroundOverrides,
   MODE_KEYS,
   toKebabCase,
   HEADING_LEVELS,
@@ -25,7 +32,8 @@ import {
   type ImageBackgroundOverride,
   type ImageBackgroundSettings,
   type ImageBackgroundSlotSettings,
-  parseSettingsJson,
+  parseSettingsImportJson,
+  type ParsedSettingsImport,
   SettingsImportError,
   type EmbedSettings,
   type ModeKey,
@@ -108,6 +116,12 @@ export default class RefinedLayoutPlugin extends Plugin {
   private hadPersistedDataOnLoad = false;
   private updateNotesSeenListeners = new Set<() => void>();
   private saveQueue: Promise<void> = Promise.resolve();
+  private saveInFlight = false;
+  private saveDirty = false;
+  private settingsGeneration = 0;
+  private readonly settingsListeners = new Set<() => void>();
+  private moveRefreshPending = false;
+  private moveRefreshDirty = false;
   private unloaded = false;
   private updateNotesModal: UpdateNotesModal | null = null;
 
@@ -135,13 +149,15 @@ export default class RefinedLayoutPlugin extends Plugin {
     this.registerEvent(this.app.workspace.on("layout-change", refreshImages));
     this.registerEvent(this.app.workspace.on("window-open", (_win, win) => this.attachDocument(win.document)));
     this.registerEvent(this.app.workspace.on("window-close", (_win, win) => this.detachDocument(win.document)));
-    this.registerEvent(this.app.vault.on("rename", (file, oldPath) => this.moveOverrides(oldPath, file.path)));
-    this.registerEvent(this.app.vault.on("delete", file => this.moveOverrides(file.path)));
+    this.registerEvent(this.app.vault.on("rename", (file, oldPath) => this.moveOverrides(file, oldPath, file.path)));
+    this.registerEvent(this.app.vault.on("delete", file => this.moveOverrides(file, file.path)));
     this.addSettingTab(new RefinedLayoutSettingTab(this.app, this));
   }
 
   onunload(): void {
     this.unloaded = true;
+    this.settingsListeners.clear();
+    this.moveRefreshDirty = false;
     this.updateNotesSeenListeners.clear();
     this.updateNotesModal?.close();
     this.updateNotesModal = null;
@@ -157,6 +173,38 @@ export default class RefinedLayoutPlugin extends Plugin {
       void this.savePluginData();
     }
     this.blankLineNavigation.requestMeasure();
+  }
+
+  onSettingsChange(listener: () => void): () => void {
+    this.settingsListeners.add(listener);
+    return () => { this.settingsListeners.delete(listener); };
+  }
+
+  private notifySettingsChange(): void {
+    for (const listener of [...this.settingsListeners]) listener();
+  }
+
+  async onExternalSettingsChange(): Promise<void> {
+    if (this.unloaded || this.saveTimer !== null || this.saveInFlight || this.saveDirty) return;
+    const generation = ++this.settingsGeneration;
+    let data: unknown;
+    try {
+      data = await this.loadData();
+    } catch (error) {
+      console.error("[Refined Layout] Failed to reload plugin data.", error);
+      return;
+    }
+    // A local change can start and finish saving while this read is in flight.
+    if (this.unloaded || generation !== this.settingsGeneration) return;
+    this.settings = mergeSettings(data);
+    const seenId = data && typeof data === "object" && "lastSeenUpdateNotesId" in data
+      && typeof data.lastSeenUpdateNotesId === "string" ? data.lastSeenUpdateNotesId : undefined;
+    if (this.lastSeenUpdateNotesId !== seenId) {
+      this.lastSeenUpdateNotesId = seenId;
+      for (const listener of [...this.updateNotesSeenListeners]) listener();
+    }
+    this.applySettings(true);
+    this.notifySettingsChange();
   }
 
   getUpdateNotesNoticeState(): UpdateNotesNoticeState {
@@ -191,14 +239,34 @@ export default class RefinedLayoutPlugin extends Plugin {
   }
 
   private savePluginData(): Promise<void> {
-    const data = structuredClone({
-      ...this.settings,
-      lastSeenUpdateNotesId: this.lastSeenUpdateNotesId,
-    });
-    this.saveQueue = this.saveQueue
-      .then(() => this.saveData(data))
-      .catch((error: unknown) => console.error("[Refined Layout] Failed to save plugin data.", error));
+    this.settingsGeneration++;
+    if (this.saveInFlight) {
+      this.saveDirty = true;
+      return this.saveQueue;
+    }
+    this.saveInFlight = true;
+    this.saveQueue = this.flushPluginData();
     return this.saveQueue;
+  }
+
+  private async flushPluginData(): Promise<void> {
+    try {
+      do {
+        this.saveDirty = false;
+        const { imageBackgroundOverrides, ...layout } = this.settings;
+        try {
+          await this.saveData({
+            ...structuredClone(layout),
+            imageBackgroundOverrides: compactImageBackgroundOverrides(imageBackgroundOverrides),
+            lastSeenUpdateNotesId: this.lastSeenUpdateNotesId,
+          });
+        } catch (error) {
+          console.error("[Refined Layout] Failed to save plugin data.", error);
+        }
+      } while (this.saveDirty);
+    } finally {
+      this.saveInFlight = false;
+    }
   }
 
   getNumber(mode: ModeKey, path: string[]): number {
@@ -252,31 +320,104 @@ export default class RefinedLayoutPlugin extends Plugin {
     this.applyAndScheduleSave("images");
   }
 
-  private moveOverrides(oldPath: string, newPath?: string): void {
+  getImageBackgroundOverridesStats(): ImageBackgroundOverridesStats {
+    return getImageBackgroundOverridesStats(this.settings.imageBackgroundOverrides);
+  }
+
+  listImageBackgroundOverrides(source?: ImageOverrideSource): ImageBackgroundOverrideEntry[] {
+    return listImageBackgroundOverrides(this.settings.imageBackgroundOverrides, source);
+  }
+
+  findMissingVaultImageOverrides(): ImageBackgroundOverrideEntry[] {
+    return findMissingVaultOverrides(this.settings.imageBackgroundOverrides, path => Boolean(this.app?.vault?.getFileByPath?.(path)));
+  }
+
+  removeImageBackgroundOverrides(
+    keys: readonly string[], options?: { recheckMissingVault?: boolean },
+  ): RemoveImageBackgroundOverridesResult {
+    const overrides = this.settings.imageBackgroundOverrides;
+    let removed = 0;
+    let skippedExisting = 0;
+    for (const key of new Set(keys)) {
+      if (!Object.prototype.hasOwnProperty.call(overrides, key)) continue;
+      if (options?.recheckMissingVault && key.startsWith("vault:") && this.app?.vault?.getFileByPath?.(key.slice("vault:".length))) {
+        skippedExisting++;
+        continue;
+      }
+      delete overrides[key];
+      removed++;
+    }
+    if (removed) this.applyOverrideChanges();
+    return { removed, skippedExisting };
+  }
+
+  clearImageBackgroundOverrides(source?: ImageOverrideSource): number {
+    const overrides = this.settings.imageBackgroundOverrides;
+    let removed = 0;
+    for (const key of Object.keys(overrides)) {
+      if (source && classifyImageOverrideSource(key) !== source) continue;
+      delete overrides[key];
+      removed++;
+    }
+    if (removed) this.applyOverrideChanges();
+    return removed;
+  }
+
+  private applyOverrideChanges(): void {
+    this.applyAndScheduleSave("images");
+    this.notifySettingsChange();
+  }
+
+  private moveOverrides(file: TAbstractFile, oldPath: string, newPath?: string): void {
     if (oldPath === newPath) return;
     const overrides = this.settings.imageBackgroundOverrides;
     const oldKey = `vault:${oldPath}`;
-    const prefix = `${oldKey}/`;
-    let changed = false;
-    for (const key of Object.keys(overrides)) {
-      if (key !== oldKey && !key.startsWith(prefix)) continue;
-      if (newPath !== undefined) overrides[`vault:${newPath}${key.slice(oldKey.length)}`] = overrides[key]!;
-      delete overrides[key];
-      changed = true;
+    const { TFile, TFolder } = Obsidian;
+    const folder = ("children" in file && Array.isArray(file.children)) || (TFolder && file instanceof TFolder);
+    if (!folder && (("extension" in file && typeof file.extension === "string") || (TFile && file instanceof TFile))) {
+      if (!Object.prototype.hasOwnProperty.call(overrides, oldKey)) return;
+      if (newPath !== undefined) overrides[`vault:${newPath}`] = overrides[oldKey]!;
+      delete overrides[oldKey];
+    } else {
+      const prefix = `${oldKey}/`;
+      let changed = false;
+      for (const key of Object.keys(overrides)) {
+        if (key !== oldKey && !key.startsWith(prefix)) continue;
+        if (newPath !== undefined) overrides[`vault:${newPath}${key.slice(oldKey.length)}`] = overrides[key]!;
+        delete overrides[key];
+        changed = true;
+      }
+      if (!changed) return;
     }
-    if (changed) this.applyAndScheduleSave("images");
+
+    // The first event schedules persistence immediately, including an unload in this turn.
+    if (this.moveRefreshPending) {
+      this.moveRefreshDirty = true;
+      return;
+    }
+    this.moveRefreshPending = true;
+    queueMicrotask(() => {
+      this.moveRefreshPending = false;
+      if (!this.moveRefreshDirty || this.unloaded) return;
+      this.moveRefreshDirty = false;
+      this.applyOverrideChanges();
+    });
+    this.applyOverrideChanges();
   }
 
   setImageBackgroundOverride(key: string, override: ImageBackgroundOverride | null): void {
     if (!key.trim()) return;
     const overrides = this.settings.imageBackgroundOverrides;
     if (override === null) {
+      if (!Object.prototype.hasOwnProperty.call(overrides, key)) return;
       delete overrides[key];
     } else {
       const value = normalizeImageBackgroundSlot(override, { preset: "off", customColor: NEUTRAL_LIGHT_GRAY_HEX });
+      const current = overrides[key];
+      if (current?.preset === value.preset && current.customColor === value.customColor) return;
       Object.defineProperty(overrides, key, { value, enumerable: true, writable: true, configurable: true });
     }
-    this.applyAndScheduleSave("images");
+    this.applyOverrideChanges();
   }
 
   inspectImageBackground(img: HTMLImageElement, onReady?: (info: ImageInspectionInfo) => void): ImageInspectionInfo | null {
@@ -339,24 +480,29 @@ export default class RefinedLayoutPlugin extends Plugin {
     this.settings = cloneDefaultSettings();
     this.settings.language = language;
     this.applyAndScheduleSave("all");
+    this.notifySettingsChange();
     new Notice(getTranslator(language)("notice.resetAll"));
   }
 
-  getExportSettingsJson(): string {
-    return serializeSettings(this.settings);
+  getExportSettingsJson(options?: SettingsExportOptions): string {
+    return serializeSettings(this.settings, options);
   }
 
   importSettingsJson(json: string): SettingsImportResult {
-    let imported: RefinedLayoutSettings;
+    let parsed: ParsedSettingsImport;
     try {
-      imported = parseSettingsJson(json);
+      parsed = parseSettingsImportJson(json);
     } catch (error) {
       console.error("[Refined Layout] Invalid settings JSON.", error);
       return { ok: false, errorMessage: formatImportError(error, getTranslator(this.settings.language)) };
     }
 
-    this.settings = imported;
+    if (!parsed.hasImageBackgroundOverrides) {
+      parsed.settings.imageBackgroundOverrides = this.settings.imageBackgroundOverrides;
+    }
+    this.settings = parsed.settings;
     this.applyAndScheduleSave("all");
+    this.notifySettingsChange();
     new Notice(getTranslator(this.settings.language)("notice.imported"));
     return { ok: true };
   }
@@ -378,6 +524,7 @@ export default class RefinedLayoutPlugin extends Plugin {
   }
 
   private applyAndScheduleSave(scope: "layout" | "all" | "images" | "save-only" = "layout"): void {
+    this.settingsGeneration++;
     if (scope === "images") this.imageBackgrounds.refresh();
     else if (scope !== "save-only") this.applySettings(scope === "all");
     if (this.saveTimer !== null) {

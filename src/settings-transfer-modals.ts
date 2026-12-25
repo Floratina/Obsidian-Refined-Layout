@@ -1,6 +1,7 @@
 import * as Obsidian from "obsidian";
 import { App, Modal, Notice, Setting, setIcon } from "obsidian";
 import { getTranslator } from "./i18n";
+import { formatByteSize } from "./image-background-overrides-modal";
 import type RefinedLayoutPlugin from "./main";
 import { attachModalKeyboardAvoidance } from "./modal-keyboard-avoidance";
 import { copyTextToClipboard } from "./settings-export";
@@ -26,7 +27,8 @@ export class ExportSettingsModal extends Modal {
   onOpen(): void {
     this.closed = false;
     const t = getTranslator(this.plugin.settings.language);
-    const json = this.plugin.getExportSettingsJson();
+    let includeOverrides = false;
+    let json = this.plugin.getExportSettingsJson({ includeImageBackgroundOverrides: includeOverrides });
 
     this.modalEl.addClass("rl-settings-transfer-modal", "rl-export-settings-modal");
     this.setTitle(t("exportModal.title"));
@@ -35,6 +37,44 @@ export class ExportSettingsModal extends Modal {
       cls: "rl-settings-transfer-desc",
       text: t("exportModal.description"),
     });
+
+    const resolveIncludeDesc = (): string => {
+      if (!includeOverrides) return t("exportModal.includeOverridesDescOff");
+      const stats = this.plugin.getImageBackgroundOverridesStats();
+      if (stats.total === 0) return t("exportModal.includeOverridesDescOnEmpty");
+      return t("exportModal.includeOverridesDescOn", {
+        count: String(stats.total),
+        size: formatByteSize(stats.estimatedBytes),
+      });
+    };
+
+    let copyButtonRef: { setButtonText: (text: string) => unknown } | null = null;
+    let copySeq = 0;
+
+    const resetCopyFeedback = (): void => {
+      copySeq++;
+      const doc = this.modalEl.ownerDocument ?? document;
+      const win = doc.defaultView ?? window;
+      if (this.copyFeedbackTimer !== null) {
+        win.clearTimeout?.(this.copyFeedbackTimer);
+        this.copyFeedbackTimer = null;
+      }
+      copyButtonRef?.setButtonText(t("exportModal.copy"));
+    };
+
+    const optionSetting = new Setting(this.contentEl)
+      .setClass("rl-settings-transfer-option")
+      .setName(t("exportModal.includeOverrides"))
+      .setDesc(resolveIncludeDesc())
+      .addToggle((toggle) => toggle
+        .setValue(includeOverrides)
+        .onChange((checked) => {
+          includeOverrides = checked;
+          json = this.plugin.getExportSettingsJson({ includeImageBackgroundOverrides: includeOverrides });
+          textarea.value = json;
+          optionSetting.setDesc(resolveIncludeDesc());
+          resetCopyFeedback();
+        }));
 
     const textarea = this.contentEl.createEl("textarea", {
       cls: "rl-settings-transfer-textarea rl-settings-transfer-textarea-readonly",
@@ -46,9 +86,6 @@ export class ExportSettingsModal extends Modal {
     });
     textarea.readOnly = true;
     textarea.value = json;
-
-    let copyButtonRef: { setButtonText: (text: string) => unknown } | null = null;
-    let copySeq = 0;
 
     const handleCopy = async (): Promise<void> => {
       const seq = ++copySeq;

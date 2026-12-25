@@ -11,6 +11,8 @@ const {
   analyzeRgbaPixels, resolveEffectiveImageBackground, resolveSlotColor, isOpaqueOnlyImageUrl,
   parseImageHashHint, hasEffectiveInvertFilter, isImageHashHintActive, normalizeExternalImageUrl, hashDataUri, normalizeHexColor,
   DEFAULT_SETTINGS, mergeSettings, parseSettingsJson,
+  TFile, TFolder, classifyImageOverrideSource, formatImageOverrideLabel, estimateImageBackgroundOverridesBytes,
+  getImageBackgroundOverridesStats, listImageBackgroundOverrides, findMissingVaultOverrides,
   matchVaultPathFromResourceUrl, resolveLightboxMode, resolveImageBackgroundStatusKey,
   cacheKeyForImageUrl, ImageBackgroundController, ImageBackgroundOverrideModal, ImageContextMenu, LayoutPlugin,
 } = await import(moduleUrl);
@@ -371,6 +373,32 @@ function imageFixture() {
   }
   return { app, config, controller, doc, image, embed };
 }
+
+test("data images share compact measurement keys and reuse the node hash until the source changes", t => {
+  const { controller, image, doc } = imageFixture();
+  const src = `data:image/png;base64,${"AAAB".repeat(128)}`;
+  const next = `${src.slice(0, -1)}C`;
+  const firstKey = hashDataUri(src);
+  const nextKey = hashDataUri(next);
+  const img = image(src);
+  const multiply = t.mock.method(Math, "imul");
+  assert.equal(controller.inspectImage(img).key, firstKey);
+  const firstCost = multiply.mock.callCount();
+  assert.ok(firstCost > 0);
+  controller.update(img);
+  assert.equal(controller.inspectImage(img).key, firstKey);
+  assert.equal(multiply.mock.callCount(), firstCost, "no second pass over the URI on refresh or inspection");
+  assert.equal(doc.canvases, 1);
+  assert.equal(controller.cache.size, 1);
+  const [cacheKey] = controller.cache.keys();
+  assert.ok(cacheKey.startsWith(`${firstKey}|`) && !cacheKey.includes(src));
+  img.src = img.currentSrc = next;
+  img.setAttribute("src", next);
+  assert.equal(controller.inspectImage(img).key, nextKey);
+  assert.equal(doc.canvases, 2);
+  assert.equal(controller.inspectImage(image(src)).key, firstKey);
+  assert.equal(doc.canvases, 2, "an equivalent image reuses the previous measurement");
+});
 
 test("Lightbox keeps query-specific overrides separate and distinguishes conflicting fragment hints", () => {
   const { controller, config, image } = imageFixture();
@@ -1599,6 +1627,7 @@ test("vault rename and delete migrate exact and nested overrides without touchin
     assert.equal(refreshes, 1);
     handlers.get("delete")({ path: "B" });
     assert.deepEqual(plugin.settings.imageBackgroundOverrides, untouched);
+    await Promise.resolve();
     assert.equal(refreshes, 2);
     handlers.get("rename")({ path: "C" }, "A");
     handlers.get("delete")({ path: "B" });
@@ -1608,4 +1637,261 @@ test("vault rename and delete migrate exact and nested overrides without touchin
     await plugin.saveQueue;
   }
   assert.deepEqual(writes.map(data => data.imageBackgroundOverrides), [untouched]);
+});
+
+const grayOverride = { preset: "neutral-light-gray", customColor: "#dcdfe4" };
+
+test("source reports use readable labels, source order and compact UTF-8 sizes with and without TextEncoder", () => {
+  const records = {
+    "local:temp": off, "data:12:abcd": custom, "vault-link:unresolved.png": off,
+    "vault:b.png": custom, "url:https://example.org/a?q=2": off, "vault:a图𐐷.png": grayOverride,
+  };
+  const json = JSON.stringify({ ...records, "vault:a图𐐷.png": { preset: "neutral-light-gray" } });
+  const bytes = new TextEncoder().encode(json).byteLength;
+  assert.deepEqual(getImageBackgroundOverridesStats(records), {
+    total: 6, bySource: { vault: 2, url: 1, data: 1, other: 2 }, estimatedBytes: bytes,
+  });
+  assert.equal(estimateImageBackgroundOverridesBytes({}), 0);
+  const encoder = globalThis.TextEncoder;
+  try {
+    globalThis.TextEncoder = undefined;
+    assert.equal(estimateImageBackgroundOverridesBytes(records), bytes);
+  } finally {
+    globalThis.TextEncoder = encoder;
+  }
+  const entries = listImageBackgroundOverrides(records);
+  assert.deepEqual(entries.map(({ source, label }) => [source, label]), [
+    ["vault", "a图𐐷.png"], ["vault", "b.png"], ["url", "https://example.org/a?q=2"],
+    ["data", "data:12:abcd"], ["other", "temp"], ["other", "unresolved.png"],
+  ]);
+  assert.deepEqual(listImageBackgroundOverrides(records, "url"), [entries[2]]);
+  assert.equal(classifyImageOverrideSource("unknown:asset"), "other");
+  assert.equal(formatImageOverrideLabel("unknown:asset"), "unknown:asset");
+  const checked = [];
+  const missing = findMissingVaultOverrides(records, path => {
+    checked.push(path);
+    return path === "b.png";
+  });
+  assert.deepEqual(checked.sort(), ["a图𐐷.png", "b.png"]);
+  assert.deepEqual(missing, [{ key: "vault:a图𐐷.png", source: "vault", label: "a图𐐷.png", override: grayOverride }]);
+});
+
+test("cleanup rechecks downloaded files and notifies once per real change; clearing leaves the layout intact", async () => {
+  const paths = new Set(["kept"]);
+  const plugin = new LayoutPlugin({ vault: { getFileByPath: path => paths.has(path) ? { path } : null } });
+  plugin.settings.language = "ja";
+  plugin.settings.read.body.lineHeight = 2.1;
+  const layout = structuredClone(plugin.settings);
+  plugin.settings.imageBackgroundOverrides = {
+    "vault:kept": custom, "vault:missing": off, "vault:syncing": custom,
+    "local:temp": custom, "vault-link:missing": off, "url:https://example.org": off, "data:4:abcd": custom,
+  };
+  const totals = [];
+  const unsubscribe = plugin.onSettingsChange(() => totals.push(plugin.getImageBackgroundOverridesStats().total));
+  const writes = [];
+  plugin.saveData = async data => { writes.push(data); };
+  let refreshes = 0;
+  plugin.imageBackgrounds.refresh = () => { refreshes++; };
+  try {
+    const keys = plugin.findMissingVaultImageOverrides().map(entry => entry.key);
+    assert.deepEqual(keys, ["vault:missing", "vault:syncing"]);
+    paths.add("syncing");
+    const options = { recheckMissingVault: true };
+    assert.deepEqual(plugin.removeImageBackgroundOverrides([...keys, ...keys, "absent"], options), { removed: 1, skippedExisting: 1 });
+    assert.deepEqual(plugin.removeImageBackgroundOverrides(keys, options), { removed: 0, skippedExisting: 1 });
+    assert.deepEqual(plugin.listImageBackgroundOverrides("vault").map(entry => entry.key), ["vault:kept", "vault:syncing"]);
+    assert.equal(plugin.clearImageBackgroundOverrides("other"), 2);
+    assert.equal(plugin.clearImageBackgroundOverrides("other"), 0);
+    assert.deepEqual(plugin.getImageBackgroundOverridesStats().bySource, { vault: 2, url: 1, data: 1, other: 0 });
+    assert.deepEqual(plugin.removeImageBackgroundOverrides(["vault:kept", "data:4:abcd"]), { removed: 2, skippedExisting: 0 });
+    unsubscribe();
+    assert.equal(plugin.clearImageBackgroundOverrides(), 2);
+    assert.equal(plugin.clearImageBackgroundOverrides(), 0);
+    assert.deepEqual(totals, [6, 4, 2]);
+    assert.equal(refreshes, 4);
+    assert.deepEqual(plugin.settings, layout);
+  } finally {
+    plugin.onunload();
+    await plugin.saveQueue;
+  }
+  assert.deepEqual(writes.map(data => data.imageBackgroundOverrides), [{}]);
+});
+
+test("normalizing an unchanged single-image value or removing an absent key does not refresh or persist", async () => {
+  const plugin = new LayoutPlugin({});
+  const key = "vault:image.png";
+  const writes = [];
+  let refreshes = 0;
+  let changes = 0;
+  plugin.saveData = async data => { writes.push(data); };
+  plugin.imageBackgrounds.refresh = () => { refreshes++; };
+  plugin.onSettingsChange(() => changes++);
+  plugin.settings.imageBackgroundOverrides[key] = off;
+  plugin.setImageBackgroundOverride(key, { preset: "off", customColor: "#ABCDEF" });
+  plugin.setImageBackgroundOverride("vault:missing", null);
+  assert.equal(plugin.saveTimer, null);
+  assert.equal(refreshes, 0);
+  plugin.setImageBackgroundOverride(key, { preset: "off", customColor: "#FA0" });
+  assert.equal(plugin.settings.imageBackgroundOverrides[key].customColor, "#ffaa00");
+  plugin.setImageBackgroundOverride(key, null);
+  plugin.setImageBackgroundOverride(key, null);
+  plugin.onunload();
+  await plugin.saveQueue;
+  assert.equal(changes, 2);
+  assert.equal(refreshes, 2);
+  assert.deepEqual(writes.map(data => data.imageBackgroundOverrides), [{}]);
+});
+
+test("file events use direct lookups; a burst gets one immediate refresh and one final refresh", async () => {
+  const plugin = new LayoutPlugin({});
+  const records = { "vault:0.png": custom, "vault:0.png/nested": off };
+  plugin.settings.imageBackgroundOverrides = new Proxy(records, { ownKeys() { assert.fail("file operations must not enumerate overrides"); } });
+  const refreshes = [];
+  plugin.imageBackgrounds.refresh = () => refreshes.push(records["vault:100.png"]);
+  const writes = [];
+  plugin.saveData = async data => { writes.push(data); };
+  try {
+    plugin.moveOverrides({ extension: "md" }, "note.md", "other.md");
+    assert.equal(plugin.saveTimer, null);
+    for (let i = 0; i < 100; i++) {
+      plugin.moveOverrides(i % 2 ? new TFile() : { extension: "png" }, `${i}.png`, `${i + 1}.png`);
+    }
+    assert.deepEqual(refreshes, [undefined]);
+    await Promise.resolve();
+    assert.deepEqual(refreshes, [undefined, custom]);
+    assert.deepEqual(records, { "vault:0.png/nested": off, "vault:100.png": custom });
+    plugin.moveOverrides(new TFile(), "100.png");
+    plugin.moveOverrides({ extension: "png" }, "0.png/nested", "final.png");
+  } finally {
+    plugin.settings.imageBackgroundOverrides = records;
+    plugin.onunload();
+    await plugin.saveQueue;
+  }
+  assert.equal(refreshes.length, 3, "unload cancels trailing refresh but saves the final move");
+  assert.deepEqual(writes.map(data => data.imageBackgroundOverrides), [{ "vault:final.png": off }]);
+});
+
+test("folder events migrate descendants only under the matched path boundary", async () => {
+  const plugin = new LayoutPlugin({});
+  plugin.settings.imageBackgroundOverrides = { "vault:dir/x.png": custom, "vault:dir2/x.png": off };
+  plugin.saveData = async () => {};
+  plugin.moveOverrides(new TFolder(), "dir", "sub/dir");
+  assert.deepEqual(plugin.settings.imageBackgroundOverrides, { "vault:sub/dir/x.png": custom, "vault:dir2/x.png": off });
+  plugin.moveOverrides({ children: [], extension: "" }, "sub");
+  plugin.onunload();
+  await plugin.saveQueue;
+  assert.deepEqual(plugin.settings.imageBackgroundOverrides, { "vault:dir2/x.png": off });
+});
+
+test("a pending write keeps its snapshot and collapses later writes and unload into one compact latest snapshot", async () => {
+  const plugin = new LayoutPlugin({});
+  const first = Promise.withResolvers();
+  const writes = [];
+  plugin.saveData = async data => {
+    writes.push(data);
+    if (writes.length === 1) await first.promise;
+  };
+  plugin.settings.imageBackgroundOverrides["vault:gray"] = { ...grayOverride };
+  const initialLineHeight = plugin.settings.edit.body.lineHeight;
+  const active = plugin.savePluginData();
+  for (let i = 1; i <= 8; i++) {
+    plugin.settings.edit.body.lineHeight = 1 + i / 10;
+    assert.equal(plugin.savePluginData(), active);
+  }
+  plugin.setImageBackgroundOverride("vault:new", off);
+  plugin.onunload();
+  assert.equal(writes.length, 1);
+  first.resolve();
+  await active;
+  assert.equal(writes.length, 2);
+  assert.equal(writes[0].edit.body.lineHeight, initialLineHeight);
+  assert.equal(writes[1].edit.body.lineHeight, 1.8);
+  const gray = { "vault:gray": { preset: "neutral-light-gray" } };
+  assert.deepEqual(writes[0].imageBackgroundOverrides, gray);
+  assert.deepEqual(writes[1].imageBackgroundOverrides, { ...gray, "vault:new": off });
+  assert.deepEqual(plugin.settings.imageBackgroundOverrides["vault:gray"], grayOverride);
+});
+
+test("external changes apply the newest read, normalize overrides and notify without writing back", async () => {
+  const plugin = new LayoutPlugin({});
+  const older = Promise.withResolvers();
+  const latest = { schemaVersion: 3, language: "ja", lastSeenUpdateNotesId: "remote",
+    imageBackgroundOverrides: { "vault:gray": { preset: "neutral-light-gray" } } };
+  const applied = [];
+  const seen = [];
+  const changed = [];
+  const writes = [];
+  plugin.applySettings = all => applied.push([all, plugin.settings.language]);
+  plugin.onUpdateNotesSeenChange(() => seen.push(plugin.lastSeenUpdateNotesId));
+  plugin.onSettingsChange(() => changed.push(plugin.settings.language));
+  plugin.saveData = async data => { writes.push(data); };
+  plugin.loadData = () => older.promise;
+  const pending = plugin.onExternalSettingsChange();
+  plugin.loadData = async () => latest;
+  await plugin.onExternalSettingsChange();
+  older.resolve({ schemaVersion: 3, language: "en", lastSeenUpdateNotesId: "old" });
+  await pending;
+  assert.equal(plugin.settings.language, "ja");
+  assert.deepEqual(plugin.settings.imageBackgroundOverrides, { "vault:gray": grayOverride });
+  assert.deepEqual(applied, [[true, "ja"]]);
+  assert.deepEqual(changed, ["ja"]);
+  await plugin.onExternalSettingsChange();
+  assert.deepEqual(seen, ["remote"]);
+  plugin.onunload();
+  await plugin.saveQueue;
+  assert.deepEqual(writes, []);
+});
+
+test("local edits take precedence before, during and after a delayed external read", async () => {
+  const plugin = new LayoutPlugin({});
+  const read = Promise.withResolvers();
+  const saving = Promise.withResolvers();
+  let reads = 0;
+  const writes = [];
+  plugin.loadData = () => { reads++; return read.promise; };
+  plugin.saveData = async data => { writes.push(data.language); await saving.promise; };
+  const pending = plugin.onExternalSettingsChange();
+  plugin.setLanguage("ja");
+  await plugin.onExternalSettingsChange();
+  assert.equal(reads, 1, "debounced local change blocks external reads");
+  clearTimeout(plugin.saveTimer);
+  plugin.saveTimer = null;
+  const active = plugin.savePluginData();
+  await plugin.onExternalSettingsChange();
+  assert.equal(reads, 1, "in-flight write blocks external reads");
+  plugin.settings.language = "zh-TW";
+  plugin.savePluginData();
+  await plugin.onExternalSettingsChange();
+  assert.equal(reads, 1);
+  saving.resolve();
+  await active;
+  read.resolve({ schemaVersion: 3, language: "en" });
+  await pending;
+  assert.equal(plugin.settings.language, "zh-TW");
+  assert.deepEqual(writes, ["ja", "zh-TW"]);
+  plugin.onunload();
+});
+
+test("failed reads and reads finishing after unload leave the current layout and listeners alone", async t => {
+  const plugin = new LayoutPlugin({});
+  const original = plugin.settings;
+  let changes = 0;
+  plugin.onSettingsChange(() => changes++);
+  const error = new Error("read unavailable");
+  const log = t.mock.method(console, "error", () => {});
+  plugin.loadData = async () => { throw error; };
+  await plugin.onExternalSettingsChange();
+  assert.equal(log.mock.calls[0].arguments[1], error);
+  assert.equal(plugin.settings, original);
+  const read = Promise.withResolvers();
+  let loads = 0;
+  plugin.loadData = () => { loads++; return read.promise; };
+  const pending = plugin.onExternalSettingsChange();
+  plugin.onunload();
+  read.resolve({ schemaVersion: 3, language: "ja" });
+  await pending;
+  await plugin.onExternalSettingsChange();
+  assert.equal(loads, 1);
+  assert.equal(plugin.settings, original);
+  assert.equal(changes, 0);
 });

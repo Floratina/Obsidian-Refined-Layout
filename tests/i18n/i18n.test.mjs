@@ -76,7 +76,7 @@ test("missing or empty translations fall back to English, including templates", 
 });
 
 test("import failures expose localized messages instead of raw exceptions", () => {
-  for (const code of ["emptyInput", "readFailed", "invalidJson", "invalidRoot", "unsupportedVersion"]) {
+  for (const code of ["emptyInput", "readFailed", "invalidJson", "invalidRoot", "unsupportedVersion", "invalidImageBackgroundOverrides"]) {
     const captured = new SettingsImportError(code);
     for (const locale of Object.keys(dictionaries)) {
       const t = translatorForLocale(locale);

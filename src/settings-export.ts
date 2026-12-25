@@ -1,7 +1,15 @@
-import type { RefinedLayoutSettings } from "./settings";
+import { compactImageBackgroundOverrides, type RefinedLayoutSettings } from "./settings";
 
-export function serializeSettings(settings: RefinedLayoutSettings): string {
-  return JSON.stringify(settings, null, 2);
+export interface SettingsExportOptions {
+  includeImageBackgroundOverrides?: boolean;
+}
+
+export function serializeSettings(settings: RefinedLayoutSettings, options?: SettingsExportOptions): string {
+  const { schemaVersion, language, edit, read } = settings;
+  const imageBackgroundOverrides = options?.includeImageBackgroundOverrides
+    ? compactImageBackgroundOverrides(settings.imageBackgroundOverrides)
+    : undefined;
+  return JSON.stringify({ language, schemaVersion, imageBackgroundOverrides, edit, read }, null, 2);
 }
 
 export type ClipboardCopyResult =

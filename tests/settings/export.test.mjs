@@ -44,7 +44,7 @@ const { LayoutPlugin, copyTextToClipboard, serializeSettings, cloneDefaultSettin
 
 function fixture() {
   notices.length = 0;
-  const plugin = Object.create(LayoutPlugin.prototype);
+  const plugin = new LayoutPlugin({});
   plugin.settings = cloneDefaultSettings();
   plugin.settings.language = "zh-CN";
   plugin.settings.edit.body.lineHeight = 1.23;
@@ -54,11 +54,28 @@ function fixture() {
   return { plugin, applied };
 }
 
-test("serialization and plugin export preserve both modes in indented JSON", () => {
+test("shared exports omit private image keys while explicit backups retain compact overrides and both modes", () => {
   const { plugin } = fixture();
-  const expected = JSON.stringify(plugin.settings, null, 2);
-  assert.equal(serializeSettings(plugin.settings), expected);
-  assert.equal(plugin.getExportSettingsJson(), expected);
+  const { schemaVersion, language, edit, read } = plugin.settings;
+  const layout = { language, schemaVersion, edit, read };
+  const full = { includeImageBackgroundOverrides: true };
+  assert.deepEqual(JSON.parse(plugin.getExportSettingsJson(full)), { ...layout, imageBackgroundOverrides: {} });
+  plugin.settings.imageBackgroundOverrides = {
+    "vault:private/photo.png": { preset: "neutral-light-gray", customColor: "#dcdfe4" },
+    "url:https://example.org/a?token=private": { preset: "off", customColor: "#abcdef" },
+  };
+  for (const options of [undefined, { includeImageBackgroundOverrides: false }]) {
+    const json = plugin.getExportSettingsJson(options);
+    assert.equal(json, JSON.stringify(layout, null, 2));
+    assert.equal(serializeSettings(plugin.settings, options), json);
+  }
+  const backup = plugin.getExportSettingsJson(full);
+  assert.deepEqual(JSON.parse(backup), { ...layout, imageBackgroundOverrides: {
+    "vault:private/photo.png": { preset: "neutral-light-gray" },
+    "url:https://example.org/a?token=private": { preset: "off", customColor: "#abcdef" },
+  } });
+  assert.equal(backup, serializeSettings(plugin.settings, full));
+  assert.equal(plugin.settings.imageBackgroundOverrides["vault:private/photo.png"].customColor, "#dcdfe4");
   assert.deepEqual(notices, []);
 });
 
@@ -182,6 +199,29 @@ for (const outcome of ["refused", "threw"]) {
 }
 
 for (const via of ["text", "file"]) {
+  test(`${via} layout imports preserve local backgrounds; complete backups replace or explicitly clear them`, async () => {
+    const { plugin, applied } = fixture();
+    const existing = { "vault:local": { preset: "off", customColor: "#778899" } };
+    plugin.settings.imageBackgroundOverrides = structuredClone(existing);
+    const load = async value => {
+      const json = JSON.stringify(value);
+      const result = via === "text" ? plugin.importSettingsJson(json) : await plugin.importSettingsFile({ text: async () => json });
+      assert.deepEqual(result, { ok: true });
+    };
+    let changes = 0;
+    const unsubscribe = plugin.onSettingsChange(() => changes++);
+    await load({ schemaVersion: 1, language: "ja" });
+    assert.equal(plugin.settings.language, "ja");
+    assert.deepEqual(plugin.settings.imageBackgroundOverrides, existing);
+    await load({ schemaVersion: 3, imageBackgroundOverrides: { "vault:new": { preset: "custom" } } });
+    assert.deepEqual(plugin.settings.imageBackgroundOverrides, { "vault:new": { preset: "custom", customColor: "#dcdfe4" } });
+    unsubscribe();
+    await load({ schemaVersion: 3, imageBackgroundOverrides: {} });
+    assert.deepEqual(plugin.settings.imageBackgroundOverrides, {});
+    assert.equal(changes, 2);
+    assert.equal(applied.length, 3);
+  });
+
   test(`${via} import applies both modes once and notifies in the imported language`, async () => {
     const { plugin, applied } = fixture();
     const imported = cloneDefaultSettings();
@@ -220,12 +260,17 @@ test("a file import superseded during reading silently discards both success and
 
 for (const [name, code, run] of [
   ["empty input", "emptyInput", plugin => plugin.importSettingsJson(" \n")],
+  ["damaged override map", "invalidImageBackgroundOverrides", plugin =>
+    plugin.importSettingsJson('{"schemaVersion":3,"language":"ja","imageBackgroundOverrides":null}')],
+  ["array override map", "invalidImageBackgroundOverrides", plugin =>
+    plugin.importSettingsFile({ text: async () => '{"schemaVersion":3,"imageBackgroundOverrides":[]}' })],
   ["malformed text", "invalidJson", plugin => plugin.importSettingsJson("{")],
   ["malformed file", "invalidJson", plugin => plugin.importSettingsFile({ text: async () => "{" })],
   ["unreadable file", "readFailed", (plugin, cause) => plugin.importSettingsFile({ text: async () => { throw cause; } })],
 ]) {
   test(`${name} returns a localized error without changing, saving or announcing settings`, async t => {
     const { plugin, applied } = fixture();
+    plugin.settings.imageBackgroundOverrides["vault:local"] = { preset: "off", customColor: "#778899" };
     const original = plugin.settings;
     const snapshot = structuredClone(original);
     const translate = getTranslator(original.language);

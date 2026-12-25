@@ -5,6 +5,8 @@ const bundle = await build({
   stdin: {
     contents: `export * from "./src/settings";
       export * from "./src/image-background";
+      export * from "./src/image-background-overrides";
+      export { TFile, TFolder } from "obsidian";
       export { ImageLayoutClassifier, createImageLayoutExtension, isInlineNoteImage } from "./src/image-layout";
       export { Decoration, EditorView, WidgetType } from "@codemirror/view";
       export { ImageBackgroundOverrideModal, resolveImageBackgroundStatusKey } from "./src/image-background-modal";
@@ -21,6 +23,8 @@ const bundle = await build({
       builder.onResolve({ filter: /^obsidian$/ }, () => ({ path: "obsidian", namespace: "host" }));
       builder.onLoad({ filter: /.*/, namespace: "host" }, () => ({ contents: `
         export const Platform = { isMobile: false };
+        export class TFile {}
+        export class TFolder {}
         export class Plugin {
           constructor(app) { this.app = app; }
           registerEditorExtension() {}

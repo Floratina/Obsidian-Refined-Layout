@@ -209,6 +209,27 @@ export interface ImageBackgroundOverride {
   customColor: string;
 }
 
+export interface PersistedImageBackgroundOverride {
+  preset: ImageBackgroundPreset;
+  customColor?: string;
+}
+
+export function compactImageBackgroundOverrides(
+  overrides: Record<string, ImageBackgroundOverride>,
+): Record<string, PersistedImageBackgroundOverride> {
+  const compact: Record<string, PersistedImageBackgroundOverride> = {};
+  for (const key of Object.keys(overrides)) {
+    const { preset, customColor } = overrides[key]!;
+    const color = normalizeHexColor(customColor, NEUTRAL_LIGHT_GRAY_HEX);
+    // A non-default color is remembered even while another preset is active.
+    Object.defineProperty(compact, key, {
+      value: color === NEUTRAL_LIGHT_GRAY_HEX ? { preset } : { preset, customColor: color },
+      enumerable: true, writable: true, configurable: true,
+    });
+  }
+  return compact;
+}
+
 export interface ImageBackgroundSettings {
   enabled: boolean;
   inlineEnabled: boolean;
@@ -867,7 +888,9 @@ function migrateSettings(candidate: unknown): unknown {
     return candidate;
   }
 
-  let source = structuredClone(candidate) as Record<string, unknown>;
+  // Only layout fields are mutated during migration. Overrides are rebuilt separately.
+  const { schemaVersion, language, edit, read } = candidate as Record<string, unknown>;
+  let source: Record<string, unknown> = structuredClone({ schemaVersion, language, edit, read });
   if (source.schemaVersion === 1) {
     source = migrateV1ToV2(source);
   }
@@ -932,7 +955,9 @@ export function mergeSettings(candidate: unknown): RefinedLayoutSettings {
       source[mode]?.imageBackground, DEFAULT_SETTINGS[mode].imageBackground,
     );
   }
-  settings.imageBackgroundOverrides = normalizeImageBackgroundOverrides(source.imageBackgroundOverrides);
+  if (candidate && typeof candidate === "object" && "imageBackgroundOverrides" in candidate) {
+    settings.imageBackgroundOverrides = normalizeImageBackgroundOverrides(candidate.imageBackgroundOverrides);
+  }
   return settings;
 }
 
@@ -941,6 +966,7 @@ export type SettingsImportErrorCode =
   | "readFailed"
   | "invalidJson"
   | "invalidRoot"
+  | "invalidImageBackgroundOverrides"
   | "unsupportedVersion";
 
 export class SettingsImportError extends Error {
@@ -950,7 +976,12 @@ export class SettingsImportError extends Error {
   }
 }
 
-export function parseSettingsJson(json: string): RefinedLayoutSettings {
+export interface ParsedSettingsImport {
+  settings: RefinedLayoutSettings;
+  hasImageBackgroundOverrides: boolean;
+}
+
+export function parseSettingsImportJson(json: string): ParsedSettingsImport {
   // JavaScript trim() also strips the UTF-8 BOM decoded as U+FEFF.
   const normalized = json.trim();
   if (!normalized) throw new SettingsImportError("emptyInput");
@@ -970,5 +1001,16 @@ export function parseSettingsJson(json: string): RefinedLayoutSettings {
     throw new SettingsImportError("unsupportedVersion");
   }
 
-  return mergeSettings(candidate);
+  const hasImageBackgroundOverrides = Object.prototype.hasOwnProperty.call(candidate, "imageBackgroundOverrides");
+  if (hasImageBackgroundOverrides) {
+    const overrides = (candidate as Record<string, unknown>).imageBackgroundOverrides;
+    if (!overrides || typeof overrides !== "object" || Array.isArray(overrides)) {
+      throw new SettingsImportError("invalidImageBackgroundOverrides");
+    }
+  }
+  return { settings: mergeSettings(candidate), hasImageBackgroundOverrides };
+}
+
+export function parseSettingsJson(json: string): RefinedLayoutSettings {
+  return parseSettingsImportJson(json).settings;
 }

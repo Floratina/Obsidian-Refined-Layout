@@ -139,8 +139,9 @@ After enabling the plugin, open **Settings → Refined Layout**. The home page l
 
 - **Reset section**: Restores only the settings in the current section.
 - **Reset all**: Restores layout values and module switches for both Editing and Reading views and clears all custom per-image backgrounds, while keeping your interface language choice.
-- **Export settings**: Opens a modal displaying the complete JSON configuration for both views with one-click copying to the clipboard for backup or transfer across devices.
-- **Import settings**: Paste exported JSON settings in the import modal or load an existing JSON file; replaces the current configuration immediately upon success. Export a backup first if you want to keep your current setup.
+- **Export settings**: Exports layout settings for both views by default (omitting local image paths and external URLs for safer sharing). Toggle **Include custom per-image backgrounds** to generate a full backup with one-click clipboard copy.
+- **Import settings**: Paste exported JSON settings in the import modal or load an existing JSON file to replace your layout configuration immediately. Layout-only imports preserve existing per-image backgrounds in the current vault, while full backups replace them. Export a backup first if you want to keep your current setup.
+- **Manage custom per-image backgrounds**: Open the manager from the settings home page or **Embedded content → Transparent image background** to review saved record counts, source breakdown, and estimated size, run an offline check for missing vault files on the current device, and remove individual items, clear a source category, or clear all per-image backgrounds without resetting layout parameters.
 
 ### Interface Language and Settings Search
 

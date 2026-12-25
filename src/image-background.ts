@@ -322,6 +322,7 @@ export function noteImageMode(element: Element | null): ModeKey | null {
 export class ImageBackgroundController {
   private readonly observers = new Map<Document, MutationObserver>();
   private readonly cache = new Map<string, Measurement>();
+  private readonly dataUriHashes = new WeakMap<HTMLImageElement, { raw: string; hash: string }>();
   private readonly pending = new Map<string, LocalAnalysis>();
   private readonly queue = new Set<LocalAnalysis>();
   private readonly inspections = new Map<HTMLImageElement, Set<InspectionCallback>>();
@@ -384,7 +385,7 @@ export class ImageBackgroundController {
     const hashHint = embedHint ?? parseImageHashHint(img.getAttribute("src")) ?? parseImageHashHint(img.src)
       ?? parseImageHashHint(src);
     if (!lightbox) {
-      const identity = link ? this.resolveNoteIdentity(img, link) : this.resolveSourceIdentity(src);
+      const identity = link ? this.resolveNoteIdentity(img, link) : this.resolveSourceIdentity(img, src);
       return identity ? { identity, hashHint } : null;
     }
 
@@ -405,7 +406,7 @@ export class ImageBackgroundController {
       match = record;
     }
     if (match) return match;
-    const identity = this.resolveSourceIdentity(src);
+    const identity = this.resolveSourceIdentity(img, src);
     return identity ? { identity, hashHint } : null;
   }
 
@@ -418,14 +419,22 @@ export class ImageBackgroundController {
     };
   }
 
-  private resolveSourceIdentity(src: string): ResolvedImage | null {
+  private dataUriHash(img: HTMLImageElement, raw: string): string {
+    const cached = this.dataUriHashes.get(img);
+    if (cached?.raw === raw) return cached.hash;
+    const hash = hashDataUri(raw);
+    this.dataUriHashes.set(img, { raw, hash });
+    return hash;
+  }
+
+  private resolveSourceIdentity(img: HTMLImageElement, src: string): ResolvedImage | null {
     if (!src) return null;
     const key = normalizeExternalImageUrl(src);
     if (key) {
       const url = new URL(src);
       return { key, label: url.pathname.split("/").pop() || url.hostname, rawLinkOrSrc: src, file: null };
     }
-    if (/^data:/i.test(src)) return { key: hashDataUri(src), label: "data-image", rawLinkOrSrc: src, file: null };
+    if (/^data:/i.test(src)) return { key: this.dataUriHash(img, src), label: "data-image", rawLinkOrSrc: src, file: null };
     const path = matchVaultPathFromResourceUrl(src, this.app.vault.adapter.getResourcePath(""));
     const file = path && this.app.vault.getFileByPath(path);
     if (file) return vaultIdentity(file, src);
@@ -442,7 +451,9 @@ export class ImageBackgroundController {
     const { naturalWidth: width, naturalHeight: height } = img;
     if (!img.complete || width <= 0 || height <= 0) return PENDING;
     // The same URL can be canvas-readable in one layer and tainted in another.
-    const key = `${img.currentSrc || img.src}|${img.crossOrigin ?? "no-cors"}|${width}x${height}|${file?.stat?.mtime ?? ""}`;
+    const src = img.currentSrc || img.src;
+    const resource = /^data:/i.test(src) ? this.dataUriHash(img, src) : src;
+    const key = `${resource}|${img.crossOrigin ?? "no-cors"}|${width}x${height}|${file?.stat?.mtime ?? ""}`;
     const cached = this.cache.get(key);
     if (cached) return cached;
     const pending = this.pending.get(key);

@@ -48,7 +48,7 @@ for (const [url, source] of productionSources) {
   for (const [, key] of source.matchAll(/["'`]([\w.-]+)["'`]/g)) usedKeys.add(key);
 }
 // Import failures select the detail key dynamically outside the UI.
-for (const code of ["emptyInput", "readFailed", "invalidJson", "invalidRoot", "unsupportedVersion", null]) {
+for (const code of ["emptyInput", "readFailed", "invalidJson", "invalidRoot", "unsupportedVersion", "invalidImageBackgroundOverrides", null]) {
   formatImportError(code ? new SettingsImportError(code) : new Error(), key => {
     usedKeys.add(key);
     return en[key];
