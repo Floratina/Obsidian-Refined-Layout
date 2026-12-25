@@ -1,4 +1,4 @@
-import { App, Modal, Notice, Setting, requireApiVersion, setIcon, type ButtonComponent } from "obsidian";
+import { App, Modal, Notice, Setting, requireApiVersion, setIcon, setTooltip, type ButtonComponent } from "obsidian";
 import { getTranslator } from "./i18n";
 import type { Translator } from "./i18n/core";
 import type { TranslationKey } from "./i18n/en";
@@ -9,6 +9,7 @@ import type {
 } from "./image-background-overrides";
 import type RefinedLayoutPlugin from "./main";
 import { NEUTRAL_LIGHT_GRAY_HEX } from "./settings";
+import { createTabsControl, type TabOption, type TabsControlHandle } from "./settings-tabs-ui";
 
 const PAGE_SIZE = 80;
 
@@ -19,8 +20,6 @@ const SOURCE_LABEL_KEYS: Record<ImageOverrideSource, TranslationKey> = {
   other: "imageOverrides.sourceOther",
 };
 
-const ALL_SOURCES: readonly ImageOverrideSource[] = ["vault", "url", "data", "other"];
-
 type FilterMode = "all" | ImageOverrideSource | "missing";
 
 export function formatByteSize(bytes: number): string {
@@ -29,14 +28,6 @@ export function formatByteSize(bytes: number): string {
   const kb = bytes / 1024;
   if (kb < 1024) return `${kb < 10 ? kb.toFixed(1) : Math.round(kb)} KB`;
   return `${(kb / 1024).toFixed(2)} MB`;
-}
-
-export function formatOverridesSummary(stats: ImageBackgroundOverridesStats, t: Translator): string {
-  if (stats.total === 0) return t("imageOverrides.summaryEmpty");
-  return t("imageOverrides.summary", {
-    count: String(stats.total),
-    size: formatByteSize(stats.estimatedBytes),
-  });
 }
 
 function setDestructiveCta(button: ButtonComponent): ButtonComponent {
@@ -86,6 +77,12 @@ export class ImageBackgroundOverridesModal extends Modal {
   private missingKeys = new Set<string>();
   private checkedVaultKeys = new Set<string>();
   private unsubscribe?: () => void;
+  private tabsControl: TabsControlHandle<FilterMode> | null = null;
+  private summarySlot: HTMLElement | null = null;
+  private tabsSlot: HTMLElement | null = null;
+  private bannerSlot: HTMLElement | null = null;
+  private listSlot: HTMLElement | null = null;
+  private footerSlot: HTMLElement | null = null;
 
   constructor(
     app: App,
@@ -96,6 +93,32 @@ export class ImageBackgroundOverridesModal extends Modal {
 
   onOpen(): void {
     this.modalEl.addClass("rl-image-overrides-modal");
+    this.contentEl.empty();
+    this.summarySlot = this.contentEl.createDiv({ cls: "rl-image-overrides-summary-slot" });
+    this.tabsSlot = this.contentEl.createDiv({ cls: "refined-layout-settings rl-image-overrides-tabs" });
+    this.bannerSlot = this.contentEl.createDiv({ cls: "rl-image-overrides-banner-slot" });
+    this.listSlot = this.contentEl.createDiv({ cls: "rl-image-overrides-list-slot" });
+    this.footerSlot = this.contentEl.createDiv({ cls: "rl-image-overrides-footer-slot" });
+
+    const t = getTranslator(this.plugin.settings.language);
+    this.tabsControl?.destroy();
+    this.tabsControl = createTabsControl<FilterMode>({
+      container: this.tabsSlot,
+      variant: "line",
+      size: "sm",
+      ariaLabel: t("aria.groups"),
+      scrollLeftLabel: t("aria.scrollLeft"),
+      scrollRightLabel: t("aria.scrollRight"),
+      items: [],
+      value: this.activeFilter,
+      onChange: (next) => {
+        if (this.activeFilter === next) return;
+        this.activeFilter = next;
+        this.visibleLimit = PAGE_SIZE;
+        this.render(false);
+      },
+    });
+
     this.unsubscribe?.();
     this.unsubscribe = this.plugin.onSettingsChange(() => {
       if (this.hasCheckedMissing) {
@@ -122,18 +145,27 @@ export class ImageBackgroundOverridesModal extends Modal {
       }
       this.render();
     });
-    this.render();
+    this.render(false);
   }
 
   onClose(): void {
     this.unsubscribe?.();
     this.unsubscribe = undefined;
+    this.tabsControl?.destroy();
+    this.tabsControl = null;
+    this.summarySlot = null;
+    this.tabsSlot = null;
+    this.bannerSlot = null;
+    this.listSlot = null;
+    this.footerSlot = null;
     this.contentEl.empty();
   }
 
   private render(preserveScroll = true): void {
+    if (!this.summarySlot || !this.tabsSlot || !this.bannerSlot || !this.listSlot || !this.footerSlot) return;
+
     const prevScrollTop = preserveScroll
-      ? (this.contentEl.querySelector<HTMLElement>(".rl-image-overrides-list")?.scrollTop ?? 0)
+      ? (this.listSlot.querySelector<HTMLElement>(".rl-image-overrides-list")?.scrollTop ?? 0)
       : 0;
     const t = getTranslator(this.plugin.settings.language);
     const stats = this.plugin.getImageBackgroundOverridesStats();
@@ -156,95 +188,40 @@ export class ImageBackgroundOverridesModal extends Modal {
     }
 
     this.setTitle(t("imageOverrides.modalTitle"));
-    this.contentEl.empty();
-
-    this.renderSummary(stats, t);
-    this.renderToolbar(stats, t);
-    if (this.hasCheckedMissing) {
-      this.renderMissingBanner(t);
-    }
-    const list = this.renderList(stats, t);
+    this.renderSummary(this.summarySlot, stats, t);
+    this.syncTabs(stats, t);
+    this.renderMissingBanner(this.bannerSlot, t);
+    const list = this.renderList(this.listSlot, stats, t);
     if (prevScrollTop > 0) {
       list.scrollTop = prevScrollTop;
     }
-    this.renderFooter(stats, t);
+    this.renderFooter(this.footerSlot, stats, t);
   }
 
-  private renderSummary(stats: ImageBackgroundOverridesStats, t: Translator): void {
-    const card = this.contentEl.createDiv({ cls: "rl-image-overrides-summary" });
-    const header = card.createDiv({ cls: "rl-image-overrides-summary-header" });
-    header.createSpan({
+  private renderSummary(container: HTMLElement, stats: ImageBackgroundOverridesStats, t: Translator): void {
+    container.empty();
+    const bar = container.createDiv({ cls: "rl-image-overrides-summary" });
+    const meta = bar.createDiv({ cls: "rl-image-overrides-summary-meta" });
+    meta.createSpan({
       cls: "rl-image-overrides-summary-total",
       text: t("imageOverrides.totalCount", { count: String(stats.total) }),
     });
-    header.createSpan({
-      cls: "rl-image-overrides-summary-size",
+    meta.createSpan({
+      cls: "rl-image-overrides-size-badge",
       text: t("imageOverrides.estimatedSize", { size: formatByteSize(stats.estimatedBytes) }),
     });
 
-    const chips = card.createDiv({ cls: "rl-image-overrides-chips" });
-    for (const source of ALL_SOURCES) {
-      const count = stats.bySource[source];
-      const chip = chips.createSpan({
-        cls: `rl-image-overrides-chip${count === 0 ? " is-muted" : ""}`,
-        text: t("imageOverrides.sourceCount", {
-          source: t(SOURCE_LABEL_KEYS[source]),
-          count: String(count),
-        }),
-      });
-      chip.setAttribute("data-rl-override-source", source);
-    }
-  }
-
-  private renderToolbar(stats: ImageBackgroundOverridesStats, t: Translator): void {
-    const toolbar = this.contentEl.createDiv({ cls: "rl-image-overrides-toolbar" });
-    const filters = toolbar.createDiv({ cls: "rl-image-overrides-filters" });
-
-    const addFilter = (mode: FilterMode, label: string): void => {
-      const btn = filters.createEl("button", {
-        cls: `rl-image-overrides-filter${this.activeFilter === mode ? " is-active" : ""}`,
-        text: label,
-        attr: { type: "button" },
-      });
-      btn.setAttribute("aria-pressed", String(this.activeFilter === mode));
-      btn.addEventListener("click", () => {
-        if (this.activeFilter === mode) return;
-        this.activeFilter = mode;
-        this.visibleLimit = PAGE_SIZE;
-        this.render(false);
-      });
-    };
-
-    addFilter("all", t("imageOverrides.filterAll", { count: String(stats.total) }));
-    addFilter("vault", t("imageOverrides.sourceCount", {
-      source: t("imageOverrides.sourceVault"),
-      count: String(stats.bySource.vault),
-    }));
-    addFilter("url", t("imageOverrides.sourceCount", {
-      source: t("imageOverrides.sourceUrl"),
-      count: String(stats.bySource.url),
-    }));
-    if (stats.bySource.data > 0 || this.activeFilter === "data") {
-      addFilter("data", t("imageOverrides.sourceCount", {
-        source: t("imageOverrides.sourceData"),
-        count: String(stats.bySource.data),
-      }));
-    }
-    if (stats.bySource.other > 0 || this.activeFilter === "other") {
-      addFilter("other", t("imageOverrides.sourceCount", {
-        source: t("imageOverrides.sourceOther"),
-        count: String(stats.bySource.other),
-      }));
-    }
-    if (this.hasCheckedMissing && this.missingKeys.size > 0) {
-      addFilter("missing", t("imageOverrides.filterMissing", { count: String(this.missingKeys.size) }));
-    }
-
-    const checkBtn = toolbar.createEl("button", {
+    const checkBtn = bar.createEl("button", {
       cls: "rl-image-overrides-check-btn",
-      text: t("imageOverrides.checkMissing"),
       attr: { type: "button" },
     });
+    const checkIcon = checkBtn.createSpan({
+      cls: "rl-image-overrides-btn-icon",
+      attr: { "aria-hidden": "true" },
+    });
+    setIcon(checkIcon, "search-check");
+    checkBtn.createSpan({ text: t("imageOverrides.checkMissing") });
+    setTooltip(checkBtn, t("imageOverrides.checkMissingTooltip"));
     if (stats.bySource.vault === 0) {
       checkBtn.disabled = true;
     }
@@ -264,11 +241,47 @@ export class ImageBackgroundOverridesModal extends Modal {
     });
   }
 
-  private renderMissingBanner(t: Translator): void {
+  private syncTabs(stats: ImageBackgroundOverridesStats, t: Translator): void {
+    if (!this.tabsControl || !this.tabsSlot) return;
+    const items: TabOption<FilterMode>[] = [
+      { value: "all", label: t("imageOverrides.filterAll"), badge: stats.total },
+      { value: "vault", label: t("imageOverrides.sourceVault"), badge: stats.bySource.vault },
+      { value: "url", label: t("imageOverrides.sourceUrl"), badge: stats.bySource.url },
+    ];
+    if (stats.bySource.data > 0 || this.activeFilter === "data") {
+      items.push({ value: "data", label: t("imageOverrides.sourceData"), badge: stats.bySource.data });
+    }
+    if (stats.bySource.other > 0 || this.activeFilter === "other") {
+      items.push({ value: "other", label: t("imageOverrides.sourceOther"), badge: stats.bySource.other });
+    }
+    if (this.hasCheckedMissing && this.missingKeys.size > 0) {
+      items.push({
+        value: "missing",
+        label: t("imageOverrides.filterMissing"),
+        badge: this.missingKeys.size,
+        badgeTone: "danger",
+      });
+    }
+    const visible = stats.total > 0 || this.hasCheckedMissing;
+    this.tabsSlot.hidden = !visible;
+    this.tabsControl.setVisible(visible);
+    this.tabsControl.setItems(items, this.activeFilter);
+  }
+
+  private renderMissingBanner(container: HTMLElement, t: Translator): void {
+    container.empty();
+    container.hidden = !this.hasCheckedMissing;
+    if (!this.hasCheckedMissing) return;
+
     const count = this.missingKeys.size;
-    const banner = this.contentEl.createDiv({
+    const banner = container.createDiv({
       cls: `rl-image-overrides-banner${count > 0 ? " is-warning" : " is-ok"}`,
     });
+    const iconEl = banner.createSpan({
+      cls: "rl-image-overrides-banner-icon",
+      attr: { "aria-hidden": "true" },
+    });
+    setIcon(iconEl, count > 0 ? "alert-triangle" : "check-circle-2");
     banner.createDiv({
       cls: "rl-image-overrides-banner-text",
       text: count > 0
@@ -277,7 +290,7 @@ export class ImageBackgroundOverridesModal extends Modal {
     });
     if (count > 0) {
       const cleanBtn = banner.createEl("button", {
-        cls: "mod-warning rl-image-overrides-clean-btn",
+        cls: "rl-image-overrides-danger-soft rl-image-overrides-clean-btn",
         text: t("imageOverrides.cleanMissing", { count: String(count) }),
         attr: { type: "button" },
       });
@@ -310,9 +323,10 @@ export class ImageBackgroundOverridesModal extends Modal {
     return this.plugin.listImageBackgroundOverrides(this.activeFilter);
   }
 
-  private renderList(stats: ImageBackgroundOverridesStats, t: Translator): HTMLElement {
+  private renderList(container: HTMLElement, stats: ImageBackgroundOverridesStats, t: Translator): HTMLElement {
+    container.empty();
     const entries = this.filteredEntries();
-    const list = this.contentEl.createDiv({ cls: "rl-image-overrides-list" });
+    const list = container.createDiv({ cls: "rl-image-overrides-list" });
     if (entries.length === 0) {
       list.createDiv({
         cls: "rl-image-overrides-empty",
@@ -362,7 +376,7 @@ export class ImageBackgroundOverridesModal extends Modal {
 
     const meta = info.createDiv({ cls: "rl-image-overrides-meta" });
     meta.createSpan({
-      cls: "rl-image-overrides-badge",
+      cls: "rl-image-overrides-tag",
       text: t(SOURCE_LABEL_KEYS[entry.source]),
     });
 
@@ -377,10 +391,15 @@ export class ImageBackgroundOverridesModal extends Modal {
     });
 
     if (this.hasCheckedMissing && this.missingKeys.has(entry.key)) {
-      meta.createSpan({
-        cls: "rl-image-overrides-badge rl-image-overrides-badge-missing",
-        text: t("imageOverrides.missingBadge"),
+      const missingBadge = meta.createSpan({
+        cls: "rl-image-overrides-badge-missing",
       });
+      const warnIcon = missingBadge.createSpan({
+        cls: "rl-image-overrides-badge-icon",
+        attr: { "aria-hidden": "true" },
+      });
+      setIcon(warnIcon, "alert-triangle");
+      missingBadge.createSpan({ text: t("imageOverrides.missingBadge") });
     }
 
     const removeBtn = row.createEl("button", {
@@ -397,8 +416,11 @@ export class ImageBackgroundOverridesModal extends Modal {
     });
   }
 
-  private renderFooter(stats: ImageBackgroundOverridesStats, t: Translator): void {
-    const footer = new Setting(this.contentEl).setClass("rl-image-overrides-footer");
+  private renderFooter(container: HTMLElement, stats: ImageBackgroundOverridesStats, t: Translator): void {
+    container.empty();
+    const footer = container.createDiv({ cls: "rl-image-overrides-footer" });
+    const leftGroup = footer.createDiv({ cls: "rl-image-overrides-footer-left" });
+    const rightGroup = footer.createDiv({ cls: "rl-image-overrides-footer-right" });
 
     const sourceFilter = this.activeFilter !== "all" && this.activeFilter !== "missing"
       ? this.activeFilter
@@ -407,59 +429,64 @@ export class ImageBackgroundOverridesModal extends Modal {
 
     if (sourceFilter && sourceCount > 0 && sourceCount < stats.total) {
       const sourceName = t(SOURCE_LABEL_KEYS[sourceFilter]);
-      footer.addButton((button) => button
-        .setButtonText(t("imageOverrides.clearSource", {
+      const clearSourceBtn = leftGroup.createEl("button", {
+        cls: "rl-image-overrides-danger-soft rl-image-overrides-clear-source-btn",
+        text: t("imageOverrides.clearSource", {
           source: sourceName,
           count: String(sourceCount),
-        }))
-        .onClick(() => {
-          const snapshotKeys = this.plugin.listImageBackgroundOverrides(sourceFilter).map((entry) => entry.key);
-          new ConfirmClearOverridesModal(
-            this.app,
-            t("imageOverrides.clearSourceTitle", { source: sourceName }),
-            t("imageOverrides.clearSourceDesc", {
-              source: sourceName,
-              count: String(snapshotKeys.length),
-            }),
-            t("actions.cancel"),
-            t("imageOverrides.clearSource", { source: sourceName, count: String(snapshotKeys.length) }),
-            () => {
-              const { removed } = this.plugin.removeImageBackgroundOverrides(snapshotKeys);
-              if (removed > 0) {
-                new Notice(t("imageOverrides.noticeCleared", { count: String(removed) }));
-              }
-            },
-          ).open();
-        }));
-    }
-
-    if (stats.total > 0) {
-      footer.addButton((button) => {
-        button
-          .setButtonText(t("imageOverrides.clearAll"))
-          .onClick(() => {
-            const snapshotKeys = this.plugin.listImageBackgroundOverrides().map((entry) => entry.key);
-            new ConfirmClearOverridesModal(
-              this.app,
-              t("imageOverrides.clearAllTitle"),
-              t("imageOverrides.clearAllDesc", { count: String(snapshotKeys.length) }),
-              t("actions.cancel"),
-              t("imageOverrides.clearAll"),
-              () => {
-                const { removed } = this.plugin.removeImageBackgroundOverrides(snapshotKeys);
-                if (removed > 0) {
-                  new Notice(t("imageOverrides.noticeCleared", { count: String(removed) }));
-                }
-              },
-            ).open();
-          });
-        button.buttonEl?.addClass("mod-warning");
+        }),
+        attr: { type: "button" },
+      });
+      clearSourceBtn.addEventListener("click", () => {
+        const snapshotKeys = this.plugin.listImageBackgroundOverrides(sourceFilter).map((entry) => entry.key);
+        new ConfirmClearOverridesModal(
+          this.app,
+          t("imageOverrides.clearSourceTitle", { source: sourceName }),
+          t("imageOverrides.clearSourceDesc", {
+            source: sourceName,
+            count: String(snapshotKeys.length),
+          }),
+          t("actions.cancel"),
+          t("imageOverrides.clearSource", { source: sourceName, count: String(snapshotKeys.length) }),
+          () => {
+            const { removed } = this.plugin.removeImageBackgroundOverrides(snapshotKeys);
+            if (removed > 0) {
+              new Notice(t("imageOverrides.noticeCleared", { count: String(removed) }));
+            }
+          },
+        ).open();
       });
     }
 
-    footer.addButton((button) => button
-      .setButtonText(t("actions.close"))
-      .setCta()
-      .onClick(() => this.close()));
+    if (stats.total > 0) {
+      const clearAllBtn = leftGroup.createEl("button", {
+        cls: "rl-image-overrides-danger-soft rl-image-overrides-clear-all-btn",
+        text: t("imageOverrides.clearAll"),
+        attr: { type: "button" },
+      });
+      clearAllBtn.addEventListener("click", () => {
+        const snapshotKeys = this.plugin.listImageBackgroundOverrides().map((entry) => entry.key);
+        new ConfirmClearOverridesModal(
+          this.app,
+          t("imageOverrides.clearAllTitle"),
+          t("imageOverrides.clearAllDesc", { count: String(snapshotKeys.length) }),
+          t("actions.cancel"),
+          t("imageOverrides.clearAll"),
+          () => {
+            const { removed } = this.plugin.removeImageBackgroundOverrides(snapshotKeys);
+            if (removed > 0) {
+              new Notice(t("imageOverrides.noticeCleared", { count: String(removed) }));
+            }
+          },
+        ).open();
+      });
+    }
+
+    const closeBtn = rightGroup.createEl("button", {
+      cls: "rl-image-overrides-close-btn",
+      text: t("actions.close"),
+      attr: { type: "button" },
+    });
+    closeBtn.addEventListener("click", () => this.close());
   }
 }

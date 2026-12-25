@@ -2590,21 +2590,21 @@ var en = {
   "imageBg.statusOverride": "Current: Custom per-image override active",
   "imageBg.statusHashHint": "Current: Link tag hint active (#no-bg / #light-bg)",
   "imageBg.statusInvert": "Current: Native dark-mode inversion (#invert) active; automatic backdrop skipped",
-  "imageOverrides.name": "Custom per-image backgrounds",
-  "imageOverrides.summary": "{count} saved ({size}). Review sources, check for missing vault files, or clear records without resetting layout settings.",
+  "imageOverrides.name": "Manage transparent image backgrounds",
+  "imageOverrides.description": "When you choose a background option other than \u201CFollow automatic detection\u201D for transparent images, the plugin saves those color records. You can manage them here.",
   "imageOverrides.summaryEmpty": "No custom per-image backgrounds saved yet. Right-click an image in a note to set one.",
   "imageOverrides.manage": "Manage",
-  "imageOverrides.modalTitle": "Manage custom per-image backgrounds",
+  "imageOverrides.modalTitle": "Manage transparent image backgrounds",
   "imageOverrides.totalCount": "{count} saved",
   "imageOverrides.estimatedSize": "Approx. {size}",
-  "imageOverrides.filterAll": "All ({count})",
+  "imageOverrides.filterAll": "All",
   "imageOverrides.sourceVault": "Vault",
   "imageOverrides.sourceUrl": "External URL",
   "imageOverrides.sourceData": "Embedded data",
   "imageOverrides.sourceOther": "Other",
-  "imageOverrides.sourceCount": "{source} ({count})",
-  "imageOverrides.filterMissing": "Missing ({count})",
-  "imageOverrides.checkMissing": "Check missing vault files",
+  "imageOverrides.filterMissing": "Missing",
+  "imageOverrides.checkMissing": "Check file integrity",
+  "imageOverrides.checkMissingTooltip": "Check whether recorded local image files still exist in this vault (does not check external web images).",
   "imageOverrides.checkNoneMissing": "All saved vault image files currently exist on this device.",
   "imageOverrides.checkFoundMissing": "{count} vault image file(s) were not found on this device. If you sync across devices, make sure attachments have finished syncing before removing them.",
   "imageOverrides.cleanMissing": "Remove missing ({count})",
@@ -2967,21 +2967,21 @@ var translations = {
   "imageBg.statusOverride": "\u5F53\u524D\u72B6\u6001\uFF1A\u5DF2\u542F\u7528\u5355\u56FE\u81EA\u5B9A\u4E49\u80CC\u666F",
   "imageBg.statusHashHint": "\u5F53\u524D\u72B6\u6001\uFF1A\u53D7\u94FE\u63A5\u672B\u5C3E\u6807\u8BB0\u63A7\u5236\uFF08#no-bg / #light-bg\uFF09",
   "imageBg.statusInvert": "\u5F53\u524D\u72B6\u6001\uFF1A\u6DF1\u8272\u6A21\u5F0F\u4E0B\u5DF2\u542F\u7528\u539F\u751F\u53CD\u8272\uFF08#invert\uFF09\uFF0C\u5DF2\u8DF3\u8FC7\u81EA\u52A8\u57AB\u5E95",
-  "imageOverrides.name": "\u5355\u56FE\u81EA\u5B9A\u4E49\u80CC\u666F",
-  "imageOverrides.summary": "\u5DF2\u4FDD\u5B58 {count} \u6761\u8BB0\u5F55\uFF08\u7EA6 {size}\uFF09\u3002\u53EF\u67E5\u770B\u6765\u6E90\u5206\u5E03\u3001\u68C0\u67E5\u672C\u673A\u5931\u6548\u8BB0\u5F55\u6216\u5355\u72EC\u6E05\u7A7A\uFF0C\u4E0D\u5F71\u54CD\u6392\u7248\u53C2\u6570\u3002",
+  "imageOverrides.name": "\u900F\u660E\u56FE\u7247\u80CC\u666F\u7BA1\u7406",
+  "imageOverrides.description": "\u5F53\u60A8\u4E3A\u90E8\u5206\u900F\u660E\u5E95\u8272\u56FE\u7247\u9009\u62E9\u4E86\u300C\u8DDF\u968F\u81EA\u52A8\u68C0\u6D4B\u300D\u4EE5\u5916\u7684\u80CC\u666F\u8272\u8BBE\u5B9A\uFF0C\u63D2\u4EF6\u4F1A\u8BB0\u5F55\u989C\u8272\u6570\u636E\u3002\u60A8\u53EF\u4EE5\u5728\u8FD9\u91CC\u7BA1\u7406\u8FD9\u4E9B\u6570\u636E\u3002",
   "imageOverrides.summaryEmpty": "\u6682\u65E0\u5DF2\u4FDD\u5B58\u7684\u5355\u56FE\u81EA\u5B9A\u4E49\u80CC\u666F\u8BB0\u5F55\u3002\u53EF\u5728\u7B14\u8BB0\u4E2D\u53F3\u952E\u56FE\u7247\u5355\u72EC\u6307\u5B9A\u80CC\u666F\u8272\u3002",
   "imageOverrides.manage": "\u7BA1\u7406",
-  "imageOverrides.modalTitle": "\u7BA1\u7406\u5355\u56FE\u81EA\u5B9A\u4E49\u80CC\u666F",
+  "imageOverrides.modalTitle": "\u900F\u660E\u56FE\u7247\u80CC\u666F\u7BA1\u7406",
   "imageOverrides.totalCount": "\u5171 {count} \u6761\u8BB0\u5F55",
   "imageOverrides.estimatedSize": "\u7EA6 {size}",
-  "imageOverrides.filterAll": "\u5168\u90E8 ({count})",
+  "imageOverrides.filterAll": "\u5168\u90E8",
   "imageOverrides.sourceVault": "\u5E93\u5185\u56FE\u7247",
   "imageOverrides.sourceUrl": "\u5916\u94FE\u56FE\u7247",
   "imageOverrides.sourceData": "\u5185\u5D4C\u6570\u636E",
   "imageOverrides.sourceOther": "\u5176\u4ED6\u6765\u6E90",
-  "imageOverrides.sourceCount": "{source} ({count})",
-  "imageOverrides.filterMissing": "\u672C\u673A\u7F3A\u5931 ({count})",
-  "imageOverrides.checkMissing": "\u68C0\u67E5\u672C\u673A\u5931\u6548\u8BB0\u5F55",
+  "imageOverrides.filterMissing": "\u672C\u673A\u7F3A\u5931",
+  "imageOverrides.checkMissing": "\u68C0\u67E5\u6587\u4EF6\u5B8C\u6574\u6027",
+  "imageOverrides.checkMissingTooltip": "\u68C0\u67E5\u5DF2\u8BB0\u5F55\u7684\u672C\u5730\u56FE\u7247\u6587\u4EF6\u5728\u5F53\u524D\u7B14\u8BB0\u5E93\u4E2D\u662F\u5426\u4ECD\u7136\u5B58\u5728\uFF08\u4E0D\u5305\u62EC\u7F51\u7EDC\u56FE\u7247\uFF09\u3002",
   "imageOverrides.checkNoneMissing": "\u68C0\u67E5\u5B8C\u6210\uFF1A\u6240\u6709\u5DF2\u8BB0\u5F55\u7684\u5E93\u5185\u56FE\u7247\u5728\u672C\u673A\u5747\u5B58\u5728\u3002",
   "imageOverrides.checkFoundMissing": "\u5728\u672C\u673A\u672A\u627E\u5230 {count} \u6761\u5E93\u5185\u56FE\u7247\u8BB0\u5F55\u3002\u82E5\u6B63\u5728\u4F7F\u7528\u591A\u8BBE\u5907\u540C\u6B65\uFF0C\u8BF7\u786E\u8BA4\u9644\u4EF6\u5DF2\u540C\u6B65\u5B8C\u6210\u540E\u518D\u6E05\u7406\u3002",
   "imageOverrides.cleanMissing": "\u6E05\u7406\u5931\u6548\u8BB0\u5F55 ({count})",
@@ -3006,7 +3006,7 @@ var translations = {
   "mermaid.portraitRatioDesc": "SVG \u539F\u59CB\u5BBD\u5EA6\u9664\u4EE5\u9AD8\u5EA6\uFF1B\u5C0F\u4E8E\u6216\u7B49\u4E8E\u8BE5\u503C\u65F6\u89C6\u4E3A\u7EB5\u5411\u56FE\u3002",
   "mermaid.landscapeWidth": "\u6A2A\u5411\u56FE\u6700\u5C0F\u5BBD\u5EA6",
   "mermaid.landscapeWidthDesc": "\u666E\u901A\u6216\u6A2A\u5411 Mermaid \u7684\u6700\u5C0F\u5BBD\u5EA6\uFF1B\u7A7A\u95F4\u4E0D\u8DB3\u65F6\u5141\u8BB8\u6A2A\u5411\u6EDA\u52A8\u3002",
-  "mermaid.landscapeWidthDisabledNotice": "Obsidian 1.15 \u8D77\u5DF2\u539F\u751F\u652F\u6301 Mermaid \u56FE\u8868\u81EA\u9002\u5E94\u4E0E\u7F29\u653E\u5E73\u79FB\uFF0C\u65E0\u9700\u518D\u9650\u5236\u6A2A\u5411\u6700\u5C0F\u5BBD\u5EA6\uFF0C\u56E0\u6B64\u201C\u6A2A\u5411\u56FE\u6700\u5C0F\u5BBD\u5EA6\u201D\u5728\u5F53\u524D\u7248\u672C\u4E0B\u5DF2\u505C\u7528\u3002",
+  "mermaid.landscapeWidthDisabledNotice": "Obsidian 1.15 \u8D77\u5DF2\u539F\u751F\u652F\u6301 Mermaid \u56FE\u8868\u81EA\u9002\u5E94\u4E0E\u7F29\u653E\u5E73\u79FB\uFF0C\u65E0\u9700\u518D\u9650\u5236\u6A2A\u5411\u6700\u5C0F\u5BBD\u5EA6\uFF0C\u56E0\u6B64\u300C\u6A2A\u5411\u56FE\u6700\u5C0F\u5BBD\u5EA6\u300D\u5728\u5F53\u524D\u7248\u672C\u4E0B\u5DF2\u505C\u7528\u3002",
   "table.group": "\u6B63\u6587\u8868\u683C\u6392\u7248\u4E0E\u5916\u89C2",
   "table.fontSize": "\u6587\u5B57\u5B57\u53F7",
   "table.fontSizeDesc": "\u8868\u5934\u548C\u5355\u5143\u683C\u4E2D\u6587\u5B57\u7684\u5927\u5C0F\u3002",
@@ -3344,21 +3344,21 @@ var translations2 = {
   "imageBg.statusOverride": "\u76EE\u524D\u72C0\u614B\uFF1A\u5DF2\u555F\u7528\u55AE\u5716\u81EA\u8A02\u80CC\u666F",
   "imageBg.statusHashHint": "\u76EE\u524D\u72C0\u614B\uFF1A\u53D7\u9023\u7D50\u672B\u5C3E\u6A19\u8A18\u63A7\u5236\uFF08#no-bg / #light-bg\uFF09",
   "imageBg.statusInvert": "\u76EE\u524D\u72C0\u614B\uFF1A\u6DF1\u8272\u6A21\u5F0F\u4E0B\u5DF2\u555F\u7528\u539F\u751F\u53CD\u8272\uFF08#invert\uFF09\uFF0C\u5DF2\u7565\u904E\u81EA\u52D5\u588A\u5E95",
-  "imageOverrides.name": "\u55AE\u5716\u81EA\u8A02\u80CC\u666F",
-  "imageOverrides.summary": "\u5DF2\u5132\u5B58 {count} \u7B46\u7D00\u9304\uFF08\u7D04 {size}\uFF09\u3002\u53EF\u6AA2\u8996\u4F86\u6E90\u5206\u4F48\u3001\u6AA2\u67E5\u672C\u6A5F\u5931\u6548\u7D00\u9304\u6216\u55AE\u7368\u6E05\u7A7A\uFF0C\u4E0D\u5F71\u97FF\u6392\u7248\u53C3\u6578\u3002",
+  "imageOverrides.name": "\u900F\u660E\u5716\u7247\u80CC\u666F\u7BA1\u7406",
+  "imageOverrides.description": "\u7576\u60A8\u70BA\u90E8\u5206\u900F\u660E\u5E95\u8272\u5716\u7247\u9078\u64C7\u4E86\u300C\u8DDF\u96A8\u81EA\u52D5\u5075\u6E2C\u300D\u4EE5\u5916\u7684\u80CC\u666F\u8272\u8A2D\u5B9A\u6642\uFF0C\u5916\u639B\u7A0B\u5F0F\u6703\u8A18\u9304\u984F\u8272\u8CC7\u6599\u3002\u60A8\u53EF\u4EE5\u5728\u9019\u88E1\u7BA1\u7406\u9019\u4E9B\u8CC7\u6599\u3002",
   "imageOverrides.summaryEmpty": "\u5C1A\u7121\u5DF2\u5132\u5B58\u7684\u55AE\u5716\u81EA\u8A02\u80CC\u666F\u7D00\u9304\u3002\u53EF\u5728\u7B46\u8A18\u4E2D\u53F3\u9375\u9EDE\u64CA\u5716\u7247\u55AE\u7368\u6307\u5B9A\u80CC\u666F\u8272\u3002",
   "imageOverrides.manage": "\u7BA1\u7406",
-  "imageOverrides.modalTitle": "\u7BA1\u7406\u55AE\u5716\u81EA\u8A02\u80CC\u666F",
+  "imageOverrides.modalTitle": "\u900F\u660E\u5716\u7247\u80CC\u666F\u7BA1\u7406",
   "imageOverrides.totalCount": "\u5171 {count} \u7B46\u7D00\u9304",
   "imageOverrides.estimatedSize": "\u7D04 {size}",
-  "imageOverrides.filterAll": "\u5168\u90E8 ({count})",
+  "imageOverrides.filterAll": "\u5168\u90E8",
   "imageOverrides.sourceVault": "\u5EAB\u5167\u5716\u7247",
   "imageOverrides.sourceUrl": "\u5916\u93C8\u5716\u7247",
   "imageOverrides.sourceData": "\u5167\u5D4C\u8CC7\u6599",
   "imageOverrides.sourceOther": "\u5176\u4ED6\u4F86\u6E90",
-  "imageOverrides.sourceCount": "{source} ({count})",
-  "imageOverrides.filterMissing": "\u672C\u6A5F\u7F3A\u5931 ({count})",
-  "imageOverrides.checkMissing": "\u6AA2\u67E5\u672C\u6A5F\u5931\u6548\u7D00\u9304",
+  "imageOverrides.filterMissing": "\u672C\u6A5F\u7F3A\u5931",
+  "imageOverrides.checkMissing": "\u6AA2\u67E5\u6A94\u6848\u5B8C\u6574\u6027",
+  "imageOverrides.checkMissingTooltip": "\u6AA2\u67E5\u5DF2\u8A18\u9304\u7684\u672C\u6A5F\u5716\u7247\u6A94\u6848\u5728\u76EE\u524D\u7B46\u8A18\u5EAB\u4E2D\u662F\u5426\u4ECD\u7136\u5B58\u5728\uFF08\u4E0D\u5305\u62EC\u7DB2\u8DEF\u5716\u7247\uFF09\u3002",
   "imageOverrides.checkNoneMissing": "\u6AA2\u67E5\u5B8C\u6210\uFF1A\u6240\u6709\u5DF2\u7D00\u9304\u7684\u5EAB\u5167\u5716\u7247\u5728\u672C\u6A5F\u7686\u5B58\u5728\u3002",
   "imageOverrides.checkFoundMissing": "\u5728\u672C\u6A5F\u627E\u4E0D\u5230 {count} \u7B46\u5EAB\u5167\u5716\u7247\u7D00\u9304\u3002\u82E5\u6B63\u5728\u4F7F\u7528\u591A\u88DD\u7F6E\u540C\u6B65\uFF0C\u8ACB\u78BA\u8A8D\u9644\u4EF6\u5DF2\u540C\u6B65\u5B8C\u6210\u5F8C\u518D\u6E05\u7406\u3002",
   "imageOverrides.cleanMissing": "\u6E05\u7406\u5931\u6548\u7D00\u9304 ({count})",
@@ -3721,21 +3721,21 @@ var translations3 = {
   "imageBg.statusOverride": "\u73FE\u5728\u306E\u72B6\u614B\uFF1A\u753B\u50CF\u3054\u3068\u306E\u500B\u5225\u80CC\u666F\u3092\u9069\u7528\u4E2D",
   "imageBg.statusHashHint": "\u73FE\u5728\u306E\u72B6\u614B\uFF1A\u30EA\u30F3\u30AF\u672B\u5C3E\u306E\u6307\u5B9A\uFF08#no-bg / #light-bg\uFF09\u3067\u5236\u5FA1\u4E2D",
   "imageBg.statusInvert": "\u73FE\u5728\u306E\u72B6\u614B\uFF1A\u30C0\u30FC\u30AF\u30E2\u30FC\u30C9\u306E\u6A19\u6E96\u53CD\u8EE2\uFF08#invert\uFF09\u304C\u6709\u52B9\u306A\u305F\u3081\u3001\u81EA\u52D5\u80CC\u666F\u3092\u30B9\u30AD\u30C3\u30D7\u4E2D",
-  "imageOverrides.name": "\u753B\u50CF\u3054\u3068\u306E\u500B\u5225\u80CC\u666F\u8A2D\u5B9A",
-  "imageOverrides.summary": "{count} \u4EF6\u4FDD\u5B58\u6E08\u307F\uFF08\u7D04 {size}\uFF09\u3002\u30BD\u30FC\u30B9\u5225\u306E\u78BA\u8A8D\u3001\u672C\u6A5F\u3067\u898B\u3064\u304B\u3089\u306A\u3044\u8A18\u9332\u306E\u30C1\u30A7\u30C3\u30AF\u3001\u30EC\u30A4\u30A2\u30A6\u30C8\u8A2D\u5B9A\u3092\u4FDD\u3063\u305F\u307E\u307E\u306E\u6D88\u53BB\u304C\u3067\u304D\u307E\u3059\u3002",
+  "imageOverrides.name": "\u900F\u904E\u753B\u50CF\u306E\u80CC\u666F\u7BA1\u7406",
+  "imageOverrides.description": "\u900F\u904E\u753B\u50CF\u306B\u300C\u81EA\u52D5\u5224\u5B9A\u306B\u5F93\u3046\u300D\u4EE5\u5916\u306E\u80CC\u666F\u8272\u3092\u8A2D\u5B9A\u3059\u308B\u3068\u3001\u30D7\u30E9\u30B0\u30A4\u30F3\u304C\u305D\u306E\u8272\u30C7\u30FC\u30BF\u3092\u8A18\u9332\u3057\u307E\u3059\u3002\u3053\u3053\u3067\u8A18\u9332\u3092\u7BA1\u7406\u3067\u304D\u307E\u3059\u3002",
   "imageOverrides.summaryEmpty": "\u4FDD\u5B58\u6E08\u307F\u306E\u500B\u5225\u80CC\u666F\u8A2D\u5B9A\u306F\u3042\u308A\u307E\u305B\u3093\u3002\u30CE\u30FC\u30C8\u5185\u306E\u753B\u50CF\u3092\u53F3\u30AF\u30EA\u30C3\u30AF\u3059\u308B\u3068\u500B\u5225\u306B\u6307\u5B9A\u3067\u304D\u307E\u3059\u3002",
   "imageOverrides.manage": "\u7BA1\u7406",
-  "imageOverrides.modalTitle": "\u753B\u50CF\u3054\u3068\u306E\u500B\u5225\u80CC\u666F\u8A2D\u5B9A\u3092\u7BA1\u7406",
+  "imageOverrides.modalTitle": "\u900F\u904E\u753B\u50CF\u306E\u80CC\u666F\u7BA1\u7406",
   "imageOverrides.totalCount": "\u5408\u8A08 {count} \u4EF6",
   "imageOverrides.estimatedSize": "\u7D04 {size}",
-  "imageOverrides.filterAll": "\u3059\u3079\u3066 ({count})",
+  "imageOverrides.filterAll": "\u3059\u3079\u3066",
   "imageOverrides.sourceVault": "\u4FDD\u7BA1\u5EAB\u5185",
   "imageOverrides.sourceUrl": "\u5916\u90E8 URL",
   "imageOverrides.sourceData": "\u57CB\u3081\u8FBC\u307F\u30C7\u30FC\u30BF",
   "imageOverrides.sourceOther": "\u305D\u306E\u4ED6",
-  "imageOverrides.sourceCount": "{source} ({count})",
-  "imageOverrides.filterMissing": "\u672A\u691C\u51FA ({count})",
-  "imageOverrides.checkMissing": "\u672A\u691C\u51FA\u306E\u4FDD\u7BA1\u5EAB\u753B\u50CF\u3092\u30C1\u30A7\u30C3\u30AF",
+  "imageOverrides.filterMissing": "\u672A\u691C\u51FA",
+  "imageOverrides.checkMissing": "\u30D5\u30A1\u30A4\u30EB\u306E\u6574\u5408\u6027\u3092\u78BA\u8A8D",
+  "imageOverrides.checkMissingTooltip": "\u8A18\u9332\u3055\u308C\u3066\u3044\u308B\u30ED\u30FC\u30AB\u30EB\u753B\u50CF\u30D5\u30A1\u30A4\u30EB\u304C\u73FE\u5728\u306E\u4FDD\u7BA1\u5EAB\u306B\u5B58\u5728\u3059\u308B\u304B\u3092\u8ABF\u3079\u307E\u3059\uFF08Web \u753B\u50CF\u306F\u5BFE\u8C61\u5916\uFF09\u3002",
   "imageOverrides.checkNoneMissing": "\u78BA\u8A8D\u5B8C\u4E86\uFF1A\u8A18\u9332\u3055\u308C\u3066\u3044\u308B\u4FDD\u7BA1\u5EAB\u5185\u306E\u753B\u50CF\u306F\u3059\u3079\u3066\u3053\u306E\u30C7\u30D0\u30A4\u30B9\u306B\u5B58\u5728\u3057\u307E\u3059\u3002",
   "imageOverrides.checkFoundMissing": "\u3053\u306E\u30C7\u30D0\u30A4\u30B9\u3067 {count} \u4EF6\u306E\u4FDD\u7BA1\u5EAB\u753B\u50CF\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u8907\u6570\u30C7\u30D0\u30A4\u30B9\u3067\u540C\u671F\u4E2D\u306E\u5834\u5408\u306F\u3001\u6DFB\u4ED8\u30D5\u30A1\u30A4\u30EB\u306E\u540C\u671F\u5B8C\u4E86\u5F8C\u306B\u524A\u9664\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
   "imageOverrides.cleanMissing": "\u672A\u691C\u51FA\u3092\u524A\u9664 ({count})",
@@ -5251,6 +5251,14 @@ function createTabsControl(options) {
     });
     const inner = createDomElement(button, "span", { cls: "rl-tabs__trigger-inner" });
     const { labelEl, ghostEl } = createLabelStack(inner, item.label);
+    let badgeEl = null;
+    if (item.badge !== void 0) {
+      badgeEl = createDomElement(inner, "span", {
+        cls: `rl-tabs__badge${item.badgeTone === "danger" ? " is-danger" : ""}`,
+        text: item.badge > 999 ? "999+" : String(item.badge),
+        attr: { "aria-hidden": "true" }
+      });
+    }
     const onClick = () => {
       if (destroyed) return;
       selectValue(item.value, false, true);
@@ -5296,7 +5304,7 @@ function createTabsControl(options) {
       resizeObserver?.unobserve?.(button);
       button.remove?.();
     };
-    return { value: item.value, button, labelEl, ghostEl, dispose };
+    return { value: item.value, button, innerEl: inner, labelEl, ghostEl, badgeEl, dispose };
   };
   const renderItems = (items, nextValue) => {
     const nextKeys = new Set(items.map((item) => item.value));
@@ -5316,6 +5324,22 @@ function createTabsControl(options) {
         if (entry.labelEl.textContent !== item.label) {
           entry.labelEl.textContent = item.label;
           entry.ghostEl.textContent = item.label;
+        }
+        if (item.badge !== void 0) {
+          const text = item.badge > 999 ? "999+" : String(item.badge);
+          if (!entry.badgeEl) {
+            entry.badgeEl = createDomElement(entry.innerEl, "span", {
+              cls: "rl-tabs__badge",
+              text,
+              attr: { "aria-hidden": "true" }
+            });
+          } else if (entry.badgeEl.textContent !== text) {
+            entry.badgeEl.textContent = text;
+          }
+          entry.badgeEl.classList?.toggle("is-danger", item.badgeTone === "danger");
+        } else if (entry.badgeEl) {
+          entry.badgeEl.remove?.();
+          entry.badgeEl = null;
         }
         setNodeAttribute(entry.button, "aria-controls", item.controlsId ?? null);
         setNodeAttribute(entry.button, "title", item.title ?? null);
@@ -5464,20 +5488,12 @@ var SOURCE_LABEL_KEYS = {
   data: "imageOverrides.sourceData",
   other: "imageOverrides.sourceOther"
 };
-var ALL_SOURCES = ["vault", "url", "data", "other"];
 function formatByteSize(bytes) {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
   if (bytes < 1024) return `${Math.round(bytes)} B`;
   const kb = bytes / 1024;
   if (kb < 1024) return `${kb < 10 ? kb.toFixed(1) : Math.round(kb)} KB`;
   return `${(kb / 1024).toFixed(2)} MB`;
-}
-function formatOverridesSummary(stats, t) {
-  if (stats.total === 0) return t("imageOverrides.summaryEmpty");
-  return t("imageOverrides.summary", {
-    count: String(stats.total),
-    size: formatByteSize(stats.estimatedBytes)
-  });
 }
 function setDestructiveCta(button) {
   if ((0, import_obsidian5.requireApiVersion)("1.13.0")) {
@@ -5516,9 +5532,39 @@ var ImageBackgroundOverridesModal = class extends import_obsidian5.Modal {
     this.hasCheckedMissing = false;
     this.missingKeys = /* @__PURE__ */ new Set();
     this.checkedVaultKeys = /* @__PURE__ */ new Set();
+    this.tabsControl = null;
+    this.summarySlot = null;
+    this.tabsSlot = null;
+    this.bannerSlot = null;
+    this.listSlot = null;
+    this.footerSlot = null;
   }
   onOpen() {
     this.modalEl.addClass("rl-image-overrides-modal");
+    this.contentEl.empty();
+    this.summarySlot = this.contentEl.createDiv({ cls: "rl-image-overrides-summary-slot" });
+    this.tabsSlot = this.contentEl.createDiv({ cls: "refined-layout-settings rl-image-overrides-tabs" });
+    this.bannerSlot = this.contentEl.createDiv({ cls: "rl-image-overrides-banner-slot" });
+    this.listSlot = this.contentEl.createDiv({ cls: "rl-image-overrides-list-slot" });
+    this.footerSlot = this.contentEl.createDiv({ cls: "rl-image-overrides-footer-slot" });
+    const t = getTranslator(this.plugin.settings.language);
+    this.tabsControl?.destroy();
+    this.tabsControl = createTabsControl({
+      container: this.tabsSlot,
+      variant: "line",
+      size: "sm",
+      ariaLabel: t("aria.groups"),
+      scrollLeftLabel: t("aria.scrollLeft"),
+      scrollRightLabel: t("aria.scrollRight"),
+      items: [],
+      value: this.activeFilter,
+      onChange: (next) => {
+        if (this.activeFilter === next) return;
+        this.activeFilter = next;
+        this.visibleLimit = PAGE_SIZE;
+        this.render(false);
+      }
+    });
     this.unsubscribe?.();
     this.unsubscribe = this.plugin.onSettingsChange(() => {
       if (this.hasCheckedMissing) {
@@ -5545,15 +5591,23 @@ var ImageBackgroundOverridesModal = class extends import_obsidian5.Modal {
       }
       this.render();
     });
-    this.render();
+    this.render(false);
   }
   onClose() {
     this.unsubscribe?.();
     this.unsubscribe = void 0;
+    this.tabsControl?.destroy();
+    this.tabsControl = null;
+    this.summarySlot = null;
+    this.tabsSlot = null;
+    this.bannerSlot = null;
+    this.listSlot = null;
+    this.footerSlot = null;
     this.contentEl.empty();
   }
   render(preserveScroll = true) {
-    const prevScrollTop = preserveScroll ? this.contentEl.querySelector(".rl-image-overrides-list")?.scrollTop ?? 0 : 0;
+    if (!this.summarySlot || !this.tabsSlot || !this.bannerSlot || !this.listSlot || !this.footerSlot) return;
+    const prevScrollTop = preserveScroll ? this.listSlot.querySelector(".rl-image-overrides-list")?.scrollTop ?? 0 : 0;
     const t = getTranslator(this.plugin.settings.language);
     const stats = this.plugin.getImageBackgroundOverridesStats();
     if (stats.bySource.vault === 0) {
@@ -5567,88 +5621,38 @@ var ImageBackgroundOverridesModal = class extends import_obsidian5.Modal {
       this.activeFilter = "all";
     }
     this.setTitle(t("imageOverrides.modalTitle"));
-    this.contentEl.empty();
-    this.renderSummary(stats, t);
-    this.renderToolbar(stats, t);
-    if (this.hasCheckedMissing) {
-      this.renderMissingBanner(t);
-    }
-    const list = this.renderList(stats, t);
+    this.renderSummary(this.summarySlot, stats, t);
+    this.syncTabs(stats, t);
+    this.renderMissingBanner(this.bannerSlot, t);
+    const list = this.renderList(this.listSlot, stats, t);
     if (prevScrollTop > 0) {
       list.scrollTop = prevScrollTop;
     }
-    this.renderFooter(stats, t);
+    this.renderFooter(this.footerSlot, stats, t);
   }
-  renderSummary(stats, t) {
-    const card = this.contentEl.createDiv({ cls: "rl-image-overrides-summary" });
-    const header = card.createDiv({ cls: "rl-image-overrides-summary-header" });
-    header.createSpan({
+  renderSummary(container, stats, t) {
+    container.empty();
+    const bar = container.createDiv({ cls: "rl-image-overrides-summary" });
+    const meta = bar.createDiv({ cls: "rl-image-overrides-summary-meta" });
+    meta.createSpan({
       cls: "rl-image-overrides-summary-total",
       text: t("imageOverrides.totalCount", { count: String(stats.total) })
     });
-    header.createSpan({
-      cls: "rl-image-overrides-summary-size",
+    meta.createSpan({
+      cls: "rl-image-overrides-size-badge",
       text: t("imageOverrides.estimatedSize", { size: formatByteSize(stats.estimatedBytes) })
     });
-    const chips = card.createDiv({ cls: "rl-image-overrides-chips" });
-    for (const source of ALL_SOURCES) {
-      const count = stats.bySource[source];
-      const chip = chips.createSpan({
-        cls: `rl-image-overrides-chip${count === 0 ? " is-muted" : ""}`,
-        text: t("imageOverrides.sourceCount", {
-          source: t(SOURCE_LABEL_KEYS[source]),
-          count: String(count)
-        })
-      });
-      chip.setAttribute("data-rl-override-source", source);
-    }
-  }
-  renderToolbar(stats, t) {
-    const toolbar = this.contentEl.createDiv({ cls: "rl-image-overrides-toolbar" });
-    const filters = toolbar.createDiv({ cls: "rl-image-overrides-filters" });
-    const addFilter = (mode, label) => {
-      const btn = filters.createEl("button", {
-        cls: `rl-image-overrides-filter${this.activeFilter === mode ? " is-active" : ""}`,
-        text: label,
-        attr: { type: "button" }
-      });
-      btn.setAttribute("aria-pressed", String(this.activeFilter === mode));
-      btn.addEventListener("click", () => {
-        if (this.activeFilter === mode) return;
-        this.activeFilter = mode;
-        this.visibleLimit = PAGE_SIZE;
-        this.render(false);
-      });
-    };
-    addFilter("all", t("imageOverrides.filterAll", { count: String(stats.total) }));
-    addFilter("vault", t("imageOverrides.sourceCount", {
-      source: t("imageOverrides.sourceVault"),
-      count: String(stats.bySource.vault)
-    }));
-    addFilter("url", t("imageOverrides.sourceCount", {
-      source: t("imageOverrides.sourceUrl"),
-      count: String(stats.bySource.url)
-    }));
-    if (stats.bySource.data > 0 || this.activeFilter === "data") {
-      addFilter("data", t("imageOverrides.sourceCount", {
-        source: t("imageOverrides.sourceData"),
-        count: String(stats.bySource.data)
-      }));
-    }
-    if (stats.bySource.other > 0 || this.activeFilter === "other") {
-      addFilter("other", t("imageOverrides.sourceCount", {
-        source: t("imageOverrides.sourceOther"),
-        count: String(stats.bySource.other)
-      }));
-    }
-    if (this.hasCheckedMissing && this.missingKeys.size > 0) {
-      addFilter("missing", t("imageOverrides.filterMissing", { count: String(this.missingKeys.size) }));
-    }
-    const checkBtn = toolbar.createEl("button", {
+    const checkBtn = bar.createEl("button", {
       cls: "rl-image-overrides-check-btn",
-      text: t("imageOverrides.checkMissing"),
       attr: { type: "button" }
     });
+    const checkIcon = checkBtn.createSpan({
+      cls: "rl-image-overrides-btn-icon",
+      attr: { "aria-hidden": "true" }
+    });
+    (0, import_obsidian5.setIcon)(checkIcon, "search-check");
+    checkBtn.createSpan({ text: t("imageOverrides.checkMissing") });
+    (0, import_obsidian5.setTooltip)(checkBtn, t("imageOverrides.checkMissingTooltip"));
     if (stats.bySource.vault === 0) {
       checkBtn.disabled = true;
     }
@@ -5667,18 +5671,52 @@ var ImageBackgroundOverridesModal = class extends import_obsidian5.Modal {
       this.render();
     });
   }
-  renderMissingBanner(t) {
+  syncTabs(stats, t) {
+    if (!this.tabsControl || !this.tabsSlot) return;
+    const items = [
+      { value: "all", label: t("imageOverrides.filterAll"), badge: stats.total },
+      { value: "vault", label: t("imageOverrides.sourceVault"), badge: stats.bySource.vault },
+      { value: "url", label: t("imageOverrides.sourceUrl"), badge: stats.bySource.url }
+    ];
+    if (stats.bySource.data > 0 || this.activeFilter === "data") {
+      items.push({ value: "data", label: t("imageOverrides.sourceData"), badge: stats.bySource.data });
+    }
+    if (stats.bySource.other > 0 || this.activeFilter === "other") {
+      items.push({ value: "other", label: t("imageOverrides.sourceOther"), badge: stats.bySource.other });
+    }
+    if (this.hasCheckedMissing && this.missingKeys.size > 0) {
+      items.push({
+        value: "missing",
+        label: t("imageOverrides.filterMissing"),
+        badge: this.missingKeys.size,
+        badgeTone: "danger"
+      });
+    }
+    const visible = stats.total > 0 || this.hasCheckedMissing;
+    this.tabsSlot.hidden = !visible;
+    this.tabsControl.setVisible(visible);
+    this.tabsControl.setItems(items, this.activeFilter);
+  }
+  renderMissingBanner(container, t) {
+    container.empty();
+    container.hidden = !this.hasCheckedMissing;
+    if (!this.hasCheckedMissing) return;
     const count = this.missingKeys.size;
-    const banner = this.contentEl.createDiv({
+    const banner = container.createDiv({
       cls: `rl-image-overrides-banner${count > 0 ? " is-warning" : " is-ok"}`
     });
+    const iconEl = banner.createSpan({
+      cls: "rl-image-overrides-banner-icon",
+      attr: { "aria-hidden": "true" }
+    });
+    (0, import_obsidian5.setIcon)(iconEl, count > 0 ? "alert-triangle" : "check-circle-2");
     banner.createDiv({
       cls: "rl-image-overrides-banner-text",
       text: count > 0 ? t("imageOverrides.checkFoundMissing", { count: String(count) }) : t("imageOverrides.checkNoneMissing")
     });
     if (count > 0) {
       const cleanBtn = banner.createEl("button", {
-        cls: "mod-warning rl-image-overrides-clean-btn",
+        cls: "rl-image-overrides-danger-soft rl-image-overrides-clean-btn",
         text: t("imageOverrides.cleanMissing", { count: String(count) }),
         attr: { type: "button" }
       });
@@ -5708,9 +5746,10 @@ var ImageBackgroundOverridesModal = class extends import_obsidian5.Modal {
     }
     return this.plugin.listImageBackgroundOverrides(this.activeFilter);
   }
-  renderList(stats, t) {
+  renderList(container, stats, t) {
+    container.empty();
     const entries = this.filteredEntries();
-    const list = this.contentEl.createDiv({ cls: "rl-image-overrides-list" });
+    const list = container.createDiv({ cls: "rl-image-overrides-list" });
     if (entries.length === 0) {
       list.createDiv({
         cls: "rl-image-overrides-empty",
@@ -5755,7 +5794,7 @@ var ImageBackgroundOverridesModal = class extends import_obsidian5.Modal {
     labelEl.setAttribute("data-rl-override-key", entry.key);
     const meta = info.createDiv({ cls: "rl-image-overrides-meta" });
     meta.createSpan({
-      cls: "rl-image-overrides-badge",
+      cls: "rl-image-overrides-tag",
       text: t(SOURCE_LABEL_KEYS[entry.source])
     });
     const presetText = entry.override.preset === "off" ? t("imageBg.presetOff") : entry.override.preset === "neutral-light-gray" ? t("imageBg.presetNeutralGray") : `${t("imageBg.presetCustom")} \xB7 ${entry.override.customColor}`;
@@ -5764,10 +5803,15 @@ var ImageBackgroundOverridesModal = class extends import_obsidian5.Modal {
       text: presetText
     });
     if (this.hasCheckedMissing && this.missingKeys.has(entry.key)) {
-      meta.createSpan({
-        cls: "rl-image-overrides-badge rl-image-overrides-badge-missing",
-        text: t("imageOverrides.missingBadge")
+      const missingBadge = meta.createSpan({
+        cls: "rl-image-overrides-badge-missing"
       });
+      const warnIcon = missingBadge.createSpan({
+        cls: "rl-image-overrides-badge-icon",
+        attr: { "aria-hidden": "true" }
+      });
+      (0, import_obsidian5.setIcon)(warnIcon, "alert-triangle");
+      missingBadge.createSpan({ text: t("imageOverrides.missingBadge") });
     }
     const removeBtn = row.createEl("button", {
       cls: "clickable-icon rl-image-overrides-remove-btn",
@@ -5782,16 +5826,24 @@ var ImageBackgroundOverridesModal = class extends import_obsidian5.Modal {
       this.plugin.removeImageBackgroundOverrides([entry.key]);
     });
   }
-  renderFooter(stats, t) {
-    const footer = new import_obsidian5.Setting(this.contentEl).setClass("rl-image-overrides-footer");
+  renderFooter(container, stats, t) {
+    container.empty();
+    const footer = container.createDiv({ cls: "rl-image-overrides-footer" });
+    const leftGroup = footer.createDiv({ cls: "rl-image-overrides-footer-left" });
+    const rightGroup = footer.createDiv({ cls: "rl-image-overrides-footer-right" });
     const sourceFilter = this.activeFilter !== "all" && this.activeFilter !== "missing" ? this.activeFilter : null;
     const sourceCount = sourceFilter ? stats.bySource[sourceFilter] : 0;
     if (sourceFilter && sourceCount > 0 && sourceCount < stats.total) {
       const sourceName = t(SOURCE_LABEL_KEYS[sourceFilter]);
-      footer.addButton((button) => button.setButtonText(t("imageOverrides.clearSource", {
-        source: sourceName,
-        count: String(sourceCount)
-      })).onClick(() => {
+      const clearSourceBtn = leftGroup.createEl("button", {
+        cls: "rl-image-overrides-danger-soft rl-image-overrides-clear-source-btn",
+        text: t("imageOverrides.clearSource", {
+          source: sourceName,
+          count: String(sourceCount)
+        }),
+        attr: { type: "button" }
+      });
+      clearSourceBtn.addEventListener("click", () => {
         const snapshotKeys = this.plugin.listImageBackgroundOverrides(sourceFilter).map((entry) => entry.key);
         new ConfirmClearOverridesModal(
           this.app,
@@ -5809,30 +5861,37 @@ var ImageBackgroundOverridesModal = class extends import_obsidian5.Modal {
             }
           }
         ).open();
-      }));
-    }
-    if (stats.total > 0) {
-      footer.addButton((button) => {
-        button.setButtonText(t("imageOverrides.clearAll")).onClick(() => {
-          const snapshotKeys = this.plugin.listImageBackgroundOverrides().map((entry) => entry.key);
-          new ConfirmClearOverridesModal(
-            this.app,
-            t("imageOverrides.clearAllTitle"),
-            t("imageOverrides.clearAllDesc", { count: String(snapshotKeys.length) }),
-            t("actions.cancel"),
-            t("imageOverrides.clearAll"),
-            () => {
-              const { removed } = this.plugin.removeImageBackgroundOverrides(snapshotKeys);
-              if (removed > 0) {
-                new import_obsidian5.Notice(t("imageOverrides.noticeCleared", { count: String(removed) }));
-              }
-            }
-          ).open();
-        });
-        button.buttonEl?.addClass("mod-warning");
       });
     }
-    footer.addButton((button) => button.setButtonText(t("actions.close")).setCta().onClick(() => this.close()));
+    if (stats.total > 0) {
+      const clearAllBtn = leftGroup.createEl("button", {
+        cls: "rl-image-overrides-danger-soft rl-image-overrides-clear-all-btn",
+        text: t("imageOverrides.clearAll"),
+        attr: { type: "button" }
+      });
+      clearAllBtn.addEventListener("click", () => {
+        const snapshotKeys = this.plugin.listImageBackgroundOverrides().map((entry) => entry.key);
+        new ConfirmClearOverridesModal(
+          this.app,
+          t("imageOverrides.clearAllTitle"),
+          t("imageOverrides.clearAllDesc", { count: String(snapshotKeys.length) }),
+          t("actions.cancel"),
+          t("imageOverrides.clearAll"),
+          () => {
+            const { removed } = this.plugin.removeImageBackgroundOverrides(snapshotKeys);
+            if (removed > 0) {
+              new import_obsidian5.Notice(t("imageOverrides.noticeCleared", { count: String(removed) }));
+            }
+          }
+        ).open();
+      });
+    }
+    const closeBtn = rightGroup.createEl("button", {
+      cls: "rl-image-overrides-close-btn",
+      text: t("actions.close"),
+      attr: { type: "button" }
+    });
+    closeBtn.addEventListener("click", () => this.close());
   }
 };
 
@@ -6679,7 +6738,6 @@ var RefinedLayoutSettingTab = class extends import_obsidian7.PluginSettingTab {
     const t = this.t;
     const modes = getModeLabels(t);
     const nativeMermaidZoom = (0, import_obsidian7.requireApiVersion)("1.15.0");
-    const initialOverridesSummary = formatOverridesSummary(this.plugin.getImageBackgroundOverridesStats(), t);
     const pages = getSettingsTabs(t).map((tab) => {
       const groupsByMode = {
         edit: new SettingsCatalog(t, "edit", { nativeMermaidZoom }).build(tab),
@@ -6786,28 +6844,21 @@ var RefinedLayoutSettingTab = class extends import_obsidian7.PluginSettingTab {
                 cls: `refined-layout-settings rl-settings-scope rl-settings-native-group rl-settings-infobox-group rl-settings-overrides-shortcut rl-settings-panel rl-settings-panel-${mode}`,
                 items: [{
                   name: t("imageOverrides.name"),
-                  desc: initialOverridesSummary,
+                  desc: t("imageOverrides.description"),
                   searchable: false,
                   render: (setting, group) => {
-                    const syncSummary = () => {
-                      setting.setDesc(formatOverridesSummary(this.plugin.getImageBackgroundOverridesStats(), t));
-                    };
-                    setting.setName(t("imageOverrides.name")).addButton((button) => button.setButtonText(t("imageOverrides.manage")).onClick(() => new ImageBackgroundOverridesModal(this.app, this.plugin).open()));
-                    syncSummary();
-                    const cleanups = [this.plugin.onSettingsChange(syncSummary)];
+                    setting.setName(t("imageOverrides.name")).setDesc(t("imageOverrides.description")).addButton((button) => button.setButtonText(t("imageOverrides.manage")).onClick(() => new ImageBackgroundOverridesModal(this.app, this.plugin).open()));
                     const controller = resolveHostController(setting, group);
                     const panelEl = findAncestorByClass(group?.listEl, "rl-settings-panel") ?? findAncestorByClass(setting.settingEl, "rl-settings-panel");
                     if (controller && panelEl) {
-                      cleanups.push(controller.registerPanel({
+                      return controller.registerPanel({
                         el: panelEl,
                         mode,
                         groupId: catalogGroup.id,
                         infoSlot: "bottom"
-                      }));
+                      });
                     }
-                    return () => {
-                      for (const fn of cleanups) fn();
-                    };
+                    return void 0;
                   }
                 }]
               });
@@ -6935,15 +6986,10 @@ var RefinedLayoutSettingTab = class extends import_obsidian7.PluginSettingTab {
           },
           {
             name: t("imageOverrides.name"),
-            desc: initialOverridesSummary,
+            desc: t("imageOverrides.description"),
             aliases: [t("imageOverrides.manage"), t("imageOverrides.checkMissing"), t("imageOverrides.clearAll")],
             render: (setting) => {
-              const syncSummary = () => {
-                setting.setDesc(formatOverridesSummary(this.plugin.getImageBackgroundOverridesStats(), t));
-              };
-              setting.setName(t("imageOverrides.name")).addButton((button) => button.setButtonText(t("imageOverrides.manage")).onClick(() => new ImageBackgroundOverridesModal(this.app, this.plugin).open()));
-              syncSummary();
-              return this.plugin.onSettingsChange(syncSummary);
+              setting.setName(t("imageOverrides.name")).setDesc(t("imageOverrides.description")).addButton((button) => button.setButtonText(t("imageOverrides.manage")).onClick(() => new ImageBackgroundOverridesModal(this.app, this.plugin).open()));
             }
           },
           {

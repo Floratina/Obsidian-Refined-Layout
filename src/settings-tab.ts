@@ -47,7 +47,7 @@ import {
   type TabsControlHandle,
 } from "./settings-tabs-ui";
 import { ExportSettingsModal, ImportSettingsModal } from "./settings-transfer-modals";
-import { formatOverridesSummary, ImageBackgroundOverridesModal } from "./image-background-overrides-modal";
+import { ImageBackgroundOverridesModal } from "./image-background-overrides-modal";
 
 export type { ResettableSection } from "./settings-catalog";
 
@@ -823,7 +823,6 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
     const t = this.t;
     const modes = getModeLabels(t);
     const nativeMermaidZoom = requireApiVersion("1.15.0");
-    const initialOverridesSummary = formatOverridesSummary(this.plugin.getImageBackgroundOverridesStats(), t);
 
     const pages = getSettingsTabs(t).map((tab): SettingDefinitionPage & { id: SettingsTabId } => {
       const groupsByMode: Record<ModeKey, SettingsFieldGroup[]> = {
@@ -950,33 +949,27 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
                 cls: `refined-layout-settings rl-settings-scope rl-settings-native-group rl-settings-infobox-group rl-settings-overrides-shortcut rl-settings-panel rl-settings-panel-${mode}`,
                 items: [{
                   name: t("imageOverrides.name"),
-                  desc: initialOverridesSummary,
+                  desc: t("imageOverrides.description"),
                   searchable: false,
                   render: (setting, group) => {
-                    const syncSummary = () => {
-                      setting.setDesc(formatOverridesSummary(this.plugin.getImageBackgroundOverridesStats(), t));
-                    };
                     setting
                       .setName(t("imageOverrides.name"))
+                      .setDesc(t("imageOverrides.description"))
                       .addButton((button) => button
                         .setButtonText(t("imageOverrides.manage"))
                         .onClick(() => new ImageBackgroundOverridesModal(this.app, this.plugin).open()));
-                    syncSummary();
-                    const cleanups: Array<() => void> = [this.plugin.onSettingsChange(syncSummary)];
                     const controller = resolveHostController(setting, group);
                     const panelEl = findAncestorByClass(group?.listEl, "rl-settings-panel")
                       ?? findAncestorByClass(setting.settingEl, "rl-settings-panel");
                     if (controller && panelEl) {
-                      cleanups.push(controller.registerPanel({
+                      return controller.registerPanel({
                         el: panelEl,
                         mode,
                         groupId: catalogGroup.id,
                         infoSlot: "bottom",
-                      }));
+                      });
                     }
-                    return () => {
-                      for (const fn of cleanups) fn();
-                    };
+                    return undefined;
                   },
                 }],
               });
@@ -1121,19 +1114,15 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
           },
           {
             name: t("imageOverrides.name"),
-            desc: initialOverridesSummary,
+            desc: t("imageOverrides.description"),
             aliases: [t("imageOverrides.manage"), t("imageOverrides.checkMissing"), t("imageOverrides.clearAll")],
             render: (setting) => {
-              const syncSummary = () => {
-                setting.setDesc(formatOverridesSummary(this.plugin.getImageBackgroundOverridesStats(), t));
-              };
               setting
                 .setName(t("imageOverrides.name"))
+                .setDesc(t("imageOverrides.description"))
                 .addButton((button) => button
                   .setButtonText(t("imageOverrides.manage"))
                   .onClick(() => new ImageBackgroundOverridesModal(this.app, this.plugin).open()));
-              syncSummary();
-              return this.plugin.onSettingsChange(syncSummary);
             },
           },
           {

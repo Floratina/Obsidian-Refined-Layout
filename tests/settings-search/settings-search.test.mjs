@@ -67,6 +67,7 @@ const result = await build({
           throw new Error("Unexpected API boundary: " + version);
         }
         export function setIcon(element, iconId) { element.icon = iconId; }
+        export function setTooltip(element, tooltip) { element.tooltip = tooltip; }
         function makeClassList(el) {
           const set = new Set();
           const sync = () => { el._cls = [...set].join(" "); };
@@ -463,7 +464,7 @@ test("home exposes global settings and 10 unified category entries without home 
   const definitions = tab.getSettingDefinitions();
   assert.equal(definitions.length, 2, "Home has only global group and category entries group");
   const all = nativeFields(definitions);
-  for (const name of ["Language", "Manage settings", "Custom per-image backgrounds", "Changelog"]) {
+  for (const name of ["Language", "Manage settings", "Manage transparent image backgrounds", "Changelog"]) {
     assert.deepEqual(all.find(({ item }) => item.name === name).pages, [], `${name} stays on home`);
   }
   const pages = getCategoryPages(tab);
@@ -1516,47 +1517,51 @@ test("per-image background manager modal displays stats, filters, checks missing
   };
   const tab = new RefinedLayoutSettingTab(app, plugin);
 
-  // Home row shows live summary and opens the manager modal.
+  // Home row shows aligned description and opens the manager modal.
   const all = nativeFields(tab.getSettingDefinitions());
-  const homeItem = all.find(({ item }) => item.name === "Custom per-image backgrounds").item;
+  const homeItem = all.find(({ item }) => item.name === "Manage transparent image backgrounds").item;
   const homeSetting = new Setting();
-  const cleanupHome = homeItem.render(homeSetting);
-  assert.match(homeSetting.desc, /^6 saved \(/);
+  homeItem.render(homeSetting);
+  assert.match(homeSetting.desc, /Follow automatic detection/);
 
   // Embedded content -> Transparent image background also exposes the contextual shortcut cleanly.
   const imagePage = getCategoryPages(tab).find((p) => p.id === "image");
   const shortcutGroups = imagePage.items.filter((group) => group.cls?.includes("rl-settings-overrides-shortcut"));
   assert.equal(shortcutGroups.length, 2, "Shortcut appears under both edit and read Transparent image background tabs");
   const shortcutSetting = new Setting();
-  const cleanupShortcut = shortcutGroups[0].items[0].render(shortcutSetting);
+  shortcutGroups[0].items[0].render(shortcutSetting);
   assert.equal(shortcutSetting.desc, homeSetting.desc);
 
   // Open the manager modal.
   homeSetting.buttons[0].click();
   const modal = Modal.current;
-  assert.equal(modal.title, "Manage custom per-image backgrounds");
+  assert.equal(modal.title, "Manage transparent image backgrounds");
   assert.equal(modal.contentEl.querySelector(".rl-image-overrides-summary-total").textContent, "6 saved");
   assert.equal(modal.contentEl.querySelectorAll(".rl-image-overrides-row").length, 6);
+  const checkBtn = modal.contentEl.querySelector(".rl-image-overrides-check-btn");
+  assert.equal(checkBtn.tooltip, "Check whether recorded local image files still exist in this vault (does not check external web images).");
 
-  // Filter by External URL and test source-scoped clear.
-  const urlFilter = modal.contentEl.querySelectorAll(".rl-image-overrides-filter")
-    .find((btn) => btn.textContent.startsWith("External URL"));
-  urlFilter.click();
+  // Filter via Nemophila Tabs (with count badges) and test source-scoped clear.
+  const tabByLabel = (label) => modal.contentEl.querySelectorAll(".rl-tabs__trigger")
+    .find((btn) => btn.querySelector(".rl-label")?.textContent === label);
+  const urlTab = tabByLabel("External URL");
+  assert.equal(urlTab.querySelector(".rl-tabs__badge").textContent, "1");
+  urlTab.click();
   assert.equal(modal.contentEl.querySelectorAll(".rl-image-overrides-row").length, 1);
   assert.equal(modal.contentEl.querySelector(".rl-image-overrides-label").textContent, "https://example.org/chart.svg");
 
-  const clearUrlBtn = modal.contentEl.settings.at(-1).buttons
-    .find((btn) => btn.label.startsWith("Clear External URL"));
+  const clearUrlBtn = modal.contentEl.querySelector(".rl-image-overrides-clear-source-btn");
+  assert.match(clearUrlBtn.textContent, /^Clear External URL/);
   clearUrlBtn.click();
   const confirmUrlModal = Modal.current;
   confirmUrlModal.contentEl.settings[0].buttons[1].click();
   assert.equal(plugin.getImageBackgroundOverridesStats().bySource.url, 0);
   assert.equal(plugin.getImageBackgroundOverridesStats().total, 5);
-  assert.match(homeSetting.desc, /^5 saved \(/, "Home summary updates live via onSettingsChange");
-  assert.equal(shortcutSetting.desc, homeSetting.desc, "Contextual shortcut summary updates live");
+  assert.equal(modal.contentEl.querySelector(".rl-image-overrides-summary-total").textContent, "5 saved");
 
-  // Run offline missing vault file check -> finds 2 missing files and switches to Missing filter.
+  // Run offline missing vault file check -> finds 2 missing files and switches to Missing tab with danger badge.
   modal.contentEl.querySelector(".rl-image-overrides-check-btn").click();
+  assert.equal(tabByLabel("Missing").querySelector(".rl-tabs__badge").textContent, "2");
   assert.equal(modal.contentEl.querySelectorAll(".rl-image-overrides-row").length, 2);
   assert.equal(modal.contentEl.querySelectorAll(".rl-image-overrides-badge-missing").length, 2);
 
@@ -1582,7 +1587,7 @@ test("per-image background manager modal displays stats, filters, checks missing
   assert.equal(plugin.settings.edit.body.lineHeight, 1.91);
 
   // Clear all snapshots keys at confirmation time so a record synced during confirmation is preserved.
-  const clearAllBtn = modal.contentEl.settings.at(-1).buttons.find((btn) => btn.label === "Clear all");
+  const clearAllBtn = modal.contentEl.querySelector(".rl-image-overrides-clear-all-btn");
   clearAllBtn.click();
   const confirmAllModal = Modal.current;
   plugin.settings.imageBackgroundOverrides["url:https://synced.example.org/new.png"] = { preset: "custom", customColor: "#654321" };
@@ -1594,9 +1599,9 @@ test("per-image background manager modal displays stats, filters, checks missing
   assert.equal(plugin.settings.edit.body.lineHeight, 1.91);
   assert.equal(modal.contentEl.querySelector(".rl-image-overrides-banner"), null, "Empty vault state clears stale check banner");
   assert.equal(modal.contentEl.querySelector(".rl-image-overrides-check-btn").disabled, true);
-  assert.match(homeSetting.desc, /No custom per-image backgrounds saved yet/);
+  assert.match(modal.contentEl.querySelector(".rl-image-overrides-empty").textContent, /No custom per-image backgrounds saved yet/);
 
-  // Pagination renders PAGE_SIZE rows first, preserves scrollTop on Show more, and resets scrollTop on filter change.
+  // Pagination renders PAGE_SIZE rows first, preserves scrollTop on Show more, and resets scrollTop on tab change.
   for (let i = 0; i < 95; i++) {
     plugin.settings.imageBackgroundOverrides[`vault:batch/img-${String(i).padStart(3, "0")}.png`] = {
       preset: "neutral-light-gray", customColor: "#dcdfe4",
@@ -1611,13 +1616,10 @@ test("per-image background manager modal displays stats, filters, checks missing
   assert.equal(modal.contentEl.querySelectorAll(".rl-image-overrides-row").length, 95);
   assert.equal(modal.contentEl.querySelector(".rl-image-overrides-list").scrollTop, 240, "Show more preserves scroll position");
   assert.equal(modal.contentEl.querySelector(".rl-image-overrides-more-btn"), null);
-  modal.contentEl.querySelectorAll(".rl-image-overrides-filter")
-    .find((btn) => btn.textContent.startsWith("Vault")).click();
+  tabByLabel("Vault").click();
   assert.equal(modal.contentEl.querySelector(".rl-image-overrides-list").scrollTop, 0, "Filter change resets scroll position");
 
   modal.close();
-  cleanupShortcut();
-  cleanupHome();
 });
 
 test("open category page controls stay synchronized when external settings reload", async () => {
