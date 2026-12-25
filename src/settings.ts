@@ -83,6 +83,7 @@ export interface CalloutSettings {
   paddingBottomPx: number;
   paddingLeftPx: number;
   paddingRightPx: number;
+  stripContentIndent: boolean;
   marginTopPx: number;
   marginBottomPx: number;
   nestedMarginTopPx: number;
@@ -116,6 +117,9 @@ export interface CalloutSettings {
 }
 
 export interface BlockquoteSettings {
+  image: ImageSettings;
+  embedMarginTopPx: number;
+  embedMarginBottomPx: number;
   paragraphLineHeight: number;
   paragraphSpacingEm: number;
   listItemStartEm: number;
@@ -139,6 +143,7 @@ export interface BodyImageSettings extends ImageSettings {
 export interface EmbedSettings {
   mediaEnabled: boolean;
   genericEnabled: boolean;
+  lineBreakImagesEnabled: boolean;
 }
 
 export interface MermaidSettings {
@@ -204,8 +209,30 @@ export interface ImageBackgroundOverride {
   customColor: string;
 }
 
+export interface PersistedImageBackgroundOverride {
+  preset: ImageBackgroundPreset;
+  customColor?: string;
+}
+
+export function compactImageBackgroundOverrides(
+  overrides: Record<string, ImageBackgroundOverride>,
+): Record<string, PersistedImageBackgroundOverride> {
+  const compact: Record<string, PersistedImageBackgroundOverride> = {};
+  for (const key of Object.keys(overrides)) {
+    const { preset, customColor } = overrides[key]!;
+    const color = normalizeHexColor(customColor, NEUTRAL_LIGHT_GRAY_HEX);
+    // A non-default color is remembered even while another preset is active.
+    Object.defineProperty(compact, key, {
+      value: color === NEUTRAL_LIGHT_GRAY_HEX ? { preset } : { preset, customColor: color },
+      enumerable: true, writable: true, configurable: true,
+    });
+  }
+  return compact;
+}
+
 export interface ImageBackgroundSettings {
   enabled: boolean;
+  inlineEnabled: boolean;
   dark: ImageBackgroundSlotSettings;
   light: ImageBackgroundSlotSettings;
   corsFallback: ImageBackgroundSlotSettings;
@@ -214,6 +241,7 @@ export interface ImageBackgroundSettings {
 function defaultImageBackground(): ImageBackgroundSettings {
   return {
     enabled: true,
+    inlineEnabled: false,
     dark: { preset: "neutral-light-gray", customColor: NEUTRAL_LIGHT_GRAY_HEX },
     light: { preset: "off", customColor: NEUTRAL_LIGHT_GRAY_HEX },
     corsFallback: { preset: "neutral-light-gray", customColor: NEUTRAL_LIGHT_GRAY_HEX },
@@ -246,6 +274,7 @@ export function normalizeImageBackgroundSettings(candidate: unknown, defaults: I
   const source = (candidate ?? {}) as Partial<ImageBackgroundSettings>;
   return {
     enabled: typeof source.enabled === "boolean" ? source.enabled : defaults.enabled,
+    inlineEnabled: typeof source.inlineEnabled === "boolean" ? source.inlineEnabled : defaults.inlineEnabled,
     dark: normalizeImageBackgroundSlot(source.dark, defaults.dark),
     light: normalizeImageBackgroundSlot(source.light, defaults.light),
     corsFallback: normalizeImageBackgroundSlot(source.corsFallback, defaults.corsFallback),
@@ -418,6 +447,7 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
       paddingBottomPx: 4,
       paddingLeftPx: 18,
       paddingRightPx: 18,
+      stripContentIndent: false,
       marginTopPx: 4,
       marginBottomPx: 4,
       nestedMarginTopPx: 4,
@@ -464,10 +494,13 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
       listBlockStartEm: 0,
       listBlockEndEm: 0,
       headings: EDIT_BLOCKQUOTE_HEADINGS,
+      image: { ...EDIT_IMAGE },
+      embedMarginTopPx: 0,
+      embedMarginBottomPx: 0,
       table: { ...EDIT_TABLE },
     },
     image: { ...EDIT_IMAGE, maxWidthPct: 75, marginTopPx: 5, marginBottomPx: 10 },
-    embeds: { mediaEnabled: true, genericEnabled: false },
+    embeds: { mediaEnabled: true, genericEnabled: false, lineBreakImagesEnabled: true },
     imageBackground: defaultImageBackground(),
     mermaid: { ...DEFAULT_MERMAID },
     table: { ...EDIT_TABLE, fontSizePx: 15, lineHeight: 1.5, emptyLineHeightEm: 0.3 },
@@ -539,6 +572,7 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
       paddingBottomPx: 3,
       paddingLeftPx: 18,
       paddingRightPx: 18,
+      stripContentIndent: false,
       marginTopPx: 10,
       marginBottomPx: 9,
       nestedMarginTopPx: 10,
@@ -585,10 +619,13 @@ export const DEFAULT_SETTINGS: RefinedLayoutSettings = {
       listBlockStartEm: 0,
       listBlockEndEm: 0,
       headings: READ_BLOCKQUOTE_HEADINGS,
+      image: { ...READ_IMAGE },
+      embedMarginTopPx: 0,
+      embedMarginBottomPx: 0,
       table: { ...READ_TABLE },
     },
     image: { ...READ_IMAGE, maxWidthPct: 65, marginTopPx: 9, marginBottomPx: 15 },
-    embeds: { mediaEnabled: true, genericEnabled: false },
+    embeds: { mediaEnabled: true, genericEnabled: false, lineBreakImagesEnabled: true },
     imageBackground: defaultImageBackground(),
     mermaid: { ...DEFAULT_MERMAID },
     table: { ...READ_TABLE, fontSizePx: 15, lineHeight: 1.5, emptyLineHeightEm: 0.3 },
@@ -662,9 +699,11 @@ export function getNumberOptions(mode: ModeKey, path: readonly string[]): Requir
   // CM6 uses padding or line-height here; rendered Callouts use margins.
   const sourcePadding = mode === "edit" && (
     /^(body|blockquote)\.list/.test(name)
+    || /^image\.margin(Top|Bottom)Px$/.test(name)
+    || /^blockquote\.embedMargin(Top|Bottom)Px$/.test(name)
     || /^(blockquote\.)?headings\.h[1-6]\.(top|bottom)Em$/.test(name)
     || /^headingGap\.(body|callout|blockquote)\.emptyLineEm$/.test(name)
-    || /^headingGap\.body\.(paragraph|list|quote|code|image)Em$/.test(name)
+    || /^headingGap\.body\.(paragraph|list|quote|code|image|video)Em$/.test(name)
     || /^headingGap\.blockquote\.(paragraph|list|quote|code)Px$/.test(name)
   );
   const marginSpacing = (key === "paragraphSpacingEm" && (mode === "read" || path[0] === "callout"))
@@ -849,7 +888,9 @@ function migrateSettings(candidate: unknown): unknown {
     return candidate;
   }
 
-  let source = structuredClone(candidate) as Record<string, unknown>;
+  // Only layout fields are mutated during migration. Overrides are rebuilt separately.
+  const { schemaVersion, language, edit, read } = candidate as Record<string, unknown>;
+  let source: Record<string, unknown> = structuredClone({ schemaVersion, language, edit, read });
   if (source.schemaVersion === 1) {
     source = migrateV1ToV2(source);
   }
@@ -914,11 +955,19 @@ export function mergeSettings(candidate: unknown): RefinedLayoutSettings {
       source[mode]?.imageBackground, DEFAULT_SETTINGS[mode].imageBackground,
     );
   }
-  settings.imageBackgroundOverrides = normalizeImageBackgroundOverrides(source.imageBackgroundOverrides);
+  if (candidate && typeof candidate === "object" && "imageBackgroundOverrides" in candidate) {
+    settings.imageBackgroundOverrides = normalizeImageBackgroundOverrides(candidate.imageBackgroundOverrides);
+  }
   return settings;
 }
 
-export type SettingsImportErrorCode = "invalidJson" | "invalidRoot" | "unsupportedVersion";
+export type SettingsImportErrorCode =
+  | "emptyInput"
+  | "readFailed"
+  | "invalidJson"
+  | "invalidRoot"
+  | "invalidImageBackgroundOverrides"
+  | "unsupportedVersion";
 
 export class SettingsImportError extends Error {
   constructor(readonly code: SettingsImportErrorCode, readonly originalError?: unknown) {
@@ -927,10 +976,19 @@ export class SettingsImportError extends Error {
   }
 }
 
-export function parseSettingsJson(json: string): RefinedLayoutSettings {
+export interface ParsedSettingsImport {
+  settings: RefinedLayoutSettings;
+  hasImageBackgroundOverrides: boolean;
+}
+
+export function parseSettingsImportJson(json: string): ParsedSettingsImport {
+  // JavaScript trim() also strips the UTF-8 BOM decoded as U+FEFF.
+  const normalized = json.trim();
+  if (!normalized) throw new SettingsImportError("emptyInput");
+
   let candidate: unknown;
   try {
-    candidate = JSON.parse(json) as unknown;
+    candidate = JSON.parse(normalized) as unknown;
   } catch (error) {
     throw new SettingsImportError("invalidJson", error);
   }
@@ -943,5 +1001,16 @@ export function parseSettingsJson(json: string): RefinedLayoutSettings {
     throw new SettingsImportError("unsupportedVersion");
   }
 
-  return mergeSettings(candidate);
+  const hasImageBackgroundOverrides = Object.prototype.hasOwnProperty.call(candidate, "imageBackgroundOverrides");
+  if (hasImageBackgroundOverrides) {
+    const overrides = (candidate as Record<string, unknown>).imageBackgroundOverrides;
+    if (!overrides || typeof overrides !== "object" || Array.isArray(overrides)) {
+      throw new SettingsImportError("invalidImageBackgroundOverrides");
+    }
+  }
+  return { settings: mergeSettings(candidate), hasImageBackgroundOverrides };
+}
+
+export function parseSettingsJson(json: string): RefinedLayoutSettings {
+  return parseSettingsImportJson(json).settings;
 }

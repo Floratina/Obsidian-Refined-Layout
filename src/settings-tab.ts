@@ -46,6 +46,8 @@ import {
   type TabOption,
   type TabsControlHandle,
 } from "./settings-tabs-ui";
+import { ExportSettingsModal, ImportSettingsModal } from "./settings-transfer-modals";
+import { ImageBackgroundOverridesModal } from "./image-background-overrides-modal";
 
 export type { ResettableSection } from "./settings-catalog";
 
@@ -941,6 +943,37 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
 
           if ("fields" in catalogGroup) {
             businessGroups.push(makeNativeGroup(catalogGroup.title, catalogGroup.fields));
+            if (tab.id === "image" && catalogGroup.id === "imageBackground") {
+              businessGroups.push({
+                type: "group",
+                cls: `refined-layout-settings rl-settings-scope rl-settings-native-group rl-settings-infobox-group rl-settings-overrides-shortcut rl-settings-panel rl-settings-panel-${mode}`,
+                items: [{
+                  name: t("imageOverrides.name"),
+                  desc: t("imageOverrides.description"),
+                  searchable: false,
+                  render: (setting, group) => {
+                    setting
+                      .setName(t("imageOverrides.name"))
+                      .setDesc(t("imageOverrides.description"))
+                      .addButton((button) => button
+                        .setButtonText(t("imageOverrides.manage"))
+                        .onClick(() => new ImageBackgroundOverridesModal(this.app, this.plugin).open()));
+                    const controller = resolveHostController(setting, group);
+                    const panelEl = findAncestorByClass(group?.listEl, "rl-settings-panel")
+                      ?? findAncestorByClass(setting.settingEl, "rl-settings-panel");
+                    if (controller && panelEl) {
+                      return controller.registerPanel({
+                        el: panelEl,
+                        mode,
+                        groupId: catalogGroup.id,
+                        infoSlot: "bottom",
+                      });
+                    }
+                    return undefined;
+                  },
+                }],
+              });
+            }
           } else {
             for (const level of HEADING_LEVELS) {
               businessGroups.push(
@@ -1004,10 +1037,17 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
                 controller?.syncModuleRow();
               },
             );
+            const cleanups: Array<() => void> = [];
             if (controller) {
-              return controller.attachModuleSync(syncModule);
+              cleanups.push(controller.attachModuleSync(syncModule));
             }
-            return undefined;
+            cleanups.push(this.plugin.onSettingsChange(() => {
+              this.syncAllMountedControls();
+              syncModule();
+            }));
+            return () => {
+              for (const fn of cleanups) fn();
+            };
           },
         }],
       };
@@ -1061,15 +1101,28 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
                 .addButton((button) => button
                   .setButtonText(t("actions.import"))
                   .setTooltip(t("actions.importDesc"))
-                  .onClick(() => this.pickSettingsFile(setting.controlEl)))
+                  .onClick(() => new ImportSettingsModal(this.app, this.plugin, () => this.refresh()).open()))
                 .addButton((button) => button
                   .setButtonText(t("actions.export"))
                   .setTooltip(t("actions.exportDesc"))
-                  .onClick(() => this.plugin.exportSettings(setting.controlEl.ownerDocument)))
+                  .onClick(() => new ExportSettingsModal(this.app, this.plugin).open()))
                 .addButton((button) => setDestructiveButton(button)
                   .setButtonText(t("actions.resetAll"))
                   .setTooltip(t("actions.resetAllDesc"))
                   .onClick(() => this.confirmResetAll()));
+            },
+          },
+          {
+            name: t("imageOverrides.name"),
+            desc: t("imageOverrides.description"),
+            aliases: [t("imageOverrides.manage"), t("imageOverrides.checkMissing"), t("imageOverrides.clearAll")],
+            render: (setting) => {
+              setting
+                .setName(t("imageOverrides.name"))
+                .setDesc(t("imageOverrides.description"))
+                .addButton((button) => button
+                  .setButtonText(t("imageOverrides.manage"))
+                  .onClick(() => new ImageBackgroundOverridesModal(this.app, this.plugin).open()));
             },
           },
           {
@@ -1142,29 +1195,6 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
       this.plugin.resetAll();
       this.refresh();
     }).open();
-  }
-
-  private pickSettingsFile(container: HTMLElement): void {
-    // File pickers need the click's window and a connected element, including
-    // when Obsidian opens settings in a separate window.
-    const input = container.createEl("input");
-    input.type = "file";
-    input.accept = ".json,application/json";
-    input.hidden = true;
-    input.addEventListener("cancel", () => input.remove(), { once: true });
-    input.addEventListener("change", () => {
-      const file = input.files?.[0];
-      input.remove();
-      if (file === undefined) {
-        return;
-      }
-      void this.plugin.importSettings(file).then((imported) => {
-        if (imported) {
-          this.refresh();
-        }
-      });
-    }, { once: true });
-    input.click();
   }
 
   private renderModuleRow(
@@ -1241,10 +1271,10 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
     if (Boolean(field.disabled) || !this.plugin.settings[mode].modules[tab.module]) {
       return true;
     }
-    const [root, second, third] = field.path;
+    const [root, , third] = field.path;
     if (root === "headingGap" && (third === "videoEm" || third === "videoPx")) {
       const { mediaEnabled, genericEnabled } = this.plugin.settings[mode].embeds;
-      return second === "blockquote" ? !mediaEnabled : !mediaEnabled && !genericEnabled;
+      return !mediaEnabled && !genericEnabled;
     }
     return false;
   }
@@ -1256,16 +1286,20 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
     onMutate: () => void,
   ): { sync: () => void } {
     const [section, key] = field.path;
-    const isImageBg = section === "imageBackground";
-    const isDisabled = () => isImageBg && !this.plugin.settings[mode].modules.images;
+    const isDisabled = () => {
+      if (section === "callout") return !this.plugin.settings[mode].modules.callouts;
+      if (section === "embeds") return false;
+      if (!this.plugin.settings[mode].modules.images) return true;
+      return key === "inlineEnabled" && !this.plugin.getImageBackground(mode).enabled;
+    };
     let toggleRef: ToggleComponent | null = null;
     let syncing = false;
 
-    const readValue = () => (
-      isImageBg
-        ? this.plugin.getImageBackground(mode).enabled
-        : this.plugin.getEmbedEnabled(mode, key)
-    );
+    const readValue = () => {
+      if (section === "callout") return this.plugin.getCalloutStripContentIndent(mode);
+      if (section === "embeds") return this.plugin.getEmbedEnabled(mode, key);
+      return this.plugin.getImageBackground(mode)[key];
+    };
 
     const sync = () => {
       const disabled = isDisabled();
@@ -1284,10 +1318,14 @@ export class RefinedLayoutSettingTab extends PluginSettingTab {
         toggleRef = toggle;
         toggle.setValue(readValue()).setDisabled(isDisabled()).onChange((next) => {
           if (syncing || isDisabled()) return;
-          if (isImageBg) {
-            this.plugin.setImageBackgroundEnabled(mode, next);
-          } else {
+          if (section === "callout") {
+            this.plugin.setCalloutStripContentIndent(mode, next);
+          } else if (section === "embeds") {
             this.plugin.setEmbedEnabled(mode, key, next);
+          } else if (key === "inlineEnabled") {
+            this.plugin.setImageBackgroundInlineEnabled(mode, next);
+          } else {
+            this.plugin.setImageBackgroundEnabled(mode, next);
           }
           onMutate();
         });

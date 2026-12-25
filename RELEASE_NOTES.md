@@ -2,6 +2,37 @@
 
 **English** | [简体中文](RELEASE_NOTES_zh-CN.md) | [繁體中文](RELEASE_NOTES_zh-TW.md) | [日本語](RELEASE_NOTES_ja.md)
 
+## 1.2.2
+
+#### Obsidian 1.16 compatibility and embedded content improvements
+
+- Added support for Obsidian 1.16's desktop `.webview-frame` / `<webview>` embed hosts and Reading view local images (`.image-embed`), restoring centering, width limits, aspect-ratio scaling, and corner radius for desktop video, music, podcast, and standalone web embeds.
+- Added support for Obsidian 1.16's `#invert` image fragment: automatic backdrops are skipped only in dark mode when an `invert(...)` filter is actually active on the rendered image, while uninverted external images and the fullscreen lightbox retain automatic backdrop protection. The per-image background modal now reflects `#invert` status accurately and no longer mislabels opaque cross-origin images as using CORS fallback.
+- Fixed an issue on Obsidian 1.16+ where local `app://` images triggered CORS fallback during Canvas pixel reads by decoding them asynchronously via `vault.readBinary` to restore accurate transparency detection.
+- Separated standalone images from inline images mixed with text or placed side by side on the same line so inline and side-by-side images are no longer centered or stretched. Added **Standalone layout for line-break images** under **Embedded content → Embed switches** (enabled by default; respects Obsidian's native inline flow when strict line breaks are enabled) and **Automatic backdrop for inline images** under **Transparent image background** (disabled by default).
+- Added corner radius support for standalone external images inside lists in Reading view (while keeping them left-aligned). Pure-image table cells across Editing and Reading views (in body, Callouts, and blockquotes) now inherit container corner radius and automatic transparent backdrops, while cells containing text remain inline.
+
+#### New layout controls and scope isolation
+
+- Added a **Blockquote embedded content** group under **Blockquote**, enabling independent Editing and Reading view controls for maximum width, corner radius, top/bottom spacing, and post-heading spacing for images and enabled embed cards inside blockquotes (indexed by native settings search).
+- Added a per-view **Remove content left indent** switch (disabled by default) under **Callout → Card padding** to reset left padding and margin on `.callout-content` without affecting card padding or vertical spacing.
+- Standardized embedded notes (`.markdown-embed` / `.markdown-embed-content`) to use Reading view layout rules in both Live Preview and Reading view, preventing outer Editing view, table, Callout, or blockquote rules from leaking in.
+- Expanded Dataview style isolation to cover block-level Dataview and DataviewJS queries (including custom `dataviewJsKeyword` code blocks and built-in table/list view containers), while keeping inline queries aligned with their surrounding paragraph.
+
+#### Settings import/export, image background manager, and mobile improvements
+
+- Unified settings import and export across desktop and mobile while separating per-image background records: **Export settings** opens a modal with one-click clipboard copy and exports layout parameters only by default (omitting local image paths and external URLs for safer sharing), with an **Include custom per-image backgrounds** toggle for full backups. **Import settings** opens a modal for pasting JSON while retaining **Import from JSON file**; layout-only imports preserve existing per-image backgrounds in the current vault while full backups replace them, with empty-input, UTF-8 BOM, override-object validation, and inline error messages.
+- Added the **Manage transparent image backgrounds** modal (accessible from the settings home page and **Embedded content → Transparent image background**) to inspect record counts, source breakdown, and estimated size, run an offline file integrity check for recorded local vault images to clean up missing records, and remove individual entries, clear by source, or clear all records without resetting layout settings.
+- Added support for responding to external `data.json` changes from multi-device sync, and improved settings persistence queueing and batched refreshes when vault images are renamed or deleted.
+- Added dynamic soft-keyboard avoidance and scroll restoration on mobile for the per-image background modal and settings import/export modals (no changes on desktop).
+- Fixed excessive vertical spacing between the description and action buttons in the **Manage settings** row on mobile and narrow viewports.
+
+#### Fixes and upgrade notes
+
+- Fixed an issue in Live Preview where Up/Down arrow navigation across block embeds (such as images and HTML embed cards) could skip following compressed blank lines, and switched top-level direct media vertical spacing in Editing view to `content-box` padding to eliminate CodeMirror 6 height-map drift.
+- Scoped Reading view table selectors to `.markdown-preview-view.markdown-rendered` so they no longer bleed into Live Preview tables, and changed table blank-line observation to incremental per-cell updates to improve editing performance in large tables. Fixed explicit widths on external images in Reading view and CSS selector issues where child combinators were nested inside `:is()` for Callouts and blockquotes.
+- **Tightened lower bounds in Editing view:** To match the direct-media height-map fix, vertical spacing for body images, blockquote embedded content, and heading-to-media gaps in Editing view no longer accept negative values (minimum is now `0`). Saved negative values for those individual fields fall back to their defaults on load.
+
 ## 1.2.1
 
 #### Callout Mermaid diagram layout settings

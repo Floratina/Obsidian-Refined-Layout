@@ -1,11 +1,15 @@
 import type { App, MarkdownView, TFile } from "obsidian";
+import { DATAVIEW_BLOCK_SELECTOR, dataviewScopeChanged } from "./dataview";
+import { isInlineNoteImage, IMAGE_LAYOUT_ATTRIBUTES } from "./image-layout";
+import { EDIT_VIEW, isHostedNoteEmbed, NOTE_EMBED, noteScopeChanged, READ_VIEW } from "./note-scope";
 import {
   NEUTRAL_LIGHT_GRAY_HEX, normalizeHexColor,
-  type ImageBackgroundOverride, type ImageBackgroundPreset, type ImageBackgroundSettings,
+  type ImageBackgroundOverride, type ImageBackgroundSettings,
   type ImageBackgroundSlotSettings, type ModeKey, type RefinedLayoutSettings,
 } from "./settings";
 
 export type ImageTheme = "dark" | "light";
+export type ImageHashHint = "off" | "neutral-light-gray" | "invert-dark";
 export type ImageAnalysisStatus = "pending" | "analyzed" | "cors-blocked";
 
 export interface ImagePixelAnalysis {
@@ -35,21 +39,26 @@ export interface ImageInspectionInfo {
   label: string;
   previewSrc: string;
   mode: ModeKey;
+  isInline: boolean;
   theme: ImageTheme;
   override: ImageBackgroundOverride | null;
-  hashHint: ImageBackgroundPreset | null;
+  hashHint: ImageHashHint | null;
+  invertEffective: boolean;
   analysisStatus: ImageAnalysisStatus;
   analysis: ImagePixelAnalysis | null;
   effective: EffectiveImageBackground;
+  cancelPending?: () => void;
 }
+
+const OPAQUE_ANALYSIS: ImagePixelAnalysis = Object.freeze({
+  transparentRatio: 0, isTransparent: false, darkRatio: 0, veryDarkRatio: 0, lightRatio: 0,
+  veryLightRatio: 0, needsDarkBackdrop: false, needsLightBackdrop: false,
+});
 
 export function analyzeRgbaPixels(data: Uint8ClampedArray, width: number, height: number): ImagePixelAnalysis {
   const count = width * height;
   if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0 || data.length < count * 4) {
-    return {
-      transparentRatio: 0, isTransparent: false, darkRatio: 0, veryDarkRatio: 0, lightRatio: 0,
-      veryLightRatio: 0, needsDarkBackdrop: false, needsLightBackdrop: false,
-    };
+    return OPAQUE_ANALYSIS;
   }
   let transparent = 0;
   let visible = 0;
@@ -121,14 +130,36 @@ export function isOpaqueOnlyImageUrl(rawSrc: string): boolean {
   return /\.(?:jpe?g|jfif|bmp)$/i.test(path);
 }
 
-export function parseImageHashHint(rawSrc: string | null | undefined): ImageBackgroundPreset | null {
+export function parseImageHashHint(rawSrc: string | null | undefined): ImageHashHint | null {
   if (!rawSrc) return null;
   const start = rawSrc.indexOf("#");
   if (start < 0) return null;
-  const hash = rawSrc.slice(start).toLowerCase();
-  if (hash === "#no-bg") return "off";
-  if (hash === "#light-bg") return "neutral-light-gray";
-  return null;
+  // Explicit background tags outrank native inversion; the last explicit tag wins.
+  let hint: ImageHashHint | null = null;
+  for (const token of rawSrc.slice(start + 1).toLowerCase().split("#")) {
+    if (token === "no-bg") hint = "off";
+    else if (token === "light-bg") hint = "neutral-light-gray";
+    else if (token === "invert" && !hint) hint = "invert-dark";
+  }
+  return hint;
+}
+
+export function hasEffectiveInvertFilter(filterValue: string | null | undefined): boolean {
+  if (!filterValue || filterValue === "none") return false;
+  const invert = /invert\(\s*(?:(\+?(?:\d*\.)?\d+(?:e[+-]?\d+)?)(%)?)?\s*\)/gi;
+  let inverted = false;
+  let match: RegExpExecArray | null;
+  while ((match = invert.exec(filterValue))) {
+    const prev = match.index > 0 ? filterValue[match.index - 1] : "";
+    if (prev && !/[\s)]/.test(prev)) continue;
+    // invert() defaults to 1. Each effective inversion reverses the previous one.
+    if (match[1] === undefined || Number(match[1]) >= (match[2] ? 50 : 0.5)) inverted = !inverted;
+  }
+  return inverted;
+}
+
+export function isImageHashHintActive(hint: ImageHashHint | null, theme: ImageTheme, invertEffective = false): boolean {
+  return hint !== null && (hint !== "invert-dark" || (theme === "dark" && invertEffective));
 }
 
 export function normalizeExternalImageUrl(rawSrc: string): string | null {
@@ -160,10 +191,12 @@ export function hashDataUri(dataUri: string): string {
 
 interface BackgroundParams {
   theme: ImageTheme;
+  isInline?: boolean;
   moduleEnabled: boolean;
   settings: ImageBackgroundSettings;
   override: ImageBackgroundOverride | null;
-  hashHint: ImageBackgroundPreset | null;
+  hashHint: ImageHashHint | null;
+  invertEffective?: boolean;
   analysisStatus: ImageAnalysisStatus;
   analysis?: ImagePixelAnalysis | null;
   rawSrc?: string;
@@ -175,10 +208,12 @@ export function resolveEffectiveImageBackground(params: BackgroundParams): Effec
   const { theme, moduleEnabled, settings, override, hashHint, analysisStatus, analysis } = params;
   if (!moduleEnabled) return NONE;
   if (override) return override.preset === "off" ? NONE : { state: "override", color: resolveSlotColor(override) };
-  if (hashHint === "off") return NONE;
-  if (hashHint === "neutral-light-gray") return { state: "override", color: NEUTRAL_LIGHT_GRAY_HEX };
+  if (isImageHashHintActive(hashHint, theme, params.invertEffective)) {
+    return hashHint === "neutral-light-gray" ? { state: "override", color: NEUTRAL_LIGHT_GRAY_HEX } : NONE;
+  }
   const slot = settings[theme];
   if (!settings.enabled || slot.preset === "off") return NONE;
+  if (params.isInline && !settings.inlineEnabled) return NONE;
   if (analysisStatus === "cors-blocked") {
     if (settings.corsFallback.preset === "off" || isOpaqueOnlyImageUrl(params.rawSrc ?? "")) return NONE;
     return { state: "cors", color: resolveSlotColor(settings.corsFallback) };
@@ -189,26 +224,112 @@ export function resolveEffectiveImageBackground(params: BackgroundParams): Effec
   return NONE;
 }
 
-const EDIT_VIEW = ".markdown-source-view.mod-cm6";
-const CONTENT = `${EDIT_VIEW} .cm-content, .markdown-preview-view.markdown-rendered .markdown-preview-section`;
-const EXCLUDED = ".canvas-wrapper, .canvas-node, .canvas-embed, .mermaid, .block-language-dataviewjs, .block-language-dataview, .pdf-embed, .callout-icon, .metadata-container, .view-header, .embedded-backlinks";
+const CONTENT = `${EDIT_VIEW} .cm-content, ${READ_VIEW} .markdown-preview-section`;
+const EXCLUDED = `.canvas-wrapper, .canvas-node, .canvas-embed, .mermaid, ${DATAVIEW_BLOCK_SELECTOR}, .pdf-embed, .callout-icon, .metadata-container, .view-header, .embedded-backlinks`;
 const ATTRIBUTE = "data-rl-img-bg";
+const INLINE_ATTRIBUTE = "data-rl-img-bg-inline";
 const COLOR = "--rl-img-bg-color";
 type Measurement = Pick<ImageInspectionInfo, "analysisStatus" | "analysis">;
-type ImageRecord = { identity: ImageIdentity; hashHint: ImageBackgroundPreset | null };
+type ResolvedImage = ImageIdentity & { file: TFile | null };
+type ImageRecord = { identity: ResolvedImage; hashHint: ImageHashHint | null };
+type InspectionCallback = (info: ImageInspectionInfo) => void;
+interface LocalAnalysis {
+  key: string;
+  file: TFile;
+  width: number;
+  height: number;
+  images: Set<HTMLImageElement>;
+}
 
-function vaultIdentity(file: TFile, rawLinkOrSrc: string): ImageIdentity {
-  return { key: `vault:${file.path}`, label: file.name, rawLinkOrSrc };
+const PENDING: Measurement = { analysisStatus: "pending", analysis: null };
+const BLOCKED: Measurement = { analysisStatus: "cors-blocked", analysis: null };
+const MAX_LOCAL_DECODES = 4;
+const IMAGE_MIME: Record<string, string> = {
+  png: "image/png", svg: "image/svg+xml", webp: "image/webp", gif: "image/gif", avif: "image/avif",
+  ico: "image/x-icon", bmp: "image/bmp", jpg: "image/jpeg", jpeg: "image/jpeg", jfif: "image/jpeg",
+};
+
+function vaultIdentity(file: TFile, rawLinkOrSrc: string): ResolvedImage {
+  return { key: `vault:${file.path}`, label: file.name, rawLinkOrSrc, file };
+}
+
+function sampleImage(doc: Document, source: CanvasImageSource, width: number, height: number): Measurement {
+  const canvas = doc.defaultView?.createEl?.("canvas") ?? createEl("canvas");
+  const scale = Math.min(1, 96 / Math.max(width, height));
+  const w = canvas.width = Math.max(1, Math.round(width * scale));
+  const h = canvas.height = Math.max(1, Math.round(height * scale));
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas 2D unavailable");
+  ctx.drawImage(source, 0, 0, w, h);
+  return { analysisStatus: "analyzed", analysis: analyzeRgbaPixels(ctx.getImageData(0, 0, w, h).data, w, h) };
+}
+
+async function sampleLocalBlob(doc: Document, blob: Blob, task: LocalAnalysis): Promise<Measurement> {
+  const win = doc.defaultView;
+  if (!win) return BLOCKED;
+  if (blob.type !== "image/svg+xml" && win.createImageBitmap) {
+    let bitmap: ImageBitmap | undefined;
+    try {
+      bitmap = await win.createImageBitmap(blob);
+    } catch {
+      // Some WebViews support more image formats through HTMLImageElement.
+    }
+    if (bitmap) {
+      try {
+        if (!task.images.size) return BLOCKED;
+        return sampleImage(doc, bitmap, bitmap.width || task.width, bitmap.height || task.height);
+      } finally {
+        bitmap.close();
+      }
+    }
+  }
+
+  if (!task.images.size) return BLOCKED;
+  const url = win.URL.createObjectURL(blob);
+  try {
+    const decoded = new win.Image();
+    if (decoded.decode) {
+      decoded.src = url;
+      await decoded.decode();
+    } else {
+      // WebViews without Image.decode also predate Promise.withResolvers.
+      await new Promise<void>((resolve, reject) => {
+        decoded.onload = () => resolve();
+        decoded.onerror = reject;
+        decoded.src = url;
+      });
+    }
+    if (!task.images.size) return BLOCKED;
+    return sampleImage(doc, decoded, decoded.naturalWidth || task.width, decoded.naturalHeight || task.height);
+  } finally {
+    win.URL.revokeObjectURL(url);
+  }
 }
 
 function themeOf(doc: Document): ImageTheme {
   return doc.body.classList.contains("theme-dark") ? "dark" : "light";
 }
 
+export function noteImageMode(element: Element | null): ModeKey | null {
+  if (element?.tagName !== "IMG" || !element.getAttribute("src")?.trim()
+    || element.matches("img.cm-widgetBuffer, img.emoji") || element.closest(`${EXCLUDED}, .lightbox, .rl-image-bg-modal`)) return null;
+  const embed = element.closest(NOTE_EMBED);
+  if (embed) return isHostedNoteEmbed(embed) ? "read" : null;
+  if (!element.closest(CONTENT)) return null;
+  return element.closest(EDIT_VIEW) ? "edit" : "read";
+}
+
 export class ImageBackgroundController {
   private readonly observers = new Map<Document, MutationObserver>();
   private readonly cache = new Map<string, Measurement>();
+  private readonly dataUriHashes = new WeakMap<HTMLImageElement, { raw: string; hash: string }>();
+  private readonly pending = new Map<string, LocalAnalysis>();
+  private readonly queue = new Set<LocalAnalysis>();
+  private readonly inspections = new Map<HTMLImageElement, Set<InspectionCallback>>();
+  private activeDecodes = 0;
+  private generation = 0;
   private readonly measureFrames = new Map<Document, { win: Window; id: number }>();
+  private readonly lightboxFrames = new Map<Document, { win: Window; id: number; images: Set<HTMLImageElement> }>();
 
   constructor(
     private readonly app: App,
@@ -217,14 +338,12 @@ export class ImageBackgroundController {
   ) {}
 
   isEligibleNoteImage(element: Element | null): element is HTMLImageElement {
-    return element?.tagName === "IMG" && !!element.getAttribute("src")?.trim()
-      && !element.matches("img.cm-widgetBuffer, img.emoji") && !!element.closest(CONTENT)
-      && !element.closest(`${EXCLUDED}, .lightbox, .rl-image-bg-modal`);
+    return noteImageMode(element) !== null;
   }
 
   isEligibleLightboxImage(element: Element | null): element is HTMLImageElement {
     return element?.tagName === "IMG" && !!element.getAttribute("src")?.trim()
-      && !!element.closest(".lightbox .media-wrapper") && !element.closest(".rl-image-bg-modal, .clickable-icon");
+      && !!element.closest(".lightbox .media-wrapper") && !element.closest(`.rl-image-bg-modal, .clickable-icon, ${DATAVIEW_BLOCK_SELECTOR}`);
   }
 
   private isManagedImage(element: Element | null): element is HTMLImageElement {
@@ -261,11 +380,12 @@ export class ImageBackgroundController {
 
   private resolveRecord(img: HTMLImageElement, lightbox: boolean): ImageRecord | null {
     const src = img.currentSrc || img.src;
-    const embedHint = lightbox ? null : parseImageHashHint(img.closest(".internal-embed")?.getAttribute("src"));
+    const link = lightbox || /^https?:\/\//i.test(src) ? null : img.closest(".internal-embed.image-embed")?.getAttribute("src");
+    const embedHint = parseImageHashHint(link);
     const hashHint = embedHint ?? parseImageHashHint(img.getAttribute("src")) ?? parseImageHashHint(img.src)
       ?? parseImageHashHint(src);
     if (!lightbox) {
-      const identity = this.resolveNoteIdentity(img);
+      const identity = link ? this.resolveNoteIdentity(img, link) : this.resolveSourceIdentity(img, src);
       return identity ? { identity, hashHint } : null;
     }
 
@@ -286,100 +406,203 @@ export class ImageBackgroundController {
       match = record;
     }
     if (match) return match;
-    const identity = this.resolveSourceIdentity(src);
+    const identity = this.resolveSourceIdentity(img, src);
     return identity ? { identity, hashHint } : null;
   }
 
-  private resolveNoteIdentity(img: HTMLImageElement): ImageIdentity | null {
-    const link = img.closest(".internal-embed[src]")?.getAttribute("src");
-    if (link) {
-      const path = link.split("#", 1)[0];
-      if (!path) return null;
-      const file = this.app.metadataCache.getFirstLinkpathDest(path, this.sourcePath(img));
-      return file ? vaultIdentity(file, link) : { key: `vault-link:${path}`, label: path.split("/").pop() || path, rawLinkOrSrc: link };
-    }
-    return this.resolveSourceIdentity(img.src);
+  private resolveNoteIdentity(img: HTMLImageElement, link: string): ResolvedImage | null {
+    const path = link.split("#", 1)[0];
+    if (!path) return null;
+    const file = this.app.metadataCache.getFirstLinkpathDest(path, this.sourcePath(img));
+    return file ? vaultIdentity(file, link) : {
+      key: `vault-link:${path}`, label: path.split("/").pop() || path, rawLinkOrSrc: link, file: null,
+    };
   }
 
-  private resolveSourceIdentity(src: string): ImageIdentity | null {
+  private dataUriHash(img: HTMLImageElement, raw: string): string {
+    const cached = this.dataUriHashes.get(img);
+    if (cached?.raw === raw) return cached.hash;
+    const hash = hashDataUri(raw);
+    this.dataUriHashes.set(img, { raw, hash });
+    return hash;
+  }
+
+  private resolveSourceIdentity(img: HTMLImageElement, src: string): ResolvedImage | null {
     if (!src) return null;
     const key = normalizeExternalImageUrl(src);
     if (key) {
       const url = new URL(src);
-      return { key, label: url.pathname.split("/").pop() || url.hostname, rawLinkOrSrc: src };
+      return { key, label: url.pathname.split("/").pop() || url.hostname, rawLinkOrSrc: src, file: null };
     }
-    if (/^data:/i.test(src)) return { key: hashDataUri(src), label: "data-image", rawLinkOrSrc: src };
+    if (/^data:/i.test(src)) return { key: this.dataUriHash(img, src), label: "data-image", rawLinkOrSrc: src, file: null };
     const path = matchVaultPathFromResourceUrl(src, this.app.vault.adapter.getResourcePath(""));
     const file = path && this.app.vault.getFileByPath(path);
     if (file) return vaultIdentity(file, src);
     const local = withoutSuffix(src);
-    return { key: `local:${local}`, label: local.split("/").pop() || local, rawLinkOrSrc: src };
+    return { key: `local:${local}`, label: local.split("/").pop() || local, rawLinkOrSrc: src, file: null };
   }
 
-  private analyze(img: HTMLImageElement): Measurement {
-    const { naturalWidth, naturalHeight } = img;
-    if (!img.complete || naturalWidth <= 0 || naturalHeight <= 0) return { analysisStatus: "pending", analysis: null };
-    const key = `${img.currentSrc || img.src}|${naturalWidth}x${naturalHeight}`;
-    const cached = this.cache.get(key);
-    if (cached) return cached;
-    let result: Measurement;
-    try {
-      const canvas = img.ownerDocument.defaultView?.createEl?.("canvas") ?? createEl("canvas");
-      const scale = Math.min(1, 96 / Math.max(naturalWidth, naturalHeight));
-      const w = canvas.width = Math.max(1, Math.round(naturalWidth * scale));
-      const h = canvas.height = Math.max(1, Math.round(naturalHeight * scale));
-      const ctx = canvas.getContext("2d");
-      if (!ctx) throw new Error("Canvas 2D unavailable");
-      ctx.drawImage(img, 0, 0, w, h);
-      result = { analysisStatus: "analyzed", analysis: analyzeRgbaPixels(ctx.getImageData(0, 0, w, h).data, w, h) };
-    } catch {
-      result = { analysisStatus: "cors-blocked", analysis: null };
-    }
+  private cacheMeasurement(key: string, result: Measurement): void {
     if (this.cache.size >= 500) this.cache.delete(this.cache.keys().next().value!);
     this.cache.set(key, result);
+  }
+
+  private analyze(img: HTMLImageElement, file: TFile | null): Measurement {
+    const { naturalWidth: width, naturalHeight: height } = img;
+    if (!img.complete || width <= 0 || height <= 0) return PENDING;
+    // The same URL can be canvas-readable in one layer and tainted in another.
+    const src = img.currentSrc || img.src;
+    const resource = /^data:/i.test(src) ? this.dataUriHash(img, src) : src;
+    const key = `${resource}|${img.crossOrigin ?? "no-cors"}|${width}x${height}|${file?.stat?.mtime ?? ""}`;
+    const cached = this.cache.get(key);
+    if (cached) return cached;
+    const pending = this.pending.get(key);
+    if (pending) {
+      pending.images.add(img);
+      return PENDING;
+    }
+    let result: Measurement;
+    try {
+      result = sampleImage(img.ownerDocument, img, width, height);
+    } catch {
+      if (file && isOpaqueOnlyImageUrl(file.path)) {
+        result = { analysisStatus: "analyzed", analysis: OPAQUE_ANALYSIS };
+      } else if (file && typeof this.app.vault?.readBinary === "function") {
+        const task = { key, file, width, height, images: new Set([img]) };
+        this.pending.set(key, task);
+        this.queue.add(task);
+        this.drainQueue();
+        return PENDING;
+      } else {
+        result = BLOCKED;
+      }
+    }
+    this.cacheMeasurement(key, result);
     return result;
   }
 
+  private drainQueue(): void {
+    while (this.activeDecodes < MAX_LOCAL_DECODES && this.queue.size) {
+      const task = this.queue.values().next().value!;
+      this.queue.delete(task);
+      this.activeDecodes++;
+      void this.analyzeLocal(task, this.generation);
+    }
+  }
+
+  private async readLocal(task: LocalAnalysis): Promise<Measurement> {
+    const bytes = await this.app.vault.readBinary(task.file);
+    const doc = task.images.values().next().value?.ownerDocument;
+    if (!doc) return BLOCKED;
+    const type = IMAGE_MIME[task.file.extension.toLowerCase()] ?? "application/octet-stream";
+    return sampleLocalBlob(doc, new Blob([bytes], { type }), task);
+  }
+
+  private async analyzeLocal(task: LocalAnalysis, generation: number): Promise<void> {
+    let result: Measurement;
+    try {
+      result = await this.readLocal(task);
+    } catch {
+      result = BLOCKED;
+    } finally {
+      if (generation === this.generation) {
+        this.activeDecodes--;
+        this.drainQueue();
+      }
+    }
+    if (generation !== this.generation || this.pending.get(task.key) !== task) return;
+    this.pending.delete(task.key);
+    this.cacheMeasurement(task.key, result);
+    for (const img of task.images) {
+      if (!img.isConnected || !this.observers.has(img.ownerDocument)) continue;
+      // Re-read the current source, theme and overrides; a view can reuse its image nodes.
+      this.update(img);
+      this.notifyInspection(img);
+    }
+  }
+
+  private hasEffectiveInversion(img: HTMLImageElement): boolean {
+    const win = img.ownerDocument?.defaultView;
+    if (!win?.getComputedStyle) return false;
+    const boundary = img.closest(".image-embed") ?? img.closest(".lightbox .media-wrapper");
+    let inverted = false;
+    let element: Element | null = img;
+    for (let depth = 0; element && depth <= 4; depth++) {
+      if (hasEffectiveInvertFilter(win.getComputedStyle(element).filter)) inverted = !inverted;
+      if (!boundary || element === boundary) break;
+      element = element.parentElement;
+    }
+    return inverted;
+  }
+
   private imageContext(img: HTMLImageElement) {
-    if (!this.isManagedImage(img)) return null;
-    const lightbox = !!img.closest(".lightbox");
+    const noteMode = noteImageMode(img);
+    const lightbox = noteMode === null;
+    if (lightbox && !this.isEligibleLightboxImage(img)) return null;
     const record = this.resolveRecord(img, lightbox);
     if (!record) return null;
     const { identity, hashHint } = record;
     const settings = this.getSettings();
-    const mode = lightbox ? this.lightboxMode(img.ownerDocument, settings) : img.closest(EDIT_VIEW) ? "edit" : "read";
+    const mode = noteMode ?? this.lightboxMode(img.ownerDocument, settings);
     const theme = themeOf(img.ownerDocument);
     const override = settings.imageBackgroundOverrides[identity.key] ?? null;
+    const isInline = !lightbox && isInlineNoteImage(img);
+    const invertEffective = theme === "dark" && hashHint === "invert-dark" && this.hasEffectiveInversion(img);
     return {
-      mode, identity, theme, moduleEnabled: settings[mode].modules.images, settings: settings[mode].imageBackground,
-      override, hashHint, rawSrc: identity.rawLinkOrSrc,
+      mode, identity, theme, isInline, moduleEnabled: settings[mode].modules.images, settings: settings[mode].imageBackground,
+      override, hashHint, invertEffective, rawSrc: identity.rawLinkOrSrc,
     };
   }
 
-  inspectImage(img: HTMLImageElement): ImageInspectionInfo | null {
+  inspectImage(img: HTMLImageElement, onReady?: InspectionCallback): ImageInspectionInfo | null {
     const context = this.imageContext(img);
     if (!context) return null;
-    const { identity, mode, theme, override, hashHint } = context;
-    const measurement = this.analyze(img);
+    const { identity, mode, theme, isInline, override, hashHint, invertEffective } = context;
+    const measurement = this.analyze(img, identity.file);
     const effective = resolveEffectiveImageBackground({ ...context, ...measurement });
-    return {
+    const info: ImageInspectionInfo = {
       key: identity.key, label: identity.label, previewSrc: img.currentSrc || img.src,
-      mode, theme, override, hashHint, ...measurement, effective,
+      mode, theme, isInline, override, hashHint, invertEffective, ...measurement, effective,
     };
+    if (onReady && measurement.analysisStatus === "pending") {
+      const listeners = this.inspections.get(img) ?? new Set<InspectionCallback>();
+      this.inspections.set(img, listeners);
+      listeners.add(onReady);
+      info.cancelPending = () => {
+        listeners.delete(onReady);
+        if (!listeners.size && this.inspections.get(img) === listeners) this.inspections.delete(img);
+      };
+    }
+    return info;
+  }
+
+  private notifyInspection(img: HTMLImageElement): void {
+    const listeners = this.inspections.get(img);
+    if (!listeners) return;
+    const info = this.inspectImage(img);
+    if (info?.analysisStatus === "pending") return;
+    this.inspections.delete(img);
+    if (info) for (const listener of listeners) listener(info);
   }
 
   private update(img: HTMLImageElement): void {
     const context = this.imageContext(img);
     let effective = NONE;
     if (context?.moduleEnabled) {
-      const { override, hashHint, settings, theme } = context;
-      const detect = !override && !hashHint && settings.enabled && settings[theme].preset !== "off";
+      const { override, hashHint, settings, theme, invertEffective } = context;
+      const detect = !override && settings.enabled && settings[theme].preset !== "off"
+        && (!context.isInline || settings.inlineEnabled)
+        && !isImageHashHintActive(hashHint, theme, invertEffective);
       effective = resolveEffectiveImageBackground(detect
-        ? { ...context, ...this.analyze(img) }
+        ? { ...context, ...this.analyze(img, context.identity.file) }
         : { ...context, analysisStatus: "pending" });
     }
     const state = effective.state === "none" || !effective.color ? null : effective.state;
-    if (img.getAttribute(ATTRIBUTE) === state && img.style.getPropertyValue(COLOR) === (effective.color ?? "")) return;
+    const inline = state && context?.isInline ? "" : null;
+    if (img.getAttribute(ATTRIBUTE) === state && img.style.getPropertyValue(COLOR) === (effective.color ?? "")
+      && img.getAttribute(INLINE_ATTRIBUTE) === inline) return;
+    if (inline === null) img.removeAttribute(INLINE_ATTRIBUTE);
+    else img.setAttribute(INLINE_ATTRIBUTE, inline);
     if (state && effective.color) {
       img.setAttribute(ATTRIBUTE, state);
       img.style.setProperty(COLOR, effective.color);
@@ -400,7 +623,10 @@ export class ImageBackgroundController {
 
   private readonly onLoad = (event: Event): void => {
     const target = event.target as Element | null;
-    if (this.isManagedImage(target)) this.update(target);
+    if (this.isManagedImage(target)) {
+      this.update(target);
+      this.notifyInspection(target);
+    }
   };
 
   start(): void {
@@ -415,14 +641,33 @@ export class ImageBackgroundController {
     for (const img of doc.querySelectorAll("img")) this.update(img);
   }
 
+  private scheduleLightboxUpdate(doc: Document, img: HTMLImageElement): void {
+    const pending = this.lightboxFrames.get(doc);
+    if (pending) {
+      pending.images.add(img);
+      return;
+    }
+    const win = doc.defaultView;
+    if (!win?.requestAnimationFrame) return;
+    const images = new Set([img]);
+    const id = win.requestAnimationFrame(() => {
+      this.lightboxFrames.delete(doc);
+      for (const image of images) {
+        if (image.isConnected && image.ownerDocument === doc && this.isEligibleLightboxImage(image)) this.update(image);
+      }
+    });
+    this.lightboxFrames.set(doc, { win, id, images });
+  }
+
   attachDocument(doc: Document): void {
     if (this.observers.has(doc)) return;
     let theme = themeOf(doc);
     const observer = new MutationObserver(records => {
-      if (theme !== themeOf(doc)) {
-        theme = themeOf(doc);
+      const currentTheme = themeOf(doc);
+      const themeChanged = theme !== currentTheme;
+      if (themeChanged) {
+        theme = currentTheme;
         this.refresh(doc);
-        return;
       }
       const images = new Set<HTMLImageElement>();
       const collect = (node: Node) => {
@@ -432,13 +677,24 @@ export class ImageBackgroundController {
         else for (const img of element.querySelectorAll("img")) images.add(img);
       };
       for (const record of records) {
-        const target = record.target as Element;
-        if (target.matches("img, .internal-embed, .lightbox, .lightbox .media-wrapper")) collect(target);
+        const target = record.type === "characterData" ? record.target.parentElement : record.target as Element;
+        if (!target) continue;
+        if ((record.attributeName && IMAGE_LAYOUT_ATTRIBUTES.includes(record.attributeName))
+          || target.matches("img, .internal-embed, .image-embed, .image-wrapper") || target.closest(".lightbox")
+          || (record.attributeName === "class" && (noteScopeChanged(target, record.oldValue) || dataviewScopeChanged(target, record.oldValue)))
+          || (record.type !== "attributes" && target.matches("p, li, td, th, .table-cell-wrapper"))) collect(target);
         for (const node of record.addedNodes) collect(node);
       }
-      for (const img of images) if (img.isConnected) this.update(img);
+      for (const img of images) {
+        if (!img.isConnected) continue;
+        if (!themeChanged) this.update(img);
+        if (img.closest(".lightbox")) this.scheduleLightboxUpdate(doc, img);
+      }
     });
-    observer.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["src", "class"] });
+    observer.observe(doc.body, {
+      childList: true, subtree: true, characterData: true, attributes: true,
+      attributeOldValue: true, attributeFilter: ["src", "class", ...IMAGE_LAYOUT_ATTRIBUTES],
+    });
     this.observers.set(doc, observer);
     doc.addEventListener("load", this.onLoad, true);
     this.refresh(doc);
@@ -456,20 +712,54 @@ export class ImageBackgroundController {
     this.measureFrames.clear();
   }
 
+  private cancelLightboxFrames(doc?: Document): void {
+    if (doc) {
+      const frame = this.lightboxFrames.get(doc);
+      if (!frame) return;
+      frame.win.cancelAnimationFrame(frame.id);
+      this.lightboxFrames.delete(doc);
+      return;
+    }
+    for (const frame of this.lightboxFrames.values()) frame.win.cancelAnimationFrame(frame.id);
+    this.lightboxFrames.clear();
+  }
+
   detachDocument(doc: Document): void {
+    for (const img of this.inspections.keys()) {
+      if (img.ownerDocument === doc) this.inspections.delete(img);
+    }
+    for (const task of this.pending.values()) {
+      for (const img of task.images) {
+        if (img.ownerDocument === doc) task.images.delete(img);
+      }
+      if (!task.images.size) {
+        this.queue.delete(task);
+        this.pending.delete(task.key);
+      }
+    }
     this.cancelMeasure(doc);
+    this.cancelLightboxFrames(doc);
     this.observers.get(doc)?.disconnect();
     this.observers.delete(doc);
     doc.removeEventListener("load", this.onLoad, true);
     for (const img of doc.querySelectorAll<HTMLImageElement>(`img[${ATTRIBUTE}]`)) {
       img.removeAttribute(ATTRIBUTE);
+      img.removeAttribute(INLINE_ATTRIBUTE);
       img.style.removeProperty(COLOR);
     }
+    for (const img of doc.querySelectorAll(`img[${INLINE_ATTRIBUTE}]`)) img.removeAttribute(INLINE_ATTRIBUTE);
   }
 
   stop(): void {
+    this.generation++;
+    this.queue.clear();
+    for (const task of this.pending.values()) task.images.clear();
+    this.pending.clear();
+    this.inspections.clear();
+    this.activeDecodes = 0;
     for (const doc of this.observers.keys()) this.detachDocument(doc);
     this.cancelMeasure();
+    this.cancelLightboxFrames();
     this.cache.clear();
   }
 }

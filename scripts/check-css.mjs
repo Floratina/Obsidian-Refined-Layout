@@ -2,7 +2,8 @@ import { readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import esbuild from "esbuild";
 
-const css = (await readFile(new URL("../styles.css", import.meta.url), "utf8")).replace(/\/\*[\s\S]*?\*\//g, "");
+const css = (await readFile(new URL("../styles.css", import.meta.url), "utf8"))
+  .replace(/\/\*[\s\S]*?\*\//g, comment => comment.replace(/[^\n]/g, ""));
 const failures = [];
 
 async function readTypeScriptSources(directoryUrl) {
@@ -26,6 +27,8 @@ const productionSources = [
 const bundle = await esbuild.build({
   stdin: {
     contents: `export * from "./settings";
+      export { DATAVIEW_BLOCK_SELECTOR } from "./dataview";
+      export { EDIT_VIEW, READ_VIEW, NOTE_EMBED } from "./note-scope";
       export { SettingsCatalog, getSettingsTabs } from "./settings-catalog";
       export { en } from "./i18n/en";
       export { formatImportError } from "./i18n/import-error";`,
@@ -34,7 +37,8 @@ const bundle = await esbuild.build({
   bundle: true, format: "esm", platform: "node", write: false,
 });
 const {
-  DEFAULT_SETTINGS, MODE_KEYS, collectActiveCssVariables, getNumberOptions, toKebabCase,
+  DEFAULT_SETTINGS, MODE_KEYS, DATAVIEW_BLOCK_SELECTOR, collectActiveCssVariables, getNumberOptions, toKebabCase,
+  EDIT_VIEW, READ_VIEW, NOTE_EMBED,
   SettingsCatalog, getSettingsTabs, en, formatImportError, SettingsImportError,
 } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString("base64")}`);
 
@@ -44,7 +48,7 @@ for (const [url, source] of productionSources) {
   for (const [, key] of source.matchAll(/["'`]([\w.-]+)["'`]/g)) usedKeys.add(key);
 }
 // Import failures select the detail key dynamically outside the UI.
-for (const code of ["invalidJson", "invalidRoot", "unsupportedVersion", null]) {
+for (const code of ["emptyInput", "readFailed", "invalidJson", "invalidRoot", "unsupportedVersion", "invalidImageBackgroundOverrides", null]) {
   formatImportError(code ? new SettingsImportError(code) : new Error(), key => {
     usedKeys.add(key);
     return en[key];
@@ -64,11 +68,16 @@ const requiredSettingsStyles = [
   ".rl-settings-number",
   ".rl-settings-unit",
   ".rl-settings-infobox",
+  ".rl-settings-config-actions",
 ];
 for (const rule of requiredSettingsStyles) {
   if (!css.includes(rule)) {
     failures.push(`缺少设置页标签或卡片样式：${rule}`);
   }
+}
+
+if (!/@container\s*\(\s*max-width\s*:\s*400px\s*\)\s*\{(?:[^{}]|\{[^{}]*\})*?\.refined-layout-settings\s+\.rl-settings-config-actions\s+\.setting-item-info\s*\{[^}]*\bflex\s*:\s*0\s+1\s+auto\s*;/i.test(css)) {
+  failures.push("缺少 <= 400px 窄容器下配置管理信息区的 flex 还原规则");
 }
 
 // Every context/mode pair must drive all four list variables, so a missing
@@ -143,12 +152,16 @@ for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     if (!part.includes(".rl-edit-") || subject.includes("::before")) continue;
     const positive = part.replace(/:not\((?:[^()]|\([^()]*\))*\)/g, "");
     if (/\.callout-content|\.cm-callout|\.callout\.drop-shadow/.test(positive)) continue;
-    if (!/\.(?:cm-line\b|HyperMD-(?:list-line|header|quote|codeblock))/.test(subject.replace(/:(?:not|has)\(.*\)/g, ""))) continue;
+    const cleanedSubject = subject.replace(/:(?:not|has)\(.*\)/g, "");
+    const isLineSubject = /\.(?:cm-line\b|HyperMD-(?:list-line|header|quote|codeblock))/.test(cleanedSubject);
+    const isDirectBodyEmbed = /\.cm-content\s*>\s*(?:\[class\*="HyperMD-header"\](?!\[class\*="HyperMD-quote"\])\s*\+\s*)?$/.test(positive.slice(0, positive.length - subject.length))
+      && /\b(?:iframe|video|audio|img)\b|\.(?:webview-frame|image-embed|video-embed|audio-embed|cm-html-embed)\b/.test(cleanedSubject);
+    if (!isLineSubject && !isDirectBodyEmbed) continue;
     for (const [, property, value] of body.matchAll(/\b(margin(?:-block(?:-start|-end)?|-top|-bottom)?)\s*:\s*([^;]+)/g)) {
       const sides = value.replace(/\s*!important\s*$/, "").trim().split(/\s+/);
       const vertical = property === "margin" ? [sides[0], sides[2] ?? sides[0]] : sides;
       if (vertical.some(side => !/^0(?:px|em|%)?$/.test(side))) {
-        failures.push(`编辑模式行元素上出现非零纵向 ${property}：${part}`);
+        failures.push(`编辑模式行元素或顶层媒体挂件上出现非零纵向 ${property}：${part}`);
       }
     }
   }
@@ -171,19 +184,73 @@ if (openingBraces !== closingBraces) {
   failures.push(`花括号数量不平衡：${openingBraces} / ${closingBraces}`);
 }
 
-const dataviewJsBoundary = ":not(:where(.block-language-dataviewjs *))";
-const unguardedReadingSelectors = css
-  .split(/\r?\n/)
-  .map((line, index) => ({ line, lineNumber: index + 1 }))
-  .filter(({ line }) => /^\s*body\.refined-layout-enabled\.rl-read/.test(line))
-  .filter(({ line }) => !line.includes(dataviewJsBoundary));
-if (unguardedReadingSelectors.length > 0) {
-  failures.push(
-    `阅读模式选择器缺少 DataviewJS 边界：${unguardedReadingSelectors
-      .map(({ lineNumber }) => lineNumber)
-      .join(", ")}`,
-  );
+const dataviewRoots = new Set(DATAVIEW_BLOCK_SELECTOR.split(/\s*,\s*/));
+const dataviewBoundary = new Set([...dataviewRoots].flatMap(root => [root, `${root} *`]));
+if (dataviewRoots.size !== 7 || dataviewRoots.has(".dataview")) failures.push("Dataview 块级根集合异常");
+
+// Require the guard on the subject, outside :is() / :has() and before any
+// pseudo-element. A guard on an ancestor table cannot protect a nested view.
+function guardedSubject(subject) {
+  const element = subject.trim().replace(/::(?:before|after)$/, "");
+  const guard = element.match(/:not\(:where\(([^()]*)\)\)$/);
+  if (!guard || element.includes("::")) return false;
+  const entries = new Set(guard[1].trim().replace(/\s+/g, " ").split(/\s*,\s*/));
+  return entries.size === dataviewBoundary.size && [...entries].every(entry => dataviewBoundary.has(entry));
 }
+
+const hostedEmbed = `:where(${EDIT_VIEW}, ${READ_VIEW}, .hover-popover) :is(${NOTE_EMBED})`;
+const READ_VIEW_ROOT = `:is(${READ_VIEW}, ${hostedEmbed})`;
+const READ_CONTENT_ROOT = `:is(${READ_VIEW} .markdown-preview-section, ${hostedEmbed}, ${hostedEmbed} :is(.markdown-preview-section, .markdown-preview-sizer))`;
+const embedBoundary = [".markdown-embed", ".markdown-embed *", ".markdown-embed-content", ".markdown-embed-content *"];
+const dialogBoundary = [".modal-container *", ".modal *", ".settings-modal *", ".vertical-tab-content *", ".setting-item *"];
+
+function checkNoteScope(part, subject, report) {
+  // Only consecutive zero-specificity guards on the target count. A guard in
+  // :has(), on an ancestor, or on another comma branch cannot isolate it.
+  const guards = subject.trim().replace(/::(?:before|after)$/, "")
+    .match(/(?::not\(:where\([^()]*\)\))+$/)?.[0] ?? "";
+  const excluded = new Set(guards.replaceAll(":not(:where(", "").replaceAll("))", ",").split(/\s*,\s*/));
+  const excludesEmbed = embedBoundary.every(entry => excluded.has(entry));
+  if (part.includes(".rl-edit-") && !excludesEmbed) report("编辑模式最终作用元素缺少嵌入笔记边界");
+  if ((part.includes(".rl-read-") || part.includes("[data-rl-table-typography"))
+    && !dialogBoundary.every(entry => excluded.has(entry))) report("阅读模式或共用表格规则缺少弹窗边界");
+
+  // A grouped :is() can contain multiple independent module/view pairs.
+  for (const scope of part.matchAll(/\.rl-read-[\w-]+(?:\.[\w-]+)*/g)) {
+    const rest = part.slice(scope.index + scope[0].length);
+    if (/\.rl-read-(?:media|generic-embeds)(?![\w-])/.test(scope[0])) {
+      if (!rest.startsWith(` ${READ_VIEW} `)) report("媒体或网页嵌入缺少阅读视图根");
+      if (!excludesEmbed) report("媒体或网页嵌入最终作用元素缺少嵌入笔记边界");
+    } else {
+      if (!rest.startsWith(` ${READ_VIEW_ROOT} `) && !rest.startsWith(` ${READ_CONTENT_ROOT} `)) {
+        report("阅读模式缺少包含宿主限制的视图根或内容根");
+      }
+      for (const [negative] of part.matchAll(/:not\((?:[^()]|\([^()]*\))*\)/g)) {
+        if (/\.markdown-embed(?:-content)?(?![\w-])/.test(negative)) {
+          report("阅读排版规则误排除了嵌入笔记");
+          break;
+        }
+      }
+    }
+  }
+}
+
+let branchCount = 0;
+for (const rule of css.matchAll(/([^{}]+)\{[^{}]*\}/g)) {
+  const selector = rule[1];
+  if (!selector.includes("body.refined-layout-enabled") && !/\.rl-(?:edit|read)-/.test(selector)) continue;
+  let offset = 0;
+  for (const [part, subject] of selectorSubjects(selector.trim())) {
+    const start = selector.indexOf(part, offset);
+    offset = start + part.length;
+    const report = message => failures.push(`第 ${css.slice(0, rule.index + start).split("\n").length} 行${message}：${part.slice(0, 140)}`);
+    branchCount++;
+    if (!guardedSubject(subject)) report("最终作用元素缺少完整的 Dataview 块级边界");
+    if (/(?<!\btable)(?<!\bul)\.dataview(?![\w-])/.test(part)) report("不能用裸 .dataview 排除行内查询");
+    checkNoteScope(part.replace(/\s+/g, " "), subject.replace(/\s+/g, " "), report);
+  }
+}
+if (!branchCount) failures.push("未找到笔记排版选择器");
 
 const requiredCalloutRules = [
   "callout-title:not(:has(+ .callout-content > *))",
@@ -200,6 +267,34 @@ for (const selector of requiredCalloutRules) {
   if (!css.includes(selector)) {
     failures.push(`缺少 Callout 间距回归规则：${selector}`);
   }
+}
+
+const stripIndentModes = new Set();
+const calloutBoundary = ":not(:where(.canvas-wrapper, .canvas-wrapper *, .canvas-node, .canvas-node *, .mermaid, .mermaid *))";
+for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+  if (!selector.includes("-callout-strip-indent")) continue;
+  for (const [part, subject] of selectorSubjects(selector.trim())) {
+    const mode = part.match(/\.rl-(edit|read)-callout-strip-indent(?![\w-])/)?.[1];
+    if (!mode) continue;
+    stripIndentModes.add(mode);
+    const root = `body.refined-layout-enabled.rl-${mode}-callouts.rl-${mode}-callout-strip-indent`;
+    const view = mode === "edit" ? EDIT_VIEW : READ_VIEW_ROOT;
+    if (!part.replace(/\s+/g, " ").startsWith(`${root} ${view} `) || !subject.startsWith(".callout-content:")
+      || !guardedSubject(subject) || !subject.includes(calloutBoundary)) {
+      failures.push(`Callout 内容区消除缩进规则缺少模式或隔离限制：${part}`);
+    }
+    for (const property of ["padding-left", "padding-inline-start", "margin-left", "margin-inline-start"]) {
+      if (!new RegExp(`(?:^|;)\\s*${property}\\s*:\\s*0\\s*!important\\s*(?:;|$)`, "i").test(body)) {
+        failures.push(`Callout 内容区消除缩进规则缺少 ${property}: 0 !important：${mode}`);
+      }
+    }
+    if (/(?:^|;)\s*(?:margin|padding)(?:-top|-bottom|-block(?:-start|-end)?)?\s*:/i.test(body)) {
+      failures.push(`Callout 内容区消除缩进规则不应修改纵向内外边距：${mode}`);
+    }
+  }
+}
+for (const mode of MODE_KEYS) {
+  if (!stripIndentModes.has(mode)) failures.push(`缺少 Callout 内容区消除缩进规则：${mode}`);
 }
 
 const customPropertyDefinitions = css.match(/--[a-z0-9-]+\s*:/gi) ?? [];
@@ -234,6 +329,75 @@ for (const variable of requiredVideoVariables) {
   }
 }
 
+const requiredEmbedAndImageRules = [
+  ":is(iframe, :where(.webview-frame))[data-rl-video-embed]",
+  ':is(iframe, :where(.webview-frame))[data-rl-embed-kind="responsive-audio"]',
+  ':is(iframe, :where(.webview-frame))[data-rl-embed-kind="fixed-audio"]',
+  ':is(iframe, :where(.webview-frame))[data-rl-embed-kind="generic"]',
+  ".webview-frame:is([data-rl-video-embed]",
+  ".cm-content > .cm-line[data-rl-standalone-image] > .image-embed",
+  ".cm-content > .cm-line.HyperMD-quote[data-rl-standalone-quote-image]",
+  ".cm-content > .cm-line[data-rl-standalone-list-image]",
+  "[data-rl-standalone-table-image]",
+  "[data-rl-standalone-line-image]",
+  "br[data-rl-standalone-image-break]",
+  "--rl-edit-blockquote-image-max-width-pct",
+  "--rl-read-blockquote-image-max-width-pct",
+  "--rl-edit-blockquote-image-radius-px",
+  "--rl-read-blockquote-image-radius-px",
+  "--rl-edit-blockquote-embed-margin-top-px",
+  "--rl-read-blockquote-embed-margin-top-px",
+  `${READ_CONTENT_ROOT} > .el-p > p[data-rl-standalone-image] > .image-embed:`,
+  `${READ_CONTENT_ROOT} > .el-p > p[data-rl-standalone-image] > .image-embed img[src]:`,
+  "+ .el-p:has(> p[data-rl-standalone-image] > :is(img[src], .image-embed)):",
+];
+for (const rule of requiredEmbedAndImageRules) {
+  if (!css.includes(rule)) {
+    failures.push(`缺少桌面端 WebView 宿主或阅读模式本地图片排版规则：${rule}`);
+  }
+}
+
+// Guard against explicit width override regression on standalone external images.
+for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+  if (/p\[data-rl-standalone-image\]\s*>\s*img\[src\]/.test(selector) && /\bwidth\s*:\s*auto\b/.test(body)) {
+    failures.push(`独立在线图片规则包含 width: auto，会覆盖显式宽度：${selector.trim()}`);
+  }
+}
+
+// A combinator (> / + / ~) immediately before :is() / :where() applies to the rightmost
+// compound selector inside the list, so A > :is(B > C) can never match A > B > C.
+for (const [index, line] of css.split(/\r?\n/).entries()) {
+  for (const fn of [":is(", ":where("]) {
+    let pos = 0;
+    while ((pos = line.indexOf(fn, pos)) !== -1) {
+      const before = line.slice(Math.max(0, pos - 4), pos);
+      if (/[>+~]\s*$/.test(before)) {
+        let depth = 0;
+        let end = pos + fn.length - 1;
+        for (; end < line.length; end++) {
+          if (line[end] === "(") depth++;
+          else if (line[end] === ")") {
+            depth--;
+            if (depth === 0) break;
+          }
+        }
+        const inside = line.slice(pos + fn.length, end);
+        let stripped = "";
+        let nested = 0;
+        for (const ch of inside) {
+          if (ch === "(") nested++;
+          else if (ch === ")") nested--;
+          else if (nested === 0) stripped += ch;
+        }
+        if (stripped.split(",").map(part => part.trim()).some(part => /[>+~\s]/.test(part))) {
+          failures.push(`第 ${index + 1} 行在组合器后嵌套了含组合器的 ${fn}...)，会导致选择器永不命中`);
+        }
+      }
+      pos += fn.length;
+    }
+  }
+}
+
 const requiredMermaidRules = [
   ".rl-mermaid-portrait",
   "--rl-edit-mermaid-portrait-max-width-pct",
@@ -244,8 +408,8 @@ const requiredMermaidRules = [
   "--rl-read-callout-mermaid-portrait-max-width-pct",
   "--rl-edit-callout-mermaid-landscape-min-width-px",
   "--rl-read-callout-mermaid-landscape-min-width-px",
-  ".markdown-source-view.mod-cm6 .mermaid",
-  ".markdown-preview-view.markdown-rendered .mermaid",
+  `${EDIT_VIEW} .mermaid`,
+  `${READ_VIEW_ROOT} .mermaid`,
   "> svg:not(.pele)",
   "> svg.pele",
   "height: auto;",
@@ -264,6 +428,7 @@ const requiredImageBackgroundRules = [
   'data-rl-img-bg="detected"',
   'data-rl-img-bg="override"',
   'data-rl-img-bg="cors"',
+  "data-rl-img-bg-inline",
   "--rl-img-bg-color",
   ".lightbox .media-wrapper > img[src]",
   ".rl-image-bg-modal",
@@ -371,5 +536,5 @@ if (failures.length > 0) {
   console.error(failures.join("\n"));
   process.exitCode = 1;
 } else {
-  console.log(`CSS check passed: ${generated.size} active variables, ${Object.keys(en).length} translation keys.`);
+  console.log(`CSS check passed: ${branchCount} note selectors, ${generated.size} active variables, ${Object.keys(en).length} translation keys.`);
 }

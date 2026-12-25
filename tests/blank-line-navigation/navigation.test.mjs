@@ -54,6 +54,143 @@ function fixture({ doc = "abc\n\n\n\nxyz", line = 1, nativeLine = 5, goal = 24, 
   return { view, elements, classes };
 }
 
+function embedFixture(kind, forward, className, source = "![](https://example.org/long-media-url.png)") {
+  const doc = `before\n\n${source}\n\nafter`;
+  const { view, elements } = fixture({ doc, line: 3, nativeLine: forward ? doc.split("\n").length : 1 });
+  const { state } = view;
+  const from = state.doc.line(3).from;
+  const to = from + source.length;
+  const blank = forward ? to + 1 : from - 1;
+  const current = elements.get(from);
+  const above = elements.get(from - 1);
+  const below = elements.get(to + 1);
+  view.contentDOM.closest = () => null;
+  const widget = {
+    nodeType: 1, tagName: "DIV", contentEditable: "false", parentElement: kind === "inline" ? current : view.contentDOM,
+    closest: () => null, querySelector: () => null,
+    matches: selector => className.split(" ").some(name => selector.split(", ").includes(`.${name}`)),
+  };
+  const text = { type: BlockType.Text, from, to };
+  const block = kind === "range" ? { type: BlockType.WidgetRange, from, to }
+    : kind === "after" ? { type: [text, { type: BlockType.WidgetAfter, from: to, to }], from, to } : text;
+  const lineBlockAt = view.lineBlockAt;
+  view.lineBlockAt = pos => pos >= from && pos <= to ? block : lineBlockAt(pos);
+  if (kind !== "after") view.visibleRanges = [{ from: 0, to: from }, { from: to, to: state.doc.length }];
+  if (kind === "inline") {
+    current.childNodes = [widget];
+    current.querySelectorAll = () => [widget];
+  }
+  const siblings = kind === "range" ? [above, widget, below]
+    : kind === "after" ? [above, current, widget, below] : [above, current, below];
+  siblings.forEach((element, index) => {
+    element.previousElementSibling = siblings[index - 1];
+    element.nextElementSibling = siblings[index + 1];
+  });
+  // Exercise the far edge of multiline replacements and upward movement from the image end.
+  const head = kind === "range" && forward ? from : to;
+  view.state = state.update({ selection: EditorSelection.cursor(head, -1, undefined, 24) }).state;
+  return { view, current, widget, block, from, to, blank };
+}
+
+for (const forward of [true, false]) {
+  const direction = forward ? "down" : "up";
+  for (const [kind, name, source] of [
+    ["inline", "image-embed"], ["after", "external-embed webview-frame"], ["after", "cm-image-reveal-gap"],
+    ["range", "cm-html-embed cm-embed-block", "<div><iframe></iframe></div>"],
+    ["range", "cm-html-embed cm-embed-block", "<div>\n<iframe></iframe>\n</div>"],
+    ["range", "internal-embed markdown-embed", "![[note]]"], ["range", "internal-embed pdf-embed", "![[file.pdf]]"],
+    ["range", "internal-embed canvas-embed", "![[board.canvas]]"],
+  ]) {
+    test(`${direction} from ${name} ${source?.includes("\n") ? "multiline " : ""}stops on the outer blank`, () => {
+      const { view, blank } = embedFixture(kind, forward, name, source);
+      assert.equal(moveAcrossBlankLines(view, forward), true);
+      assert.equal(view.state.selection.main.head, blank);
+      assert.equal(view.state.selection.main.goalColumn, 24);
+    });
+  }
+
+  test(`${direction} leaves native stops on the embed, inside its source and on the blank intact`, () => {
+    for (const [kind, name] of [["inline", "image-embed"], ["after", "webview-frame"], ["range", "cm-html-embed"]]) {
+      const { view, from, to, blank } = embedFixture(kind, forward, name);
+      for (const pos of [from, to, blank, ...(kind === "after" ? [from + 2] : [])]) {
+        view.moveVertically = () => EditorSelection.cursor(pos);
+        assert.equal(moveAcrossBlankLines(view, forward), false, `${kind} at ${pos}`);
+        assert.equal(view.transaction, undefined);
+      }
+    }
+  });
+
+  test(`${direction} into a replacement from a blank or text belongs to the host`, () => {
+    for (const [kind, name] of [["inline", "image-embed"], ["after", "webview-frame"], ["range", "cm-html-embed"]]) {
+      const { view, from, to } = embedFixture(kind, forward, name);
+      const anchor = forward ? from - 1 : to + 1;
+      view.posAtCoords = () => from;
+      view.state = view.state.update({ selection: { anchor } }).state;
+      assert.equal(moveAcrossBlankLines(view, forward), false, kind);
+      assert.equal(view.transaction, undefined);
+    }
+    const { view } = fixture({ doc: "before\n![[note]]\nafter", line: forward ? 1 : 3, nativeLine: 2 });
+    const note = view.state.doc.line(2);
+    const lineBlockAt = view.lineBlockAt;
+    view.lineBlockAt = pos => pos === note.from ? { type: BlockType.WidgetRange, from: note.from, to: note.to } : lineBlockAt(pos);
+    assert.equal(moveAcrossBlankLines(view, forward), false);
+  });
+
+  test(`${direction} does not leave an interior wrapped row or skip an intervening widget`, () => {
+    const { view, from, current } = embedFixture("after", forward, "webview-frame");
+    const boundary = view.moveToLineBoundary;
+    view.moveToLineBoundary = () => EditorSelection.cursor(from + 2);
+    assert.equal(moveAcrossBlankLines(view, forward), false);
+    view.moveToLineBoundary = boundary;
+    if (forward) current.nextElementSibling.nextElementSibling = null;
+    else current.previousElementSibling = null;
+    assert.equal(moveAcrossBlankLines(view, forward), false);
+  });
+}
+
+test("only one isolated embed may leave a replaced inline line", () => {
+  const { view, current, widget } = embedFixture("inline", true, "image-embed");
+  for (const nodes of [undefined, [widget, { nodeType: 3, textContent: "caption" }], [widget, widget],
+    [widget, { nodeType: 1, tagName: "BUTTON", closest: () => null, matches: () => false }]]) {
+    current.childNodes = nodes;
+    assert.equal(moveAcrossBlankLines(view, true), false);
+  }
+  current.childNodes = [{ nodeType: 8 }, widget, { nodeType: 3, textContent: " " }];
+  assert.equal(moveAcrossBlankLines(view, true), true);
+});
+
+test("unknown controls, non-media blocks and folds retain their own navigation", () => {
+  for (const name of ["cm-embed-block", "cm-foldPlaceholder", "cm-callout cm-embed-block", "cm-table-widget cm-embed-block",
+    "internal-embed callout", "internal-embed mermaid", "internal-embed block-language-dataviewjs",
+    "internal-embed block-language-dataview", "internal-embed dataview-container", "interactive-control"]) {
+    for (const kind of ["inline", "after", "range"]) {
+      assert.equal(moveAcrossBlankLines(embedFixture(kind, true, name).view, true), false, `${kind}: ${name}`);
+    }
+  }
+});
+
+test("partial replacements, interior cursors and extra composite blocks yield", () => {
+  const { view, block, from } = embedFixture("range", true, "cm-html-embed", "<div>\n<iframe></iframe>\n</div>");
+  view.state = view.state.update({ selection: { anchor: from + 1 } }).state;
+  assert.equal(moveAcrossBlankLines(view, true), false);
+  block.from++;
+  assert.equal(moveAcrossBlankLines(view, true), false);
+  const after = embedFixture("after", true, "webview-frame");
+  after.block.type.push(after.block.type[1]);
+  assert.equal(moveAcrossBlankLines(after.view, true), false);
+});
+
+test("the target blank must remain visible and outside atomic ranges", () => {
+  const { view, blank } = embedFixture("inline", true, "image-embed");
+  const ranges = view.visibleRanges;
+  view.visibleRanges = [ranges[0]];
+  assert.equal(moveAcrossBlankLines(view, true), false);
+  view.visibleRanges = ranges;
+  view.state = EditorState.create({ doc: view.state.doc, selection: view.state.selection,
+    extensions: EditorView.atomicRanges.of(() => ({ between: (_from, _to, visit) => visit(blank - 1, blank + 1) })) });
+  assert.equal(moveAcrossBlankLines(view, true), false);
+});
+
 for (const forward of [true, false]) {
   test(`enter the nearest blank, ${forward ? "down" : "up"}`, () => {
     const { view } = fixture({ line: forward ? 1 : 5, nativeLine: forward ? 5 : 1 });

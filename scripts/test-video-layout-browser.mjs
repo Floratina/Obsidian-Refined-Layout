@@ -2,13 +2,23 @@ import { readFile, mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { chromium } from "playwright-core";
+import { checkDataviewLayout } from "../tests/dataview/layout.mjs";
+import { checkMarkdownEmbedLayout } from "../tests/markdown-embed/layout.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const runnerCode = `
   import { VideoEmbedClassifier } from "./src/video-embed";
+  import { ImageLayoutClassifier } from "./src/image-layout";
 
+  let lineBreakEdit = true;
+  let lineBreakRead = true;
   const classifier = new VideoEmbedClassifier();
   classifier.start();
+  const imageLayout = new ImageLayoutClassifier(undefined, () => ({
+    edit: { embeds: { lineBreakImagesEnabled: lineBreakEdit } },
+    read: { embeds: { lineBreakImagesEnabled: lineBreakRead } },
+  }));
+  imageLayout.start();
 
   const rect = (id) => document.getElementById(id).getBoundingClientRect();
   const style = (id) => getComputedStyle(document.getElementById(id));
@@ -63,16 +73,19 @@ const runnerCode = `
       near(line.height, iframe.height + 12 + 18, "No extra cm-widgetBuffer rows");
     });
 
-    await check("Edit direct Obsidian YouTube proxy iframe centered, 85% width, 16:9, margins", () => {
+    await check("Edit direct Obsidian YouTube proxy iframe centered, 85% width, 16:9 content box, zero vertical margin padding", () => {
       const el = document.getElementById("edit-obsidian-yt-iframe");
       if (!el.hasAttribute("data-rl-video-embed")) throw new Error("Missing data-rl-video-embed on releases.obsidian.md/youtube");
       const content = el.parentElement.getBoundingClientRect();
       const iframe = rect("edit-obsidian-yt-iframe");
+      const iframeStyle = style("edit-obsidian-yt-iframe");
       near(iframe.width, 800 * 0.85, "Obsidian YouTube proxy width");
-      near(iframe.height, iframe.width * 9 / 16, "Obsidian YouTube proxy 16:9 height");
+      near(iframe.height, iframe.width * 9 / 16 + 12 + 18, "Obsidian YouTube proxy border box includes 16:9 content + padding");
       near(iframe.left - content.left, (content.width - iframe.width) / 2, "Obsidian YouTube proxy centered");
-      near(parseFloat(style("edit-obsidian-yt-iframe").marginTop), 12, "Top margin");
-      near(parseFloat(style("edit-obsidian-yt-iframe").marginBottom), 18, "Bottom margin");
+      near(parseFloat(iframeStyle.marginTop), 0, "Zero top margin prevents CM6 height-map drift");
+      near(parseFloat(iframeStyle.marginBottom), 0, "Zero bottom margin prevents CM6 height-map drift");
+      near(parseFloat(iframeStyle.paddingTop), 12, "Top padding");
+      near(parseFloat(iframeStyle.paddingBottom), 18, "Bottom padding");
     });
 
     await check("Edit vertical Shorts iframe preserves 315/560 aspect ratio", () => {
@@ -348,14 +361,12 @@ const runnerCode = `
       near(directAudio.left - content.left, (content.width - directAudio.width) / 2, "Direct local audio centered");
     });
 
-    await check("Ordinary .cm-html-embed > p keeps its vertical margins and padding untouched by video rules", () => {
-      // Temporarily isolate from rl-read-body (.markdown-rendered p) to test edit video rules directly.
-      document.body.classList.remove("rl-read-body");
+    await check("Live Preview HTML paragraphs keep their margins and padding with reading typography enabled", () => {
+      if (!document.body.classList.contains("rl-read-body")) throw new Error("Reading typography must be enabled");
       near(parseFloat(style("edit-plain-html-p").marginTop), 19, "Plain HTML paragraph top margin untouched");
       near(parseFloat(style("edit-plain-html-p").marginBottom), 21, "Plain HTML paragraph bottom margin untouched");
       near(parseFloat(style("edit-plain-html-p").paddingTop), 7, "Plain HTML paragraph top padding untouched");
       near(parseFloat(style("edit-plain-html-p").paddingBottom), 9, "Plain HTML paragraph bottom padding untouched");
-      document.body.classList.add("rl-read-body");
     });
 
     await check("All four switch combinations isolate YouTube, Spotify, and generic iframes accurately", () => {
@@ -963,6 +974,664 @@ const runnerCode = `
       if (!lazyEmbed.hasAttribute("data-rl-audio-embed")) throw new Error("Lazy inserted audio[controls] must tag outer .audio-embed");
     });
 
+    await check("Obsidian 1.16+ desktop .webview-frame edit embeds size, center, clip radius and respect switches", () => {
+      const ext = document.getElementById("edit-wv-external-yt");
+      if (!ext.hasAttribute("data-rl-video-embed")) throw new Error("Missing data-rl-video-embed on external .webview-frame");
+      const extRect = rect("edit-wv-external-yt");
+      const extGuest = rect("edit-wv-external-yt-guest");
+      const extStyle = style("edit-wv-external-yt");
+      const content = rect("edit-content");
+      near(extRect.width, 800 * 0.85, "External webview-frame video width");
+      near(extGuest.width, extRect.width, "Guest webview fills external frame width");
+      near(extGuest.height, extGuest.width * 9 / 16, "Guest webview keeps exact 16:9 height");
+      near(extRect.height, extGuest.height + 12 + 18, "External webview-frame border box measures 16:9 guest + padding");
+      near(extGuest.top - extRect.top, 12, "Guest webview top offset matches top padding");
+      near(extRect.bottom - extGuest.bottom, 18, "Guest webview bottom offset matches bottom padding");
+      near(extRect.left - content.left, (content.width - extRect.width) / 2, "External webview-frame centered");
+      near(parseFloat(extStyle.marginTop), 0, "External webview-frame zero top margin");
+      near(parseFloat(extStyle.marginBottom), 0, "External webview-frame zero bottom margin");
+      near(parseFloat(extStyle.paddingTop), 12, "External webview-frame top padding");
+      near(parseFloat(extStyle.paddingBottom), 18, "External webview-frame bottom padding");
+      near(parseFloat(extStyle.borderRadius), 10, "External webview-frame border radius");
+      near(parseFloat(style("edit-wv-external-yt-guest").borderRadius), 10, "Guest webview inherits radius");
+
+      const ytLine = rect("edit-wv-yt-line");
+      const yt = rect("edit-wv-yt-frame");
+      near(yt.width, 800 * 0.85, "WebView YouTube width");
+      near(yt.height, yt.width * 315 / 560, "WebView YouTube 560/315 height");
+      near(rect("edit-wv-yt-guest").height, yt.height, "WebView YouTube guest height");
+      near(yt.left - ytLine.left, (ytLine.width - yt.width) / 2, "WebView YouTube centered");
+      near(ytLine.height, yt.height + 12 + 18, "No extra cm-widgetBuffer rows for WebView YouTube");
+
+      const spEl = document.getElementById("edit-wv-spotify-frame");
+      if (spEl.getAttribute("data-rl-embed-kind") !== "responsive-audio") throw new Error("Missing responsive-audio on WebView Spotify");
+      const spLine = rect("edit-wv-spotify-line");
+      const sp = rect("edit-wv-spotify-frame");
+      near(sp.width, 800 * 0.85, "WebView Spotify width");
+      near(sp.height, 380, "WebView Spotify keeps 380px height");
+      near(sp.left - spLine.left, (spLine.width - sp.width) / 2, "WebView Spotify centered");
+      near(parseFloat(style("edit-wv-spotify-frame").borderRadius), 12, "WebView Spotify keeps inline 12px radius");
+      near(parseFloat(style("edit-wv-spotify-guest").borderRadius), 12, "WebView Spotify guest inherits inline 12px radius");
+      near(spLine.height, 380 + 12 + 18, "No extra cm-widgetBuffer rows for WebView Spotify");
+
+      if (document.getElementById("edit-wv-clipped-wrapper").getAttribute("data-rl-embed-wrapper") !== "media") {
+        throw new Error("Clipped div wrapping .webview-frame must get data-rl-embed-wrapper=media");
+      }
+      if (document.getElementById("edit-wv-clipped-frame").hasAttribute("data-rl-embed-wrapper")) {
+        throw new Error(".webview-frame itself must not get data-rl-embed-wrapper");
+      }
+      const clipBlock = rect("edit-wv-clipped-block");
+      const clipFrame = rect("edit-wv-clipped-frame");
+      near(clipFrame.width, 800 * 0.85, "Clipped WebView Spotify width");
+      near(clipFrame.height, 380, "Clipped WebView Spotify height");
+      near(clipFrame.left - clipBlock.left, (clipBlock.width - clipFrame.width) / 2, "Clipped WebView Spotify centered");
+
+      const neEl = document.getElementById("edit-wv-netease-frame");
+      if (neEl.getAttribute("data-rl-embed-kind") !== "fixed-audio" || neEl.getAttribute("data-rl-embed-sized") !== "fixed") {
+        throw new Error("WebView NetEase must be fixed-audio + fixed sized");
+      }
+      const neLine = rect("edit-wv-netease-line");
+      const ne = rect("edit-wv-netease-frame");
+      near(ne.width, 330, "WebView NetEase keeps 330px width");
+      near(ne.height, 86, "WebView NetEase keeps 86px height");
+      near(ne.left - neLine.left, (neLine.width - ne.width) / 2, "WebView NetEase centered");
+
+      // Generic switch off -> untouched; switch on -> capped / preserved & centered
+      near(rect("edit-wv-narrow-frame").left - rect("edit-wv-narrow-line").left, 0, "WebView generic stays left when off");
+      document.body.classList.add("rl-edit-generic-embeds");
+      try {
+        const cal = rect("edit-wv-cal-frame");
+        near(cal.width, 800 * 0.85, "Wide WebView calendar caps at 85%");
+        near(cal.height, 600, "Wide WebView calendar preserves 600px height");
+        near(cal.left - rect("edit-wv-cal-line").left, (800 - cal.width) / 2, "Wide WebView calendar centered");
+
+        const narrow = rect("edit-wv-narrow-frame");
+        near(narrow.width, 500, "Narrow WebView map preserves 500px width");
+        near(narrow.height, 300, "Narrow WebView map preserves 300px height");
+        near(narrow.left - rect("edit-wv-narrow-line").left, (800 - 500) / 2, "Narrow WebView map centered");
+
+        near(rect("edit-wv-callout-yt").width, 600 * 0.70, "Edit Callout WebView YouTube 70% width");
+        near(rect("edit-wv-callout-sp").width, 600 * 0.70, "Edit Callout WebView Spotify 70% width");
+        near(rect("edit-wv-callout-sp").height, 152, "Edit Callout WebView Spotify preserves 152px height");
+        near(rect("edit-wv-callout-cal").width, 600 * 0.70, "Edit Callout WebView Calendar caps at 70%");
+      } finally {
+        document.body.classList.remove("rl-edit-generic-embeds");
+      }
+
+      // Blank line between heading and direct .external-embed.webview-frame compresses with heading gap
+      near(parseFloat(style("edit-wv-heading-blank").lineHeight), 4, "Heading blank before external .webview-frame uses heading-gap emptyLineEm");
+
+      // Direct .external-embed.webview-frame immediately after heading uses zero-margin padding-top override
+      const afterHeadingRect = rect("edit-wv-after-heading");
+      const afterHeadingGuest = rect("edit-wv-after-heading-guest");
+      const afterHeadingStyle = style("edit-wv-after-heading");
+      near(parseFloat(afterHeadingStyle.marginTop), 0, "Heading-gap direct webview-frame zero top margin");
+      near(parseFloat(afterHeadingStyle.paddingTop), 32, "Heading-gap direct webview-frame uses 2em = 32px padding-top");
+      near(parseFloat(afterHeadingStyle.paddingBottom), 18, "Heading-gap direct webview-frame keeps bottom padding");
+      near(afterHeadingGuest.height, afterHeadingGuest.width * 9 / 16, "Heading-gap direct webview-frame guest keeps 16:9 height");
+      near(afterHeadingRect.height, afterHeadingGuest.height + 32 + 18, "Heading-gap direct webview-frame border box measures guest + paddings");
+
+      // Excluded and zero-sized WebView hosts remain untouched
+      for (const id of ["edit-wv-zero-frame", "edit-wv-flex-frame", "canvas-wv-frame", "dataview-wv-frame"]) {
+        const el = document.getElementById(id);
+        if (el.hasAttribute("data-rl-video-embed") || el.hasAttribute("data-rl-embed-kind")) {
+          throw new Error(\`WebView host \${id} must not be tagged\`);
+        }
+      }
+      if (document.getElementById("edit-wv-flex-wrapper").hasAttribute("data-rl-embed-wrapper")) {
+        throw new Error("Real flex wrapper around .webview-frame must stay untouched");
+      }
+    });
+
+    await check("Obsidian 1.16+ desktop .webview-frame reading embeds and dynamic guest lifecycle work cleanly", async () => {
+      const extP = rect("read-wv-external-p");
+      const ext = rect("read-wv-external-frame");
+      near(ext.width, 800 * 0.80, "Read external webview-frame video width");
+      near(ext.height, ext.width * 9 / 16, "Read external webview-frame 16:9 height");
+      near(rect("read-wv-external-guest").height, ext.height, "Read external guest fills frame height");
+      near(ext.left - extP.left, (extP.width - ext.width) / 2, "Read external webview-frame centered");
+      near(parseFloat(style("read-wv-external-p").marginTop), 16, "Read external webview-frame top margin");
+      near(parseFloat(style("read-wv-external-p").marginBottom), 24, "Read external webview-frame bottom margin");
+      near(parseFloat(style("read-wv-external-frame").borderRadius), 14, "Read external webview-frame radius");
+
+      if (document.getElementById("read-wv-clipped-wrapper").getAttribute("data-rl-embed-wrapper") !== "media") {
+        throw new Error("Reading clipped div around .webview-frame must get data-rl-embed-wrapper=media");
+      }
+      const readClip = rect("read-wv-clipped-frame");
+      near(readClip.width, 800 * 0.80, "Read clipped WebView Spotify width");
+      near(readClip.height, 380, "Read clipped WebView Spotify height");
+      near(readClip.left - rect("read-wv-clipped-el").left, (800 - readClip.width) / 2, "Read clipped WebView Spotify centered");
+
+      const readNe = rect("read-wv-netease-frame");
+      near(readNe.width, 330, "Read WebView NetEase keeps 330px");
+      near(readNe.height, 86, "Read WebView NetEase keeps 86px");
+      near(readNe.left - rect("read-wv-netease-el").left, (800 - 330) / 2, "Read WebView NetEase centered");
+
+      document.body.classList.add("rl-read-generic-embeds");
+      try {
+        const cal = rect("read-wv-cal-frame");
+        near(cal.width, 800 * 0.80, "Read wide WebView calendar caps at 80%");
+        near(cal.height, 600, "Read wide WebView calendar preserves 600px height");
+        near(cal.left - rect("read-wv-cal-el").left, (800 - cal.width) / 2, "Read wide WebView calendar centered");
+        near(parseFloat(style("read-wv-cal-el").marginTop), 16, "Read WebView generic top margin");
+        near(parseFloat(style("read-wv-cal-el").marginBottom), 24, "Read WebView generic bottom margin");
+        near(parseFloat(style("read-wv-cal-frame").borderRadius), 14, "Read WebView generic radius");
+        near(parseFloat(style("read-wv-cal-guest").borderRadius), 14, "Read WebView generic guest inherits radius");
+
+        const narrow = rect("read-wv-narrow-frame");
+        near(narrow.width, 500, "Read narrow WebView map preserves 500px");
+        near(narrow.left - rect("read-wv-narrow-el").left, (800 - 500) / 2, "Read narrow WebView map centered");
+      } finally {
+        document.body.classList.remove("rl-read-generic-embeds");
+      }
+
+      near(rect("read-wv-callout-yt").width, 600 * 0.68, "Read Callout WebView YouTube 68% width");
+      near(rect("read-wv-callout-sp").width, 600 * 0.68, "Read Callout WebView Spotify 68% width");
+
+      // Dynamic guest insertion, src swap, and removal inside .webview-frame + wrapper
+      const dynFrame = document.getElementById("edit-wv-dynamic-frame");
+      const dynWrapper = document.getElementById("edit-wv-dynamic-wrapper");
+      if (dynFrame.hasAttribute("data-rl-video-embed") || dynFrame.hasAttribute("data-rl-embed-kind")) {
+        throw new Error("Empty .webview-frame without guest must remain untagged");
+      }
+      const guest = document.createElement("webview");
+      guest.setAttribute("src", "https://open.spotify.com/embed/track/LazyWv");
+      dynFrame.append(guest);
+      await flush();
+      if (dynFrame.getAttribute("data-rl-embed-kind") !== "responsive-audio" || dynWrapper.getAttribute("data-rl-embed-wrapper") !== "media") {
+        throw new Error("Lazy guest insertion must classify .webview-frame and its wrapper");
+      }
+      guest.setAttribute("src", "https://www.youtube.com/embed/SwapWv");
+      await flush();
+      if (!dynFrame.hasAttribute("data-rl-video-embed") || dynFrame.hasAttribute("data-rl-embed-kind")) {
+        throw new Error("Guest src switch to YouTube must swap markers cleanly");
+      }
+      guest.remove();
+      await flush();
+      if (dynFrame.hasAttribute("data-rl-video-embed") || dynWrapper.hasAttribute("data-rl-embed-wrapper")) {
+        throw new Error("Removing guest webview must clear host and wrapper markers");
+      }
+    });
+
+    await check("Reading local .image-embed centers, caps width, preserves explicit width, and applies heading gap", async () => {
+      for (const id of ["read-local-img", "read-local-sized-img", "read-local-oversized-img", "read-after-heading-local-img"]) {
+        await document.getElementById(id).decode();
+      }
+      const pRect = rect("read-local-img-p");
+      const imgRect = rect("read-local-img");
+      near(imgRect.width, 800 * 0.80, "Read local image capped at 80%");
+      near(imgRect.height, imgRect.width * 800 / 1200, "Read local image preserves aspect ratio");
+      near(imgRect.left - pRect.left, (pRect.width - imgRect.width) / 2, "Read local image centered");
+      near(parseFloat(style("read-local-img").borderRadius), 14, "Read local image border radius");
+      near(parseFloat(style("read-local-img-p").marginTop), 16, "Read local image paragraph top margin");
+      near(parseFloat(style("read-local-img-p").marginBottom), 24, "Read local image paragraph bottom margin");
+
+      const sizedP = rect("read-local-sized-p");
+      const sizedImg = rect("read-local-sized-img");
+      near(sizedImg.width, 250, "Read local image preserves explicit width=250");
+      near(sizedImg.left - sizedP.left, (sizedP.width - 250) / 2, "Read sized local image centered");
+      near(parseFloat(style("read-local-sized-img").borderRadius), 14, "Read sized local image border radius");
+
+      near(rect("read-local-oversized-img").width, 800 * 0.80, "Read oversized local image width=1600 still capped at 80%");
+
+      near(parseFloat(style("read-after-heading-local-img-el").marginTop), 20, "Read heading -> local .image-embed uses 1.25em = 20px gap");
+      near(parseFloat(style("read-after-heading-local-img-p").marginTop), 0, "Inner paragraph top margin zeroed after heading for local .image-embed");
+    });
+
+    await check("Edit standalone vs inline, same-line multi-image, Callout inline, and backdrop padding", async () => {
+      for (const id of [
+        "edit-standalone-img", "edit-inline-img-1", "edit-inline-img-2",
+        "edit-same-line-img-a", "edit-same-line-img-b", "edit-callout-inline-img",
+      ]) {
+        await document.getElementById(id).decode();
+      }
+      // Standalone edit image after heading: centered, radius 10px, 6px backdrop padding, heading-gap-body-image-em (unset -> fallback? wait set 0 or verify padding-top)
+      const standaloneLine = rect("edit-standalone-img-after-heading");
+      const standaloneImg = rect("edit-standalone-img");
+      near(standaloneImg.width, 280, "Standalone edit image keeps explicit width=280");
+      near(standaloneImg.left - standaloneLine.left, (standaloneLine.width - standaloneImg.width) / 2, "Standalone edit image centered");
+      near(parseFloat(style("edit-standalone-img").borderRadius), 10, "Standalone edit image gets plugin radius");
+      near(parseFloat(style("edit-standalone-img").paddingLeft), 6, "Standalone detected backdrop keeps 6px padding");
+
+      // Inline edit mixed text + 2 images: stays inline on same flow, keeps explicit width, no plugin radius, no 6px backdrop padding, uses paragraph heading gap (0.3em = 4.8px)
+      const inlineLine = rect("edit-inline-img-after-heading");
+      const inline1 = rect("edit-inline-img-1");
+      const inline2 = rect("edit-inline-img-2");
+      near(inline1.width, 135, "Inline edit image 1 keeps width=135");
+      near(inline2.width, 100, "Inline edit image 2 keeps width=100");
+      near(parseFloat(style("edit-inline-img-1").borderRadius), 0, "Inline edit image 1 has no plugin radius");
+      near(parseFloat(style("edit-inline-img-2").borderRadius), 0, "Inline edit image 2 has no plugin radius");
+      near(parseFloat(style("edit-inline-img-1").paddingLeft), 0, "Inline edit backdrop omits 6px padding");
+      if (style("edit-inline-img-1").backgroundColor !== "rgb(220, 223, 228)") {
+        throw new Error("Inline edit backdrop color missing: " + style("edit-inline-img-1").backgroundColor);
+      }
+      near(parseFloat(style("edit-inline-img-after-heading").paddingTop), 4.8, "Heading -> inline image line uses paragraph heading gap (0.3em = 4.8px)");
+      near(parseFloat(style("edit-inline-img-after-heading").paddingBottom), 0, "Inline image line has no body image bottom padding");
+      if (inline1.left - inlineLine.left < 20) {
+        throw new Error("Inline edit image 1 should follow leading text, not start at left edge");
+      }
+
+      // Same-line two images in edit mode stay side by side on the same visual row
+      const multiA = rect("edit-same-line-img-a");
+      const multiB = rect("edit-same-line-img-b");
+      near(multiA.width, 120, "Edit same-line image A width");
+      near(multiB.width, 120, "Edit same-line image B width");
+      near(multiA.top, multiB.top, "Edit same-line two images share same visual row");
+      if (multiB.left <= multiA.right - 1) {
+        throw new Error("Edit same-line image B should sit to the right of image A");
+      }
+      near(parseFloat(style("edit-same-line-img-a").borderRadius), 0, "Edit same-line image has no plugin radius");
+
+      // Edit Callout inline paragraph stays unmarked, left-aligned, keeps explicit 24px size and no Callout image radius
+      const editCalloutP = document.getElementById("edit-callout-inline-p");
+      if (editCalloutP.hasAttribute("data-rl-standalone-image")) {
+        throw new Error("Edit Callout mixed paragraph must not receive data-rl-standalone-image");
+      }
+      near(rect("edit-callout-inline-img").width, 24, "Edit Callout inline image keeps width=24");
+      near(parseFloat(style("edit-callout-inline-img").borderRadius), 0, "Edit Callout inline image has no Callout radius");
+      if (style("edit-callout-inline-p").textAlign === "center") {
+        throw new Error("Edit Callout inline paragraph must not be centered");
+      }
+    });
+
+    await check("Reading inline, same-line multi, <br>-separated multi, Callout inline, and backdrop padding", async () => {
+      for (const id of [
+        "read-inline-img-1", "read-inline-img-2", "read-inline-ext-img",
+        "read-same-line-img-a", "read-same-line-img-b", "read-br-img-a", "read-br-img-b", "read-callout-inline-img",
+      ]) {
+        await document.getElementById(id).decode();
+      }
+      // Mixed reading paragraph: NOT marked standalone, stays inline, no plugin radius, no image margins, paragraph heading gap (0.25em = 4px)
+      const mixedP = document.getElementById("read-inline-mixed-p");
+      if (mixedP.hasAttribute("data-rl-standalone-image")) {
+        throw new Error("Reading mixed paragraph must not receive data-rl-standalone-image");
+      }
+      near(rect("read-inline-img-1").width, 135, "Read inline image 1 keeps width=135");
+      near(rect("read-inline-img-2").width, 100, "Read inline image 2 keeps width=100");
+      near(parseFloat(style("read-inline-img-1").borderRadius), 0, "Read inline image 1 has no plugin radius");
+      near(parseFloat(style("read-inline-img-1").paddingLeft), 0, "Read inline backdrop omits 6px padding");
+      if (style("read-inline-img-1").backgroundColor !== "rgb(220, 223, 228)") {
+        throw new Error("Read inline backdrop color missing: " + style("read-inline-img-1").backgroundColor);
+      }
+      near(parseFloat(style("read-inline-mixed-el").marginTop), 4, "Heading -> inline reading paragraph uses paragraph gap (0.25em = 4px), not 20px image gap");
+      near(parseFloat(style("read-inline-mixed-p").marginTop), 0, "Inline reading paragraph keeps body paragraph top margin (0px), not 16px image margin");
+      near(parseFloat(style("read-inline-mixed-p").marginBottom), 8, "Inline reading paragraph keeps body paragraph bottom spacing (0.5em = 8px), not 24px image margin");
+
+      // Inline external <img> preserves explicit width=24 (not overridden by width: auto !important)
+      near(rect("read-inline-ext-img").width, 24, "Read inline external img preserves explicit width=24");
+      near(parseFloat(style("read-inline-ext-img").borderRadius), 0, "Read inline external img has no plugin radius");
+
+      // Same-line two images stay side by side on the same visual row
+      if (document.getElementById("read-same-line-multi-p").hasAttribute("data-rl-standalone-image")) {
+        throw new Error("Reading same-line multi-image paragraph must not receive data-rl-standalone-image");
+      }
+      const rMultiA = rect("read-same-line-img-a");
+      const rMultiB = rect("read-same-line-img-b");
+      near(rMultiA.top, rMultiB.top, "Read same-line two images share same visual row");
+      if (rMultiB.left <= rMultiA.right - 1) {
+        throw new Error("Read same-line image B should sit to the right of image A");
+      }
+
+      // <br>-separated consecutive images remain standalone, centered, stacked, with plugin radius and 6px backdrop padding
+      const brP = document.getElementById("read-br-multi-p");
+      if (!brP.hasAttribute("data-rl-standalone-image")) {
+        throw new Error("Reading <br>-separated images must receive data-rl-standalone-image");
+      }
+      const brPRect = rect("read-br-multi-p");
+      const brA = rect("read-br-img-a");
+      const brB = rect("read-br-img-b");
+      near(brA.left - brPRect.left, (brPRect.width - brA.width) / 2, "Read <br> image A centered");
+      near(brB.left - brPRect.left, (brPRect.width - brB.width) / 2, "Read <br> image B centered");
+      if (brB.top <= brA.bottom - 1) {
+        throw new Error("Read <br> images should stack vertically");
+      }
+      near(parseFloat(style("read-br-img-a").borderRadius), 14, "Read <br> standalone image gets plugin radius");
+      near(parseFloat(style("read-br-img-a").paddingLeft), 6, "Read standalone detected backdrop keeps 6px padding");
+
+      // Read Callout inline paragraph stays unmarked, left-aligned, keeps explicit 24px size and no Callout image radius
+      const readCalloutP = document.getElementById("read-callout-inline-p");
+      if (readCalloutP.hasAttribute("data-rl-standalone-image")) {
+        throw new Error("Read Callout mixed paragraph must not receive data-rl-standalone-image");
+      }
+      near(rect("read-callout-inline-img").width, 24, "Read Callout inline image keeps width=24");
+      near(parseFloat(style("read-callout-inline-img").borderRadius), 0, "Read Callout inline image has no Callout radius");
+      if (style("read-callout-inline-p").textAlign === "center") {
+        throw new Error("Read Callout inline paragraph must not be centered");
+      }
+    });
+
+    await check("Reading body and edit/read Callout standalone external images preserve explicit widths while capping oversized images", async () => {
+      for (const id of ["read-ext-sized-img", "read-ext-oversized-img", "edit-callout-ext-sized-img", "read-callout-ext-sized-img"]) {
+        await document.getElementById(id).decode();
+      }
+      const bodyP = rect("read-ext-sized-p");
+      const bodyImg = rect("read-ext-sized-img");
+      near(bodyImg.width, 380, "Read external image preserves width=380");
+      near(bodyImg.left - bodyP.left, (bodyP.width - 380) / 2, "Read external image centered");
+      near(parseFloat(style("read-ext-sized-img").borderRadius), 14, "Read external image radius");
+
+      near(rect("read-ext-oversized-img").width, 800 * 0.80, "Read oversized external image width=1600 capped at 80%");
+
+      const editCalloutP = rect("edit-callout-ext-sized-p");
+      const editCalloutImg = rect("edit-callout-ext-sized-img");
+      near(editCalloutImg.width, 360, "Edit Callout external image preserves width=360");
+      near(editCalloutImg.left - editCalloutP.left, (editCalloutP.width - 360) / 2, "Edit Callout external image centered");
+      near(parseFloat(style("edit-callout-ext-sized-img").borderRadius), 9, "Edit Callout external image radius");
+
+      const readCalloutP = rect("read-callout-ext-sized-p");
+      const readCalloutImg = rect("read-callout-ext-sized-img");
+      near(readCalloutImg.width, 360, "Read Callout external image preserves width=360");
+      near(readCalloutImg.left - readCalloutP.left, (readCalloutP.width - 360) / 2, "Read Callout external image centered");
+      near(parseFloat(style("read-callout-ext-sized-img").borderRadius), 10, "Read Callout external image radius");
+    });
+
+    await check("Edit blockquote images and embeds center cleanly without ghost wrapping, respect independent switches and heading gaps", async () => {
+      for (const id of ["edit-quote-img", "edit-quote-after-heading-img"]) {
+        await document.getElementById(id).decode();
+      }
+      const imgLine = rect("edit-quote-img-line");
+      const img = rect("edit-quote-img");
+      near(img.width, 420, "Edit quote image preserves width=420");
+      near(img.left - (imgLine.left + 11), (imgLine.width - 11 - img.width) / 2, "Edit quote image centered in blockquote content box despite hanging indent", 1.5);
+      near(parseFloat(style("edit-quote-img").borderRadius), 11, "Edit quote image radius");
+      near(parseFloat(style("edit-quote-img-line").paddingTop), 10, "Edit quote image top padding");
+      near(parseFloat(style("edit-quote-img-line").paddingBottom), 14, "Edit quote image bottom padding");
+      near(imgLine.height, img.height + 10 + 14, "Edit quote image has no ghost line wrap or extra buffer rows");
+
+      // Independent from rl-edit-images module switch
+      document.body.classList.remove("rl-edit-images");
+      try {
+        near(parseFloat(style("edit-quote-img").borderRadius), 11, "Edit quote image unaffected when rl-edit-images is off");
+      } finally {
+        document.body.classList.add("rl-edit-images");
+      }
+
+      // Edit quote heading gap overrides both embed top padding and blockquote paragraph gap (20px)
+      near(parseFloat(style("edit-quote-after-heading-img-line").paddingTop), 7, "Edit quote heading -> image gap 7px");
+      near(parseFloat(style("edit-quote-after-heading-video-line").paddingTop), 8, "Edit quote heading -> video gap 8px");
+      document.body.classList.add("rl-edit-generic-embeds");
+      try {
+        near(parseFloat(style("edit-quote-after-heading-generic-line").paddingTop), 8, "Edit quote heading -> generic gap 8px overrides 20px paragraph gap");
+      } finally {
+        document.body.classList.remove("rl-edit-generic-embeds");
+      }
+
+      // Edit quote WebView YouTube (hanging indent 11px vs 11.6px span must NOT wrap)
+      const ytLine = rect("edit-quote-wv-yt-line");
+      const yt = rect("edit-quote-wv-yt");
+      const ytInnerWidth = ytLine.width - 11;
+      near(yt.width, ytInnerWidth * 0.72, "Edit quote WebView YouTube 72% width", 2);
+      near(yt.height, yt.width * 315 / 560, "Edit quote WebView YouTube aspect ratio", 2);
+      near(ytLine.height, yt.height + 10 + 14, "Edit quote WebView YouTube has no ghost line wrap", 2);
+      near(parseFloat(style("edit-quote-wv-yt").borderRadius), 11, "Edit quote WebView YouTube radius");
+      near(parseFloat(style("edit-quote-wv-yt-guest").borderRadius), 11, "Edit quote WebView guest inherits radius");
+
+      // Edit quote wrapped Spotify & blockquote radius switch isolation
+      if (document.getElementById("edit-quote-sp-wrapper").getAttribute("data-rl-embed-wrapper") !== "media") {
+        throw new Error("Edit quote Spotify wrapper missing data-rl-embed-wrapper=media");
+      }
+      const sp = rect("edit-quote-sp");
+      near(sp.width, (rect("edit-quote-sp-wrap-line").width - 11) * 0.72, "Edit quote wrapped Spotify 72% width", 2);
+      near(parseFloat(style("edit-quote-sp").borderRadius), 11, "Edit quote audio gets blockquote radius");
+      document.body.classList.remove("rl-edit-blockquote-image-radius");
+      try {
+        near(parseFloat(style("edit-quote-sp").borderRadius), 0, "Edit quote audio unrounded when blockquote radius is 0", 0);
+      } finally {
+        document.body.classList.add("rl-edit-blockquote-image-radius");
+      }
+
+      // Edit quote generic wrapper
+      if (document.getElementById("edit-quote-gen-wrapper").getAttribute("data-rl-embed-wrapper") !== "generic") {
+        throw new Error("Edit quote generic wrapper missing data-rl-embed-wrapper=generic");
+      }
+      document.body.classList.add("rl-edit-generic-embeds");
+      try {
+        const genLine = rect("edit-quote-gen-wrap-line");
+        const gen = rect("edit-quote-gen");
+        near(gen.width, 440, "Edit quote generic keeps 440px below 72% cap");
+        near(genLine.height, 220 + 10 + 14, "Edit quote generic has no ghost wrap", 2);
+        near(parseFloat(style("edit-quote-gen").borderRadius), 11, "Edit quote generic radius");
+      } finally {
+        document.body.classList.remove("rl-edit-generic-embeds");
+      }
+
+      // Standalone local blockquote video vs mixed-text blockquote video
+      if (!document.getElementById("edit-quote-local-video-embed").hasAttribute("data-rl-video-embed")) {
+        throw new Error("Standalone edit quote .video-embed must get data-rl-video-embed");
+      }
+      near(parseFloat(style("edit-quote-local-video").borderRadius), 11, "Edit quote standalone local video radius");
+      if (document.getElementById("edit-quote-mixed-video").hasAttribute("data-rl-video-embed")) {
+        throw new Error("Mixed-text edit quote <video> must not get data-rl-video-embed");
+      }
+      near(parseFloat(style("edit-quote-mixed-video").borderRadius), 0, "Mixed-text edit quote <video> stays unstyled");
+      near(parseFloat(style("edit-quote-mixed-video-line").paddingTop), 0, "Mixed-text edit quote line gets no embed padding");
+    });
+
+    await check("Read blockquote images, multi-embed coexistence, generic wrapper, heading gaps, and switch isolation work", async () => {
+      for (const id of ["read-quote-img", "read-quote-local-img", "read-quote-after-heading-img"]) {
+        await document.getElementById(id).decode();
+      }
+      const quoteBox = rect("read-quote-main");
+      const img = rect("read-quote-img");
+      near(img.width, 420, "Read quote online image preserves width=420");
+      near(img.left - quoteBox.left, (quoteBox.width - 420) / 2, "Read quote online image centered", 2);
+      near(parseFloat(style("read-quote-img").borderRadius), 13, "Read quote online image radius");
+      near(parseFloat(style("read-quote-img-p").marginTop), 11, "Read quote image top margin");
+      near(parseFloat(style("read-quote-img-p").marginBottom), 15, "Read quote image bottom margin");
+
+      const localImg = rect("read-quote-local-img");
+      near(localImg.width, 320, "Read quote local image preserves width=320");
+      near(localImg.left - quoteBox.left, (quoteBox.width - 320) / 2, "Read quote local image centered", 2);
+      near(parseFloat(style("read-quote-local-img").borderRadius), 13, "Read quote local image radius");
+
+      // Multiple direct embed cards in the same reading blockquote both classify cleanly
+      if (!document.getElementById("read-quote-wv-yt").hasAttribute("data-rl-video-embed")) {
+        throw new Error("Read quote YouTube webview-frame missing data-rl-video-embed alongside sibling embeds");
+      }
+      if (document.getElementById("read-quote-wv-sp").getAttribute("data-rl-embed-kind") !== "responsive-audio") {
+        throw new Error("Read quote Spotify webview-frame missing responsive-audio alongside sibling embeds");
+      }
+      const yt = rect("read-quote-wv-yt");
+      near(yt.width, quoteBox.width * 0.74, "Read quote WebView YouTube 74% width", 2);
+      near(yt.left - quoteBox.left, (quoteBox.width - yt.width) / 2, "Read quote WebView YouTube centered", 2);
+      near(parseFloat(style("read-quote-wv-yt").borderRadius), 13, "Read quote WebView YouTube radius");
+      near(parseFloat(style("read-quote-wv-yt-guest").borderRadius), 13, "Read quote WebView guest inherits radius");
+
+      const sp = rect("read-quote-wv-sp");
+      near(sp.width, quoteBox.width * 0.74, "Read quote WebView Spotify 74% width", 2);
+      near(parseFloat(style("read-quote-wv-sp").borderRadius), 13, "Read quote WebView Spotify radius");
+
+      // Generic wrapper in reading blockquote + heading gap
+      if (document.getElementById("read-quote-gen-wrapper").getAttribute("data-rl-embed-wrapper") !== "generic") {
+        throw new Error("Read quote generic wrapper missing data-rl-embed-wrapper=generic");
+      }
+      document.body.classList.add("rl-read-generic-embeds");
+      try {
+        const gen = rect("read-quote-gen");
+        near(gen.width, 460, "Read quote generic keeps 460px below 74% cap");
+        near(gen.left - quoteBox.left, (quoteBox.width - 460) / 2, "Read quote generic centered", 2);
+        near(parseFloat(style("read-quote-gen").borderRadius), 13, "Read quote generic radius");
+        near(parseFloat(style("read-quote-gen-wrapper").marginTop), 11, "Read quote generic wrapper top margin");
+        near(parseFloat(style("read-quote-gen-wrapper").marginBottom), 15, "Read quote generic wrapper bottom margin");
+        near(parseFloat(style("read-quote-after-heading-gen-wrapper").marginTop), 12, "Read quote heading -> generic wrapper gap 12px");
+      } finally {
+        document.body.classList.remove("rl-read-generic-embeds");
+      }
+
+      // Standalone local video vs mixed-text video in reading blockquote
+      if (!document.getElementById("read-quote-local-video-embed").hasAttribute("data-rl-video-embed")) {
+        throw new Error("Read quote standalone .video-embed must get data-rl-video-embed");
+      }
+      near(parseFloat(style("read-quote-local-video").borderRadius), 13, "Read quote local video radius");
+      if (document.getElementById("read-quote-mixed-video").hasAttribute("data-rl-video-embed")) {
+        throw new Error("Read quote mixed <video> must not get data-rl-video-embed");
+      }
+      near(parseFloat(style("read-quote-mixed-video").borderRadius), 0, "Read quote mixed <video> stays unstyled");
+
+      // Read quote heading -> image gap & isolation from rl-read-images
+      near(parseFloat(style("read-quote-after-heading-img-p").marginTop), 9, "Read quote heading -> image gap 9px");
+      document.body.classList.remove("rl-read-images");
+      try {
+        near(parseFloat(style("read-quote-img").borderRadius), 13, "Read quote image unaffected when rl-read-images is off");
+      } finally {
+        document.body.classList.add("rl-read-images");
+      }
+    });
+
+    await check("Line-break standalone images center, collapse single redundant <br>, preserve double <br>, and toggle cleanly", async () => {
+      for (const id of ["read-line-br-img", "read-double-br-img", "edit-callout-br-img", "read-callout-br-img", "read-quote-br-img"]) {
+        await document.getElementById(id).decode();
+      }
+      // Body single <br> vs double <br>
+      const bodyImg = rect("read-line-br-img");
+      const bodyP = rect("read-line-br-p");
+      if (!document.getElementById("read-line-br-img").hasAttribute("data-rl-standalone-line-image")) {
+        throw new Error("Body <br> standalone image missing data-rl-standalone-line-image");
+      }
+      if (!document.getElementById("read-line-br-after-break").hasAttribute("data-rl-standalone-image-break")) {
+        throw new Error("Body redundant trailing <br> missing data-rl-standalone-image-break");
+      }
+      if (style("read-line-br-after-break").display !== "none") {
+        throw new Error("Body redundant <br> must be display:none");
+      }
+      near(bodyImg.left - bodyP.left, (bodyP.width - bodyImg.width) / 2, "Body <br> image centered");
+      near(parseFloat(style("read-line-br-img").borderRadius), 14, "Body <br> image radius");
+      const singleGap = rect("read-line-br-after").top - bodyImg.bottom;
+      near(singleGap, 24, "Single <br> leaves only margin-block-end (24px) with no extra blank line", 5);
+
+      if (style("read-double-br-break-1").display !== "none" || style("read-double-br-break-2").display === "none") {
+        throw new Error("Double <br><br> must collapse only the first break and keep the second");
+      }
+      const doubleGap = rect("read-double-br-after").top - rect("read-double-br-img").bottom;
+      if (doubleGap - singleGap < 15) {
+        throw new Error(\`Double <br><br> should preserve manual blank line (\${doubleGap} vs \${singleGap})\`);
+      }
+
+      // Edit Callout, Read Callout, and Read Blockquote <br> standalone images
+      for (const [imgId, pId, brId, radius] of [
+        ["edit-callout-br-img", "edit-callout-br-p", "edit-callout-br-after-break", 9],
+        ["read-callout-br-img", "read-callout-br-p", "read-callout-br-after-break", 10],
+        ["read-quote-br-img", "read-quote-br-p", "read-quote-br-after-break", 13],
+      ]) {
+        const imgEl = document.getElementById(imgId);
+        if (!imgEl.hasAttribute("data-rl-standalone-line-image")) throw new Error(imgId + " missing line-image marker");
+        if (style(brId).display !== "none") throw new Error(brId + " must collapse redundant <br>");
+        const box = rect(imgId);
+        const parent = rect(pId);
+        near(box.left - parent.left, (parent.width - box.width) / 2, imgId + " centered", 2);
+        near(parseFloat(style(imgId).borderRadius), radius, imgId + " radius");
+      }
+
+      // Toggle OFF -> removes markers, centering, radius, and restores <br>
+      lineBreakEdit = false;
+      lineBreakRead = false;
+      imageLayout.refresh();
+      try {
+        for (const imgId of ["read-line-br-img", "edit-callout-br-img", "read-callout-br-img", "read-quote-br-img"]) {
+          if (document.getElementById(imgId).hasAttribute("data-rl-standalone-line-image")) {
+            throw new Error(imgId + " kept line-image marker when toggle off");
+          }
+          near(parseFloat(style(imgId).borderRadius), 0, imgId + " drops radius when toggle off");
+        }
+        if (style("read-line-br-after-break").display === "none") {
+          throw new Error("Redundant <br> must restore display when toggle off");
+        }
+      } finally {
+        lineBreakEdit = true;
+        lineBreakRead = true;
+        imageLayout.refresh();
+      }
+    });
+
+    await check("Standalone list images stay left-aligned with unified container radius, pure-image table cells get container radius, and mixed cells/table embeds stay isolated", async () => {
+      for (const id of [
+        "edit-list-tab-img", "edit-quote-list-img", "edit-callout-list-img", "read-callout-list-img",
+        "read-quote-list-img", "read-list-p-img", "read-list-br-img", "read-list-inline-img",
+        "edit-table-img", "edit-table-local-img", "edit-table-br-img", "edit-table-mixed-img", "edit-table-active-img",
+        "edit-callout-table-img", "edit-quote-table-img",
+        "read-table-img", "read-table-local-img", "read-table-br-img", "read-table-mixed-img",
+        "read-callout-table-img", "read-quote-table-img",
+      ]) {
+        await document.getElementById(id).decode();
+      }
+      // Edit body Tab-indented list image & blockquote list image: left-aligned + container radius
+      const tabLine = rect("edit-list-tab-img-line");
+      const tabImg = rect("edit-list-tab-img");
+      if (tabImg.left - tabLine.left > 80) throw new Error("Edit Tab-indented list image must stay left-aligned, not centered");
+      near(parseFloat(style("edit-list-tab-img").borderRadius), 10, "Edit body list image radius");
+
+      const quoteListLine = rect("edit-quote-list-img-line");
+      const quoteListImg = rect("edit-quote-list-img");
+      if (quoteListImg.left - quoteListLine.left > 80) throw new Error("Edit quote list image must stay left-aligned");
+      near(parseFloat(style("edit-quote-list-img").borderRadius), 11, "Edit quote list image radius");
+
+      // Read body, Callout (edit & read), and blockquote list images: left-aligned + container radius
+      for (const [imgId, liId, radius] of [
+        ["read-list-p-img", "read-list-p-li", 14],
+        ["read-list-br-img", "read-list-br-li", 14],
+        ["edit-callout-list-img", "edit-callout-list-li", 9],
+        ["read-callout-list-img", "read-callout-list-li", 10],
+        ["read-quote-list-img", "read-quote-list-li", 13],
+      ]) {
+        const imgBox = rect(imgId);
+        const liBox = rect(liId);
+        if (imgBox.left - liBox.left > 60) throw new Error(imgId + " must stay left-aligned inside list item");
+        near(parseFloat(style(imgId).borderRadius), radius, imgId + " radius");
+      }
+      // List <br> after standalone line-image stays visible because list image stays inline
+      if (style("read-list-br-after-break").display === "none") {
+        throw new Error("List <br> after inline list image must NOT be hidden");
+      }
+      if (rect("read-list-br-after").top < rect("read-list-br-img").bottom - 1) {
+        throw new Error("List text after <br> must remain on the next line");
+      }
+      // Inline mixed list image stays untouched
+      near(parseFloat(style("read-list-inline-img").borderRadius), 0, "Inline mixed list image keeps 0px radius");
+
+      // Table embed cards stay completely excluded
+      for (const id of ["edit-table-empty-wv", "read-table-empty-wv"]) {
+        const el = document.getElementById(id);
+        if (el.hasAttribute("data-rl-video-embed") || el.hasAttribute("data-rl-embed-kind")) {
+          throw new Error(id + " inside table must stay untouched");
+        }
+      }
+      // Pure-image table cells get data-rl-standalone-table-image and inherit enclosing container radius without breaking explicit widths
+      for (const id of [
+        "edit-table-img-wrapper", "edit-table-local-wrapper", "edit-callout-table-wrapper", "edit-quote-table-img-wrapper",
+        "read-table-img-td", "read-table-local-td", "read-callout-table-td", "read-quote-table-img-td",
+      ]) {
+        if (!document.getElementById(id).hasAttribute("data-rl-standalone-table-image")) {
+          throw new Error(id + " pure-image table container missing data-rl-standalone-table-image");
+        }
+      }
+      for (const [imgId, radius, width] of [
+        ["edit-table-img", 10, 250],
+        ["edit-table-local-img", 10, 200],
+        ["edit-table-active-img", 10, 180],
+        ["edit-callout-table-img", 9, 160],
+        ["edit-quote-table-img", 11, 160],
+        ["read-table-img", 14, 250],
+        ["read-table-local-img", 14, 200],
+        ["read-callout-table-img", 10, 160],
+        ["read-quote-table-img", 13, 160],
+      ]) {
+        near(parseFloat(style(imgId).borderRadius), radius, imgId + " radius");
+        near(rect(imgId).width, width, imgId + " preserves explicit width", 2);
+      }
+      // Mixed-text and text+<br>+image table cells stay inline (unmarked, 0px radius, no line-image marker)
+      for (const id of ["edit-table-br-wrapper", "edit-table-mixed-wrapper", "read-table-br-td", "read-table-mixed-td"]) {
+        if (document.getElementById(id).hasAttribute("data-rl-standalone-table-image")) {
+          throw new Error(id + " mixed table cell must NOT get data-rl-standalone-table-image");
+        }
+      }
+      for (const imgId of ["edit-table-br-img", "edit-table-mixed-img", "read-table-br-img", "read-table-mixed-img"]) {
+        if (document.getElementById(imgId).hasAttribute("data-rl-standalone-line-image")) {
+          throw new Error(imgId + " inside table must NOT get data-rl-standalone-line-image");
+        }
+        near(parseFloat(style(imgId).borderRadius), 0, imgId + " mixed table image keeps 0px radius");
+      }
+    });
+
     await check("Canvas and DataviewJS iframes remain untouched", () => {
       if (document.getElementById("canvas-iframe").hasAttribute("data-rl-video-embed")) {
         throw new Error("Canvas iframe must be excluded");
@@ -974,12 +1643,19 @@ const runnerCode = `
 
     await check("Classifier stop() cleans up all attributes and inline custom properties", () => {
       classifier.stop();
-      const residuals = document.querySelectorAll("[data-rl-video-embed], [data-rl-embed-kind], [data-rl-embed-sized], [data-rl-embed-author-cap], [data-rl-audio-embed], [data-rl-embed-wrapper]");
+      imageLayout.stop();
+      const residuals = document.querySelectorAll("[data-rl-video-embed], [data-rl-embed-kind], [data-rl-embed-sized], [data-rl-embed-author-cap], [data-rl-audio-embed], [data-rl-embed-wrapper], p[data-rl-standalone-image], li[data-rl-standalone-image], [data-rl-standalone-table-image], [data-rl-standalone-line-image], [data-rl-standalone-image-break]");
       if (residuals.length !== 0) {
         throw new Error(\`Residual classifier attributes after stop(): \${residuals.length}\`);
       }
       if (document.getElementById("edit-shorts-iframe").style.getPropertyValue("--rl-video-aspect-ratio") !== "") {
         throw new Error("Residual --rl-video-aspect-ratio after stop()");
+      }
+      if (document.getElementById("edit-wv-yt-frame").style.getPropertyValue("--rl-video-aspect-ratio") !== "") {
+        throw new Error("Residual --rl-video-aspect-ratio on .webview-frame after stop()");
+      }
+      if (document.getElementById("edit-wv-netease-frame").style.getPropertyValue("--rl-embed-original-width") !== "") {
+        throw new Error("Residual --rl-embed-original-width on .webview-frame after stop()");
       }
       if (document.getElementById("edit-apple-iframe").style.getPropertyValue("--rl-embed-author-max-width") !== "") {
         throw new Error("Residual --rl-embed-author-max-width after stop()");
@@ -988,6 +1664,7 @@ const runnerCode = `
         throw new Error("Residual --rl-embed-original-width after stop()");
       }
       classifier.start();
+      imageLayout.start();
     });
 
     document.getElementById("result").textContent = results
@@ -1003,6 +1680,15 @@ const bundle = await build({
     resolveDir: root,
     loader: "ts",
   },
+  plugins: [{
+    name: "obsidian-browser-stub",
+    setup(pluginBuild) {
+      pluginBuild.onResolve({ filter: /^obsidian$/ }, () => ({ path: "obsidian", namespace: "obsidian-stub" }));
+      pluginBuild.onLoad({ filter: /.*/, namespace: "obsidian-stub" }, () => ({
+        contents: "export const editorLivePreviewField = undefined;",
+      }));
+    },
+  }],
   bundle: true,
   format: "esm",
   write: false,
@@ -1042,6 +1728,20 @@ try {
   await page.goto("http://video-layout.test/");
   await page.waitForFunction(() => Array.isArray(globalThis.videoFixture?.results), undefined, { timeout: 30000 });
   const results = await page.evaluate(() => globalThis.videoFixture.results);
+  for (const [name, check] of [
+    ["Dataview blocks preserve their own layout in Live Preview and reading view", checkDataviewLayout],
+    ["Embedded notes use reading typography and image settings in both views", checkMarkdownEmbedLayout],
+  ]) {
+    const fixture = await browser.newPage();
+    try {
+      await check(fixture);
+      results.push({ name, pass: true });
+    } catch (error) {
+      results.push({ name, pass: false, error: error.message });
+    } finally {
+      await fixture.close();
+    }
+  }
   for (const r of results) {
     console.log(`${r.pass ? "PASS" : "FAIL"}: ${r.name}${r.error ? ` — ${r.error}` : ""}`);
   }

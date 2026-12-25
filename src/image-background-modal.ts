@@ -1,18 +1,49 @@
+import * as Obsidian from "obsidian";
 import { App, type ColorComponent, Modal, Setting } from "obsidian";
 import { getTranslator } from "./i18n";
-import { resolveEffectiveImageBackground } from "./image-background";
+import type { TranslationKey } from "./i18n/en";
+import {
+  isImageHashHintActive,
+  resolveEffectiveImageBackground,
+  type ImageInspectionInfo,
+} from "./image-background";
 import type RefinedLayoutPlugin from "./main";
+import { attachModalKeyboardAvoidance } from "./modal-keyboard-avoidance";
 import {
   NEUTRAL_LIGHT_GRAY_HEX,
   normalizeHexColor,
   type ImageBackgroundPreset,
+  type ImageBackgroundSettings,
 } from "./settings";
+
+export function resolveImageBackgroundStatusKey(
+  info: Pick<ImageInspectionInfo, "override" | "hashHint" | "invertEffective" | "theme" | "analysisStatus" | "effective"> & { isInline?: boolean },
+  moduleEnabled: boolean,
+  bgSettings: ImageBackgroundSettings,
+): TranslationKey {
+  if (!moduleEnabled) return "imageBg.statusDisabled";
+  if (info.override !== null) return "imageBg.statusOverride";
+  if (isImageHashHintActive(info.hashHint, info.theme, info.invertEffective)) {
+    return info.hashHint === "invert-dark" ? "imageBg.statusInvert" : "imageBg.statusHashHint";
+  }
+  if (!bgSettings.enabled || bgSettings[info.theme].preset === "off") return "imageBg.statusDisabled";
+  if (info.isInline && !bgSettings.inlineEnabled) return "imageBg.statusInlineDisabled";
+  if (info.analysisStatus === "pending") return "imageBg.statusPending";
+  if (info.analysisStatus === "cors-blocked") {
+    if (bgSettings.corsFallback.preset === "off") return "imageBg.statusCorsOff";
+    return info.effective.state === "cors" ? "imageBg.statusCors" : "imageBg.statusCorsOpaque";
+  }
+  return info.effective.state === "detected" ? "imageBg.statusAutoDetected" : "imageBg.statusAutoNone";
+}
 
 type ModalPreset = "auto" | ImageBackgroundPreset;
 
 const SWATCH_COLORS = ["#dcdfe4", "#f2f3f5", "#cbd1da", "#eae4d9", "#2b2f36"] as const;
 
 export class ImageBackgroundOverrideModal extends Modal {
+  private detachKeyboardAvoidance?: () => void;
+  private cancelPending?: () => void;
+
   constructor(
     app: App,
     private readonly plugin: RefinedLayoutPlugin,
@@ -22,11 +53,19 @@ export class ImageBackgroundOverrideModal extends Modal {
   }
 
   onOpen(): void {
-    const info = this.plugin.inspectImageBackground(this.img);
-    if (!info) {
+    const initial = this.plugin.inspectImageBackground(this.img, ready => {
+      this.cancelPending = undefined;
+      if (ready.key !== info.key) return;
+      info = ready;
+      updateStatus();
+      updatePreview();
+    });
+    if (!initial) {
       this.close();
       return;
     }
+    let info: ImageInspectionInfo = initial;
+    this.cancelPending = info.cancelPending;
 
     const t = getTranslator(this.plugin.settings.language);
     this.modalEl.addClass("rl-image-bg-modal");
@@ -48,32 +87,23 @@ export class ImageBackgroundOverrideModal extends Modal {
       attr: { src: info.previewSrc, alt: info.label },
     });
 
-    const bgSettings = this.plugin.getImageBackground(info.mode);
-    const statusText = info.override !== null
-      ? t("imageBg.statusOverride")
-      : info.hashHint !== null
-        ? t("imageBg.statusHashHint")
-        : !this.plugin.settings[info.mode].modules.images
-          || !bgSettings.enabled
-          || bgSettings[info.theme].preset === "off"
-          ? t("imageBg.statusDisabled")
-          : info.analysisStatus === "pending"
-            ? t("imageBg.statusPending")
-            : info.analysisStatus === "cors-blocked"
-              ? t(bgSettings.corsFallback.preset === "off" ? "imageBg.statusCorsOff" : "imageBg.statusCors")
-              : info.effective.state === "detected"
-                ? t("imageBg.statusAutoDetected")
-                : t("imageBg.statusAutoNone");
-    previewSection.createDiv({ cls: "rl-image-bg-status", text: statusText });
+    const status = previewSection.createDiv({ cls: "rl-image-bg-status" });
+    const updateStatus = (): void => {
+      const bgSettings = this.plugin.getImageBackground(info.mode);
+      status.setText(t(resolveImageBackgroundStatusKey(info, this.plugin.settings[info.mode].modules.images, bgSettings)));
+    };
+    updateStatus();
 
     const updatePreview = (): void => {
       const effective = selectedPreset === "auto"
         ? resolveEffectiveImageBackground({
             theme: info.theme,
+            isInline: info.isInline,
             moduleEnabled: this.plugin.settings[info.mode].modules.images,
             settings: this.plugin.getImageBackground(info.mode),
             override: null,
             hashHint: info.hashHint,
+            invertEffective: info.invertEffective,
             analysisStatus: info.analysisStatus,
             analysis: info.analysis,
             rawSrc: info.previewSrc,
@@ -87,7 +117,7 @@ export class ImageBackgroundOverrideModal extends Modal {
 
       if (effective.state !== "none" && effective.color) {
         previewImg.style.backgroundColor = effective.color;
-        previewImg.toggleClass("rl-image-bg-preview-padded", effective.state !== "cors");
+        previewImg.toggleClass("rl-image-bg-preview-padded", effective.state !== "cors" && !info.isInline);
       } else {
         previewImg.style.removeProperty("background-color");
         previewImg.removeClass("rl-image-bg-preview-padded");
@@ -202,9 +232,22 @@ export class ImageBackgroundOverrideModal extends Modal {
           }
           this.close();
         }));
+
+    const isMobile = (Obsidian.Platform?.isMobile ?? false)
+      || this.modalEl.ownerDocument.body.classList.contains("is-mobile");
+    this.detachKeyboardAvoidance = attachModalKeyboardAvoidance({
+      mobile: isMobile,
+      modalEl: this.modalEl,
+      scrollEl: this.contentEl,
+      inputs: hexInputEl ? [hexInputEl] : undefined,
+    });
   }
 
   onClose(): void {
+    this.cancelPending?.();
+    this.cancelPending = undefined;
+    this.detachKeyboardAvoidance?.();
+    this.detachKeyboardAvoidance = undefined;
     this.contentEl.empty();
   }
 }

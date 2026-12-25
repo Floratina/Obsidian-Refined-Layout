@@ -22,10 +22,16 @@ const result = await build({
     setup(builder) {
       builder.onResolve({ filter: /^obsidian$/ }, () => ({ path: "obsidian", namespace: "host" }));
       builder.onLoad({ filter: /.*/, namespace: "host" }, () => ({ contents: `
+        export const Platform = { isMobile: false };
         export class Plugin { constructor(app, manifest) { this.app = app; this.manifest = manifest; } }
         export class App {}
         export class Modal {
-          contentEl = { settings: [], empty() { this.settings = []; } };
+          constructor() {
+            const doc = createMockDocument();
+            this.modalEl = makeElement({ tagName: "DIV", cls: "modal" }, doc);
+            this.contentEl = this.modalEl.createDiv({ cls: "modal-content" });
+            doc.body.appendChild(this.modalEl);
+          }
           setTitle(value) { this.title = value; return this; }
           setContent(value) { this.description = value; return this; }
           open() { Modal.current = this; this.onOpen(); }
@@ -62,6 +68,7 @@ const result = await build({
           throw new Error("Unexpected API boundary: " + version);
         }
         export function setIcon(element, iconId) { element.icon = iconId; }
+        export function setTooltip(element, tooltip) { element.tooltip = tooltip; }
         function makeClassList(el) {
           const set = new Set();
           const sync = () => { el._cls = [...set].join(" "); };
@@ -81,11 +88,19 @@ const result = await build({
         }
         export function createMockDocument() {
           const listeners = new Map();
+          const copied = [];
           const doc = {
+            copied,
             listenerCount(type) { return listeners.get(type)?.size ?? 0; },
             defaultView: {
               focused: null,
+              navigator: {
+                clipboard: {
+                  async writeText(text) { copied.push(text); },
+                },
+              },
               setTimeout: globalThis.setTimeout.bind(globalThis),
+              clearTimeout: globalThis.clearTimeout.bind(globalThis),
             },
             addEventListener(type, fn) {
               if (!listeners.has(type)) listeners.set(type, new Set());
@@ -94,6 +109,7 @@ const result = await build({
             removeEventListener(type, fn) { listeners.get(type)?.delete(fn); },
             createElement(tag) { return makeElement({ tagName: tag.toUpperCase() }, doc); },
           };
+          doc.body = makeElement({ tagName: "BODY" }, doc);
           return doc;
         }
         const defaultDoc = createMockDocument();
@@ -118,9 +134,11 @@ const result = await build({
             ownerDocument: doc,
             doc,
             scrollLeft: 0,
+            scrollTop: 0,
             scrollWidth: 0,
             clientWidth: 0,
             settings: [],
+            get isConnected() { return this.parentElement !== null || this === this.ownerDocument?.body; },
             get lastElementChild() { return this.children.at(-1) ?? null; },
             setAttribute(k, v) {
               this.attr[k] = String(v);
@@ -170,6 +188,8 @@ const result = await build({
               this.dispatchEvent({ type: "click", bubbles: true });
             },
             focus() { this.ownerDocument.defaultView.focused = this; },
+            select() { this.selected = true; },
+            setSelectionRange(start, end) { this.selectionStart = start; this.selectionEnd = end; },
             closest(selector) {
               const cls = selector.startsWith(".") ? selector.slice(1) : selector;
               let cursor = this;
@@ -445,7 +465,7 @@ test("home exposes global settings and 10 unified category entries without home 
   const definitions = tab.getSettingDefinitions();
   assert.equal(definitions.length, 2, "Home has only global group and category entries group");
   const all = nativeFields(definitions);
-  for (const name of ["Language", "Manage settings", "Changelog"]) {
+  for (const name of ["Language", "Manage settings", "Manage transparent image backgrounds", "Changelog"]) {
     assert.deepEqual(all.find(({ item }) => item.name === name).pages, [], `${name} stays on home`);
   }
   const pages = getCategoryPages(tab);
@@ -457,21 +477,107 @@ test("home exposes global settings and 10 unified category entries without home 
   }
 });
 
-test("global actions import through the clicked window and reset both views with feedback", async () => {
+test("global actions export via modal, import via paste or JSON file, and reset both views with feedback", async ctx => {
   const { plugin, tab } = fixture();
   const definitions = nativeFields(tab.getSettingDefinitions());
   const setting = new Setting();
-  const settingsDocument = {};
+  const actions = definitions.find(({ item }) => item.name === "Manage settings").item;
+  actions.render(setting);
+  assert.deepEqual(actions.aliases, ["Import settings", "Export settings", "Reset settings"]);
+  const importButton = setting.buttons.find((button) => button.label === "Import settings");
+  const exportButton = setting.buttons.find((button) => button.label === "Export settings");
+  const resetButton = setting.buttons.find((button) => button.label === "Reset settings");
+  assert.equal(resetButton.destructive, true);
+  assert.equal(resetButton.cta, true);
+
+  // 1. Export modal defaults to layout-only JSON, toggles full backup cleanly, and copies the active JSON.
+  plugin.settings.imageBackgroundOverrides["vault:private/diagram.png"] = { preset: "neutral-light-gray", customColor: "#dcdfe4" };
+  plugin.settings.imageBackgroundOverrides["url:https://example.org/secret.png?token=abc"] = { preset: "custom", customColor: "#112233" };
+  exportButton.click();
+  const exportModal = Modal.current;
+  assert.equal(exportModal.title, "Export settings");
+  const exportTextarea = exportModal.contentEl.querySelector("textarea");
+  assert.equal(exportTextarea.readOnly, true);
+  const includeToggleSetting = exportModal.contentEl.settings[0];
+  const exportFooter = exportModal.contentEl.settings[1];
+  assert.equal(includeToggleSetting.toggle.value, false);
+  const { language, schemaVersion, edit, read } = plugin.settings;
+  assert.deepEqual(JSON.parse(exportTextarea.value), { language, schemaVersion, edit, read });
+  assert.equal("imageBackgroundOverrides" in JSON.parse(exportTextarea.value), false);
+  const copyButton = exportFooter.buttons[1];
+  assert.equal(copyButton.label, "Copy to clipboard");
+  assert.equal(copyButton.cta, true);
+  copyButton.click();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(exportModal.modalEl.ownerDocument.copied, [exportTextarea.value]);
+  assert.equal(copyButton.label, "Copied");
+  assert.equal(Notice.messages.at(-1), translatorForLocale("en")("notice.copied"));
+
+  // Toggling full backup includes compacted per-image overrides and resets copy feedback.
+  includeToggleSetting.toggle.change(true);
+  assert.equal(copyButton.label, "Copy to clipboard");
+  const fullExport = JSON.parse(exportTextarea.value);
+  assert.deepEqual(fullExport.imageBackgroundOverrides, {
+    "vault:private/diagram.png": { preset: "neutral-light-gray" },
+    "url:https://example.org/secret.png?token=abc": { preset: "custom", customColor: "#112233" },
+  });
+  copyButton.click();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(exportModal.modalEl.ownerDocument.copied.at(-1), exportTextarea.value);
+  exportFooter.buttons[0].click();
+  assert.equal(exportModal.closed, true);
+  plugin.settings.imageBackgroundOverrides = {};
+
+  // 2. Import modal validates inline on paste and preserves settings on error.
+  const before = structuredClone(plugin.settings);
+  importButton.click();
+  const importModal = Modal.current;
+  assert.equal(importModal.title, "Import settings");
+  const importTextarea = importModal.contentEl.querySelector("textarea");
+  const errorEl = importModal.contentEl.querySelector(".rl-settings-transfer-error");
+  const confirmImport = importModal.contentEl.settings[0].buttons[1];
+  assert.equal(errorEl.hidden, true);
+  const log = ctx.mock.method(console, "error", () => {});
+  confirmImport.click();
+  assert.equal(errorEl.hidden, false);
+  assert.equal(errorEl.textContent, "Import failed: No settings JSON was provided.");
+  assert.notEqual(importModal.closed, true);
+  assert.deepEqual(plugin.settings, before);
+  importTextarea.value = "{bad";
+  importTextarea.dispatchEvent({ type: "input" });
+  assert.equal(errorEl.hidden, true);
+  confirmImport.click();
+  assert.equal(errorEl.hidden, false);
+  assert.equal(errorEl.textContent, "Import failed: The input is not valid JSON.");
+  assert.deepEqual(plugin.settings, before);
+  assert.deepEqual(log.mock.calls.map(call => call.arguments[1]?.code), ["emptyInput", "invalidJson"]);
+  log.mock.restore();
+
+  // Paste valid JSON and import.
+  const pasted = cloneDefaultSettings();
+  pasted.edit.body.lineHeight = 2.15;
+  importTextarea.value = JSON.stringify(pasted, null, 2);
+  importTextarea.dispatchEvent({ type: "input" });
+  confirmImport.click();
+  assert.equal(importModal.closed, true);
+  assert.deepEqual(plugin.settings, pasted);
+  assert.deepEqual(plugin.saved, pasted);
+  assert.equal(tab.updates, 1, "Successful paste import refreshes the settings page");
+
+  // 3. Import modal secondary "Import from JSON file" button supports cancel and valid JSON file import.
+  importButton.click();
+  const fileModal = Modal.current;
+  const origCreateEl = fileModal.contentEl.createEl.bind(fileModal.contentEl);
   let input;
   let pickerOpened = 0;
-  setting.controlEl.createEl = (tag) => {
-    assert.equal(tag, "input");
+  fileModal.contentEl.createEl = (tag, opts) => {
+    if (tag !== "input") return origCreateEl(tag, opts);
     input = Object.assign(new EventTarget(), {
-      ownerDocument: settingsDocument,
+      ownerDocument: fileModal.modalEl.ownerDocument,
       isConnected: true,
       remove() { this.isConnected = false; },
       click() {
-        assert.equal(this.ownerDocument, settingsDocument);
+        assert.equal(this.ownerDocument, fileModal.modalEl.ownerDocument);
         assert.equal(this.isConnected, true);
         assert.equal(this.type, "file");
         assert.equal(this.accept, ".json,application/json");
@@ -480,21 +586,14 @@ test("global actions import through the clicked window and reset both views with
     });
     return input;
   };
-  const actions = definitions.find(({ item }) => item.name === "Manage settings").item;
-  actions.render(setting);
-  assert.deepEqual(actions.aliases, ["Import settings", "Export settings", "Reset settings"]);
-  const importButton = setting.buttons.find((button) => button.label === "Import settings");
-  const resetButton = setting.buttons.find((button) => button.label === "Reset settings");
-  assert.equal(resetButton.destructive, true);
-  assert.equal(resetButton.cta, true);
-  const before = structuredClone(plugin.settings);
-  importButton.click();
+  const fileButton = fileModal.contentEl.querySelector(".rl-settings-transfer-file-btn");
+  fileButton.click();
   input.dispatchEvent(new Event("cancel"));
   assert.equal(input.isConnected, false);
-  assert.deepEqual(plugin.settings, before, "Cancel must preserve the current settings");
-  assert.equal(plugin.saved, undefined);
+  assert.deepEqual(plugin.settings, pasted, "Cancel must preserve the current settings");
+  assert.notEqual(fileModal.closed, true);
 
-  importButton.click();
+  fileButton.click();
   const imported = cloneDefaultSettings();
   imported.language = "zh-CN";
   imported.imageBackgroundOverrides = { "vault:图.png": { preset: "custom", customColor: "#123456" } };
@@ -507,9 +606,10 @@ test("global actions import through the clicked window and reset both views with
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(pickerOpened, 2, "The picker can reopen after cancellation");
   assert.equal(input.isConnected, false);
+  assert.equal(fileModal.closed, true);
   assert.deepEqual(plugin.settings, imported);
   assert.deepEqual(plugin.saved, imported);
-  assert.equal(tab.updates, 1, "Successful import refreshes the settings page");
+  assert.equal(tab.updates, 2, "Successful file import refreshes the settings page");
 
   resetButton.click();
   const t = translatorForLocale(imported.language);
@@ -524,7 +624,7 @@ test("global actions import through the clicked window and reset both views with
   assert.equal(cancel.label, t("actions.cancel"));
   cancel.click();
   assert.deepEqual(plugin.saved, imported, "Cancel must not persist a reset");
-  assert.equal(tab.updates, 1);
+  assert.equal(tab.updates, 2);
   resetButton.click();
   const confirm = Modal.current.contentEl.settings[0].buttons[1];
   assert.equal(confirm.label, t("actions.resetAll"));
@@ -538,7 +638,7 @@ test("global actions import through the clicked window and reset both views with
   assert.deepEqual(plugin.saved.imageBackgroundOverrides, {});
   assert.equal(plugin.saved.language, "zh-CN");
   assert.deepEqual(plugin.saved, defaults);
-  assert.equal(tab.updates, 2);
+  assert.equal(tab.updates, 3);
   assert.equal(Notice.messages.at(-1), translatorForLocale(imported.language)("notice.resetAll"));
 });
 
@@ -555,7 +655,7 @@ test("catalog covers every applicable numeric setting, including all heading lev
     const toggleFields = fields.filter((field) => field.kind === "toggle");
     assert.deepEqual(
       toggleFields.map((field) => field.path.join(".")).sort(),
-      ["embeds.genericEnabled", "embeds.mediaEnabled", "imageBackground.enabled"],
+      ["callout.stripContentIndent", "embeds.genericEnabled", "embeds.lineBreakImagesEnabled", "embeds.mediaEnabled", "imageBackground.enabled", "imageBackground.inlineEnabled"],
       mode,
     );
     const imageBgSlotFields = fields.filter((field) => field.kind === "imageBackgroundSlot");
@@ -719,6 +819,75 @@ test("in-place module toggle updates mounted controls' disabled state and allows
   view.cleanupAll();
 });
 
+test("Callout indent toggles stay in sync across search, mode changes, module switches and section resets", () => {
+  const { plugin, tab } = fixture();
+  const t = translatorForLocale("en");
+  const page = getCategoryPages(tab).find(p => p.id === "callout");
+  const view = renderDeclarativePage(page);
+  const [edit, read] = ["edit", "read"].map(mode => {
+    const group = getModeGroups(page, mode).find(item => item.heading === t("callout.padding"));
+    const index = group.items.findIndex(item => item.aliases.at(-1) === "callout stripContentIndent");
+    assert.equal(group.items[index - 1]?.aliases.at(-1), "callout paddingRightPx");
+    const search = renderField(group.items[index]);
+    const label = getModeLabel(mode);
+    assert.equal(search.name, `${t("callout.stripContentIndent")} (${label})`);
+    const field = view.settingsByAlias.get(`${label}::callout stripContentIndent`);
+    return { field, search };
+  });
+
+  edit.search.toggle.change(true);
+  assert.equal(edit.field.toggle.value, true);
+  assert.equal(plugin.saved.edit.callout.stripContentIndent, true);
+  assert.equal(plugin.saved.read.callout.stripContentIndent, false);
+  view.moduleSetting.toggle.change(false);
+  assert.equal(edit.field.disabled, true);
+  assert.equal(edit.field.toggle.disabled, true);
+  assert.equal(edit.search.toggle.disabled, true);
+  edit.field.toggle.change(false);
+  assert.equal(plugin.settings.edit.callout.stripContentIndent, true, "Disabled controls cannot overwrite the preference");
+
+  view.modeButtons[1].click();
+  assert.equal(read.field.toggle.disabled, false);
+  assert.equal(read.field.toggle.value, false);
+  read.field.toggle.change(true);
+  assert.equal(read.search.toggle.value, true);
+  view.modeButtons[0].click();
+  assert.equal(edit.field.toggle.disabled, true);
+  assert.equal(edit.field.toggle.value, true);
+  view.moduleSetting.toggle.change(true);
+  assert.equal(edit.field.toggle.disabled, false);
+  assert.equal(edit.search.toggle.disabled, false);
+  view.moduleSetting.extraButton.click();
+  assert.equal(edit.field.toggle.value, false);
+  assert.equal(edit.search.toggle.value, false);
+  assert.equal(plugin.saved.edit.callout.stripContentIndent, false);
+  assert.equal(plugin.saved.read.callout.stripContentIndent, true);
+  assert.equal(read.field.toggle.value, true);
+  view.cleanupAll();
+});
+
+test("Callout indent classes follow each mode and are removed from the body on reset", () => {
+  const { plugin } = fixture();
+  const doc = createMockDocument();
+  const variables = new Map();
+  doc.body.style = { setProperty: variables.set.bind(variables), removeProperty: variables.delete.bind(variables) };
+  plugin.applyAndScheduleSave = () => plugin.applyStyles(doc, plugin.currentStyles());
+  const classes = doc.body.classList;
+  plugin.setCalloutStripContentIndent("edit", true);
+  assert.equal(classes.contains("rl-edit-callout-strip-indent"), true);
+  assert.equal(classes.contains("rl-read-callout-strip-indent"), false);
+  plugin.setCalloutStripContentIndent("read", true);
+  plugin.resetSection("edit", "callout", "callouts");
+  assert.equal(classes.contains("rl-edit-callout-strip-indent"), false);
+  assert.equal(classes.contains("rl-read-callout-strip-indent"), true);
+  plugin.setCalloutStripContentIndent("edit", true);
+  plugin.resetAll();
+  for (const mode of ["edit", "read"]) {
+    assert.equal(plugin.getCalloutStripContentIndent(mode), false);
+    assert.equal(classes.contains(`rl-${mode}-callout-strip-indent`), false);
+  }
+});
+
 test("language refresh rebuilds translated search entries, preserves navigation state, and legacy hosts run cleanups", () => {
   const { plugin, tab } = fixture();
   tab.mode = "read";
@@ -840,7 +1009,7 @@ test("rendered numeric controls distinguish CM6 padding from signed margins and 
     check("blockquote.paragraphSpacingEm", mode === "edit" ? 0 : -5);
     if (mode === "read") check("body.paragraphSpacingEm", -5);
     for (const edge of ["Top", "Bottom"]) {
-      check(`image.margin${edge}Px`, -64);
+      check(`image.margin${edge}Px`, mode === "edit" ? 0 : -64);
       check(`callout.table.spacing${edge}Px`, -64);
       check(`blockquote.table.spacing${edge}Px`, -64);
       check(`table.spacing${edge}Px`, mode === "edit" ? 0 : -64);
@@ -859,9 +1028,9 @@ test("rendered numeric controls distinguish CM6 padding from signed margins and 
         check(`blockquote.headings.${level}.${edge}`, mode === "edit" ? 0 : -5);
       }
     }
-    for (const key of ["paragraph", "list", "quote", "code", "image"]) {
+    for (const key of ["paragraph", "list", "quote", "code", "image", "video"]) {
       check(`headingGap.body.${key}Em`, mode === "edit" ? 0 : -5);
-      if (key !== "image") check(`headingGap.blockquote.${key}Px`, mode === "edit" ? 0 : -64);
+      if (key !== "image" && key !== "video") check(`headingGap.blockquote.${key}Px`, mode === "edit" ? 0 : -64);
     }
     if (mode === "edit") {
       for (const context of ["body", "callout", "blockquote"]) check(`headingGap.${context}.emptyLineEm`, 0);
@@ -1163,8 +1332,26 @@ for (const mode of ["edit", "read"]) {
     const [body, switches, imageBgGroup] = groups;
     const aliases = (group) => group.items.map((item) => item.aliases.at(-1));
     assert.deepEqual(aliases(body), ["image maxWidthPct", "image radiusPx", "image marginTopPx", "image marginBottomPx"]);
-    assert.deepEqual(aliases(switches), ["embeds mediaEnabled", "embeds genericEnabled"]);
-    assert.deepEqual(aliases(imageBgGroup), ["imageBackground enabled", "imageBackground dark", "imageBackground light", "imageBackground corsFallback"]);
+    assert.deepEqual(aliases(switches), ["embeds mediaEnabled", "embeds genericEnabled", "embeds lineBreakImagesEnabled"]);
+    assert.deepEqual(aliases(imageBgGroup), ["imageBackground enabled", "imageBackground inlineEnabled", "imageBackground dark", "imageBackground light", "imageBackground corsFallback"]);
+
+    const quotePage = pages.find((p) => p.id === "blockquote");
+    const quoteGroups = getModeGroups(quotePage, mode);
+    const quoteEmbeds = quoteGroups.filter((group) => group.heading === t("blockquote.image"));
+    assert.equal(quoteEmbeds.length, 1);
+    const [quoteCard] = quoteEmbeds;
+    assert.deepEqual(aliases(quoteCard), ["blockquote image maxWidthPct", "blockquote image radiusPx", "blockquote embedMarginTopPx", "blockquote embedMarginBottomPx"]);
+    for (const [index, key, sibling] of [[2, "embedMarginTopPx", "embedMarginBottomPx"], [3, "embedMarginBottomPx", "embedMarginTopPx"]]) {
+      const field = renderField(quoteCard.items[index]);
+      const { min, max, step } = field.text.inputEl;
+      assert.deepEqual({ unit: field.unit, min, max, step }, { unit: "px", min: mode === "edit" ? "0" : "-64", max: "256", step: "0.5" });
+      const unchanged = current.blockquote[sibling];
+      for (const value of mode === "edit" ? [0, 12.5] : [-4, 0, 12.5]) {
+        field.text.change(String(value));
+        assert.equal(current.blockquote[key], value);
+        assert.equal(current.blockquote[sibling], unchanged);
+      }
+    }
 
     const calloutPage = pages.find((p) => p.id === "callout");
     const calloutGroups = getModeGroups(calloutPage, mode);
@@ -1211,29 +1398,44 @@ for (const mode of ["edit", "read"]) {
     };
     for (const media of [true, false]) {
       for (const generic of [true, false]) {
-        current.embeds = { mediaEnabled: media, genericEnabled: generic };
+        current.embeds = { mediaEnabled: media, genericEnabled: generic, lineBreakImagesEnabled: true };
         checkDisabled(body, false);
         checkDisabled(card, false);
+        checkDisabled(quoteCard, false);
         assert.equal(renderField(bodyGap).disabled, !media && !generic);
         assert.equal(renderField(calloutGap).disabled, !media && !generic);
-        assert.equal(renderField(quoteGap).disabled, !media);
+        assert.equal(renderField(quoteGap).disabled, !media && !generic);
       }
     }
     current.modules.images = false;
     checkDisabled(body, true);
     checkDisabled(imageBgGroup, true);
     checkDisabled(card, false);
+    checkDisabled(quoteCard, false);
     for (const item of switches.items) {
       const setting = renderField(item);
       assert.notEqual(setting.disabled, true);
       setting.toggle.change(true);
     }
-    assert.deepEqual(current.embeds, { mediaEnabled: true, genericEnabled: true });
+    assert.deepEqual(current.embeds, { mediaEnabled: true, genericEnabled: true, lineBreakImagesEnabled: true });
+    renderField(switches.items[2]).toggle.change(false);
+    assert.equal(current.embeds.lineBreakImagesEnabled, false);
+    assert.equal(plugin.settings[otherMode].embeds.lineBreakImagesEnabled, true);
+    renderField(switches.items[2]).toggle.change(true);
     current.modules.images = true;
     checkDisabled(imageBgGroup, false);
 
+    // Image background inline toggle defaults to false, updates current mode only, and disables when master is off.
+    const inlineItem = imageBgGroup.items[1];
+    const inlineSetting = renderField(inlineItem);
+    assert.equal(inlineSetting.toggle.value, false);
+    assert.equal(inlineSetting.disabled, false);
+    inlineSetting.toggle.change(true);
+    assert.equal(current.imageBackground.inlineEnabled, true);
+    assert.equal(plugin.settings[otherMode].imageBackground.inlineEnabled, false);
+
     // Image background preset dropdown switches in-place without calling update().
-    const darkItem = imageBgGroup.items[1];
+    const darkItem = imageBgGroup.items[2];
     const darkSetting = renderField(darkItem);
     assert.equal(darkSetting.colorPicker, undefined, "Preset neutral-light-gray hides color picker");
     darkSetting.dropdown.change("custom");
@@ -1250,27 +1452,38 @@ for (const mode of ["edit", "read"]) {
     renderField(imageBgGroup.items[0]).toggle.change(false);
     assert.equal(current.imageBackground.enabled, false);
     assert.equal(renderField(imageBgGroup.items[0]).disabled, false);
+    assert.equal(renderField(inlineItem).disabled, true);
     assert.equal(renderField(darkItem).disabled, true);
     current.modules.callouts = false;
     checkDisabled(card, true);
     checkDisabled(body, false);
     current.modules.callouts = true;
+    current.modules.blockquotes = false;
+    checkDisabled(quoteCard, true);
+    checkDisabled(body, false);
+    current.modules.blockquotes = true;
 
     const defaults = cloneDefaultSettings();
     current.image = { maxWidthPct: 63, radiusPx: 0, marginTopPx: 9, marginBottomPx: 15 };
     current.embeds.mediaEnabled = false;
+    current.embeds.lineBreakImagesEnabled = false;
     current.body.lineHeight = 2.1;
     current.callout.image = { maxWidthPct: 74, radiusPx: 12 };
     current.callout.mermaid = { portraitMaxWidthPct: 70, portraitAspectRatio: 1.2, landscapeMinWidthPx: 600, marginTopPx: 20, marginBottomPx: 18, lastEndPx: 2 };
+    current.blockquote.image = { maxWidthPct: 72, radiusPx: 14 };
+    current.blockquote.embedMarginTopPx = 11;
+    current.blockquote.embedMarginBottomPx = 13;
     plugin.settings[otherMode].callout.embedMarginTopPx = 31;
     plugin.settings[otherMode].callout.embedMarginBottomPx = -4;
     const otherBefore = structuredClone(plugin.settings[otherMode]);
     const calloutBefore = structuredClone(current.callout);
+    const quoteBefore = structuredClone(current.blockquote);
     renderField(getModuleRow(page)).extraButton.click();
     assert.deepEqual(current.image, defaults[mode].image);
     assert.deepEqual(current.embeds, defaults[mode].embeds);
     assert.deepEqual(current.imageBackground, defaults[mode].imageBackground);
     assert.deepEqual(current.callout, calloutBefore);
+    assert.deepEqual(current.blockquote, quoteBefore);
     assert.equal(current.body.lineHeight, 2.1);
     renderField(getModuleRow(calloutPage)).extraButton.click();
     assert.deepEqual(current.callout.image, defaults[mode].callout.image);
@@ -1279,6 +1492,159 @@ for (const mode of ["edit", "read"]) {
     assert.equal(current.callout.embedMarginBottomPx, defaults[mode].callout.embedMarginBottomPx);
     assert.equal(current.callout.lastEmbedEndPx, defaults[mode].callout.lastEmbedEndPx);
     assert.equal(current.callout.lastTableEndPx, defaults[mode].callout.lastTableEndPx);
+    renderField(getModuleRow(quotePage)).extraButton.click();
+    assert.deepEqual(current.blockquote.image, defaults[mode].blockquote.image);
+    assert.equal(current.blockquote.embedMarginTopPx, defaults[mode].blockquote.embedMarginTopPx);
+    assert.equal(current.blockquote.embedMarginBottomPx, defaults[mode].blockquote.embedMarginBottomPx);
     assert.deepEqual(plugin.settings[otherMode], otherBefore);
   });
 }
+
+test("per-image background manager modal displays stats, filters, checks missing vault files, cleans safely, and paginates", () => {
+  Notice.messages.length = 0;
+  const vaultFiles = new Set(["assets/existing.png"]);
+  const app = {
+    vault: {
+      getFileByPath: (path) => (vaultFiles.has(path) ? { path } : null),
+    },
+  };
+  const plugin = new LayoutPlugin(app, { id: "refined-layout" });
+  plugin.settings.language = "en";
+  plugin.applyAndScheduleSave = () => { plugin.saved = structuredClone(plugin.settings); };
+  plugin.settings.imageBackgroundOverrides = {
+    "vault:assets/existing.png": { preset: "neutral-light-gray", customColor: "#dcdfe4" },
+    "vault:assets/missing-1.png": { preset: "custom", customColor: "#112233" },
+    "vault:assets/missing-2.png": { preset: "off", customColor: "#dcdfe4" },
+    "url:https://example.org/chart.svg": { preset: "custom", customColor: "#445566" },
+    "data:64:0123456789abcdef": { preset: "neutral-light-gray", customColor: "#dcdfe4" },
+    "vault-link:unresolved.png": { preset: "off", customColor: "#dcdfe4" },
+  };
+  const tab = new RefinedLayoutSettingTab(app, plugin);
+
+  // Home row shows aligned description and opens the manager modal.
+  const all = nativeFields(tab.getSettingDefinitions());
+  const homeItem = all.find(({ item }) => item.name === "Manage transparent image backgrounds").item;
+  const homeSetting = new Setting();
+  homeItem.render(homeSetting);
+  assert.match(homeSetting.desc, /Follow automatic detection/);
+
+  // Embedded content -> Transparent image background also exposes the contextual shortcut cleanly.
+  const imagePage = getCategoryPages(tab).find((p) => p.id === "image");
+  const shortcutGroups = imagePage.items.filter((group) => group.cls?.includes("rl-settings-overrides-shortcut"));
+  assert.equal(shortcutGroups.length, 2, "Shortcut appears under both edit and read Transparent image background tabs");
+  const shortcutSetting = new Setting();
+  shortcutGroups[0].items[0].render(shortcutSetting);
+  assert.equal(shortcutSetting.desc, homeSetting.desc);
+
+  // Open the manager modal.
+  homeSetting.buttons[0].click();
+  const modal = Modal.current;
+  assert.equal(modal.title, "Manage transparent image backgrounds");
+  assert.equal(modal.contentEl.querySelector(".rl-image-overrides-summary-total").textContent, "6 saved");
+  assert.equal(modal.contentEl.querySelectorAll(".rl-image-overrides-row").length, 6);
+  const checkBtn = modal.contentEl.querySelector(".rl-image-overrides-check-btn");
+  assert.equal(checkBtn.tooltip, "Check whether recorded local image files still exist in this vault (does not check external web images).");
+
+  // Filter via Nemophila Tabs (with count badges) and test source-scoped clear.
+  const tabByLabel = (label) => modal.contentEl.querySelectorAll(".rl-tabs__trigger")
+    .find((btn) => btn.querySelector(".rl-label")?.textContent === label);
+  const urlTab = tabByLabel("External URL");
+  assert.equal(urlTab.querySelector(".rl-tabs__badge").textContent, "1");
+  urlTab.click();
+  assert.equal(modal.contentEl.querySelectorAll(".rl-image-overrides-row").length, 1);
+  assert.equal(modal.contentEl.querySelector(".rl-image-overrides-label").textContent, "https://example.org/chart.svg");
+
+  const clearUrlBtn = modal.contentEl.querySelector(".rl-image-overrides-clear-source-btn");
+  assert.match(clearUrlBtn.textContent, /^Clear External URL/);
+  clearUrlBtn.click();
+  const confirmUrlModal = Modal.current;
+  confirmUrlModal.contentEl.settings[0].buttons[1].click();
+  assert.equal(plugin.getImageBackgroundOverridesStats().bySource.url, 0);
+  assert.equal(plugin.getImageBackgroundOverridesStats().total, 5);
+  assert.equal(modal.contentEl.querySelector(".rl-image-overrides-summary-total").textContent, "5 saved");
+
+  // Run offline missing vault file check -> finds 2 missing files and switches to Missing tab with danger badge.
+  modal.contentEl.querySelector(".rl-image-overrides-check-btn").click();
+  assert.equal(tabByLabel("Missing").querySelector(".rl-tabs__badge").textContent, "2");
+  assert.equal(modal.contentEl.querySelectorAll(".rl-image-overrides-row").length, 2);
+  assert.equal(modal.contentEl.querySelectorAll(".rl-image-overrides-badge-missing").length, 2);
+
+  // Simulate one file finishing sync right before clicking clean -> skippedExisting preserves it!
+  vaultFiles.add("assets/missing-2.png");
+  modal.contentEl.querySelector(".rl-image-overrides-clean-btn").click();
+  assert.equal("vault:assets/missing-1.png" in plugin.settings.imageBackgroundOverrides, false);
+  assert.equal("vault:assets/missing-2.png" in plugin.settings.imageBackgroundOverrides, true);
+  assert.match(Notice.messages.at(-1), /Removed 1 missing record\(s\); kept 1 file\(s\)/);
+  assert.equal(modal.contentEl.querySelector(".rl-image-overrides-banner").classList.contains("is-ok"), true);
+
+  // If a new vault record arrives via external sync after an all-ok check, clear the stale banner.
+  plugin.settings.imageBackgroundOverrides["vault:assets/synced-missing.png"] = { preset: "custom", customColor: "#abcdef" };
+  plugin.notifySettingsChange();
+  assert.equal(modal.contentEl.querySelector(".rl-image-overrides-banner"), null, "New vault key invalidates stale check banner");
+  plugin.removeImageBackgroundOverrides(["vault:assets/synced-missing.png"]);
+
+  // Single-row remove button deletes one item and keeps layout settings intact.
+  plugin.settings.edit.body.lineHeight = 1.91;
+  const firstRemove = modal.contentEl.querySelector(".rl-image-overrides-remove-btn");
+  firstRemove.click();
+  assert.equal(plugin.getImageBackgroundOverridesStats().total, 3);
+  assert.equal(plugin.settings.edit.body.lineHeight, 1.91);
+
+  // Clear all snapshots keys at confirmation time so a record synced during confirmation is preserved.
+  const clearAllBtn = modal.contentEl.querySelector(".rl-image-overrides-clear-all-btn");
+  clearAllBtn.click();
+  const confirmAllModal = Modal.current;
+  plugin.settings.imageBackgroundOverrides["url:https://synced.example.org/new.png"] = { preset: "custom", customColor: "#654321" };
+  confirmAllModal.contentEl.settings[0].buttons[1].click();
+  assert.equal(plugin.getImageBackgroundOverridesStats().total, 1, "Record synced during clear confirmation survives");
+  assert.equal("url:https://synced.example.org/new.png" in plugin.settings.imageBackgroundOverrides, true);
+  plugin.clearImageBackgroundOverrides();
+  assert.equal(plugin.getImageBackgroundOverridesStats().total, 0);
+  assert.equal(plugin.settings.edit.body.lineHeight, 1.91);
+  assert.equal(modal.contentEl.querySelector(".rl-image-overrides-banner"), null, "Empty vault state clears stale check banner");
+  assert.equal(modal.contentEl.querySelector(".rl-image-overrides-check-btn").disabled, true);
+  assert.match(modal.contentEl.querySelector(".rl-image-overrides-empty").textContent, /No custom per-image backgrounds saved yet/);
+
+  // Pagination renders PAGE_SIZE rows first, preserves scrollTop on Show more, and resets scrollTop on tab change.
+  for (let i = 0; i < 95; i++) {
+    plugin.settings.imageBackgroundOverrides[`vault:batch/img-${String(i).padStart(3, "0")}.png`] = {
+      preset: "neutral-light-gray", customColor: "#dcdfe4",
+    };
+  }
+  plugin.notifySettingsChange();
+  assert.equal(modal.contentEl.querySelectorAll(".rl-image-overrides-row").length, 80);
+  modal.contentEl.querySelector(".rl-image-overrides-list").scrollTop = 240;
+  const moreBtn = modal.contentEl.querySelector(".rl-image-overrides-more-btn");
+  assert.match(moreBtn.textContent, /15 remaining/);
+  moreBtn.click();
+  assert.equal(modal.contentEl.querySelectorAll(".rl-image-overrides-row").length, 95);
+  assert.equal(modal.contentEl.querySelector(".rl-image-overrides-list").scrollTop, 240, "Show more preserves scroll position");
+  assert.equal(modal.contentEl.querySelector(".rl-image-overrides-more-btn"), null);
+  tabByLabel("Vault").click();
+  assert.equal(modal.contentEl.querySelector(".rl-image-overrides-list").scrollTop, 0, "Filter change resets scroll position");
+
+  modal.close();
+});
+
+test("open category page controls stay synchronized when external settings reload", async () => {
+  const plugin = new LayoutPlugin({}, { id: "refined-layout" });
+  plugin.settings.language = "en";
+  plugin.applyAndScheduleSave = () => {};
+  const external = cloneDefaultSettings();
+  external.language = "en";
+  external.edit.body.lineHeight = 2.05;
+  external.edit.modules.body = false;
+  plugin.loadData = async () => external;
+  const tab = new RefinedLayoutSettingTab({}, plugin);
+  const bodyPage = getCategoryPages(tab).find((p) => p.id === "body");
+  const view = renderDeclarativePage(bodyPage);
+  const lineHeightSetting = view.settingsByAlias.get("Editing view::body lineHeight");
+  assert.equal(lineHeightSetting.text.value, String(cloneDefaultSettings().edit.body.lineHeight));
+  assert.equal(view.moduleSetting.toggle.value, true);
+
+  await plugin.onExternalSettingsChange();
+  assert.equal(lineHeightSetting.text.value, "2.05");
+  assert.equal(view.moduleSetting.toggle.value, false);
+  assert.equal(lineHeightSetting.disabled, true);
+  view.cleanupAll();
+});

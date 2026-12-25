@@ -1,5 +1,6 @@
 import { App, Menu } from "obsidian";
 import { getTranslator } from "./i18n";
+import { noteImageMode } from "./image-background";
 import { ImageBackgroundOverrideModal } from "./image-background-modal";
 import type RefinedLayoutPlugin from "./main";
 
@@ -43,9 +44,9 @@ export class ImageContextMenu {
     const img = target.closest("img")
       ?? target.closest(".image-embed, .image-wrapper")?.querySelector<HTMLImageElement>("img[src]")
       ?? null;
-    if (!this.plugin.isEligibleNoteImage(img)) return;
-    const mode = img.closest(".markdown-source-view.mod-cm6") ? "edit" : "read";
-    if (!this.plugin.settings[mode].modules.images) return;
+    if (!img) return;
+    const mode = noteImageMode(img);
+    if (!mode || !this.plugin.settings[mode].modules.images) return;
     if (typeof Menu.forEvent !== "function") return;
 
     const menu = Menu.forEvent(evt);
@@ -60,6 +61,20 @@ export class ImageContextMenu {
         .setIcon("palette")
         .onClick(() => {
           new ImageBackgroundOverrideModal(this.app, this.plugin, img).open();
+        });
+    });
+    if (!this.plugin.isInlineNoteImage(img)) return;
+    const bg = this.plugin.getImageBackground(mode);
+    menu.addItem((item) => {
+      item
+        .setSection("refined-layout")
+        .setTitle(t("imageBg.inlineEnabled"))
+        .setChecked(bg.enabled && bg.inlineEnabled)
+        .setDisabled(!bg.enabled)
+        .onClick(() => {
+          const current = this.plugin.getImageBackground(mode);
+          if (!current.enabled) return;
+          this.plugin.setImageBackgroundInlineEnabled(mode, !current.inlineEnabled);
         });
     });
   };

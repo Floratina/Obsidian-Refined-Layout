@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   release:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
       id-token: write
@@ -53,7 +53,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Install Chromium for browser tests
+        timeout-minutes: 5
+        run: npx --no-install playwright-core install --with-deps --no-shell --no-progress chromium
+
       - name: Check and build without local deployment
+        timeout-minutes: 5
+        env:
+          PLAYWRIGHT_CHANNEL: chromium
         run: npm run check
 
       - name: Stage release assets

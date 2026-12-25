@@ -77,6 +77,51 @@ function inlineControls(doc, kind) {
   ]));
 }
 
+class EmbedWidget extends WidgetType {
+  constructor(className, child) { super(); this.className = className; this.child = child; }
+  toDOM() {
+    const element = document.createElement("div");
+    element.className = this.className;
+    if (element.classList.contains("webview-frame")) element.dataset.rlVideoEmbed = "";
+    else element.style.height = "105px";
+    if (element.classList.contains("image-embed")) {
+      const image = element.appendChild(document.createElement("img"));
+      image.width = 240;
+      image.height = 105;
+      image.alt = "photo";
+    }
+    if (this.child) element.appendChild(this.child());
+    return element;
+  }
+}
+
+async function openEmbed(kind, { enabled = true, height = "0.12em", headingHeight = "0.3em", child } = {}) {
+  const image = kind === "image";
+  const video = kind === "video";
+  const note = kind === "note";
+  const prefix = image ? "# Heading\n\n" : "before\n\n";
+  const source = image ? "![photo](https://example.org/long-image-name.png)" : video ? "![](https://youtu.be/12345678901)"
+    : note ? "![[note]]" : "<div>\n<iframe></iframe>\n</div>";
+  const doc = `${prefix}${source}\n\nordinary text\nlast`;
+  const from = prefix.length, to = from + source.length;
+  const widget = new EmbedWidget(image ? "image-embed" : video ? "external-embed webview-frame"
+    : note ? "internal-embed markdown-embed" : "cm-html-embed cm-embed-block", child);
+  const embed = Decoration.set([video ? Decoration.widget({ widget, block: true, side: 1 }).range(to)
+    : Decoration.replace({ widget, block: !image }).range(from, to)]);
+  const extensions = [EditorView.decorations.of(embed), EditorView.editorAttributes.of({
+    style: `--rl-edit-image-margin-top-px: 5px; --rl-edit-image-margin-bottom-px: 10px; --rl-edit-image-max-width-pct: 75%; --rl-edit-heading-gap-body-empty-line-em: ${headingHeight}`,
+  })];
+  if (!video) extensions.push(EditorView.atomicRanges.of(() => embed));
+  if (image) extensions.push(EditorView.decorations.of(Decoration.set([
+    Decoration.line({ class: "HyperMD-header HyperMD-header-1" }).range(0),
+    Decoration.line({ attributes: { "data-rl-standalone-image": "", style: "padding-top: 5px; padding-bottom: 10px" } }).range(from),
+  ])));
+  await open({ doc, enabled, height, anchor: to, extensions,
+    classes: "refined-layout-enabled rl-edit-body rl-edit-images rl-edit-media rl-edit-heading-gaps" });
+  view.dispatch({ selection: EditorSelection.create([EditorSelection.cursor(to, -1, undefined, 72)]) });
+  return { from, to };
+}
+
 async function run() {
   document.querySelector("#run").disabled = true;
   const results = [];
@@ -193,6 +238,83 @@ async function run() {
       equal(moveAcrossBlankLines(view, true), false, "unsafe inline widget stays excluded");
     });
   }
+  for (const height of ["0.53em", "0.45em", "0.12em"]) {
+    await check(`long image replacement stops on the next blank (${height})`, async () => {
+      const { from, to } = await openEmbed("image", { height });
+      equal(view.visibleRanges.some(range => range.from <= from && range.to >= to), false, "source hidden by replacement");
+      equal(await trace("ArrowDown", 2), [3, 4, 5], "image, blank, text");
+      equal(view.state.selection.main.goalColumn, 72, "horizontal goal through the blank");
+    });
+  }
+  await check("native upward overshoot from image end is corrected without losing the Shift anchor", async () => {
+    const headingHeight = "0.12em";
+    await openEmbed("image", { enabled: false, headingHeight });
+    equal(await trace("ArrowUp", 1), [3, 1], "native baseline skips the heading blank");
+    const { from, to } = await openEmbed("image", { headingHeight });
+    const start = view.state.selection;
+    equal(await trace("ArrowUp", 1), [3, 2], "corrected upward movement");
+    view.dispatch({ selection: start });
+    await press("ArrowUp", true);
+    const selection = view.state.selection.main;
+    equal([selection.anchor, selection.head, selection.goalColumn], [to, from - 1, 72], "extend from image end to blank");
+  });
+  await check("image end moves up through a 4.8px heading blank", async () => {
+    const { from } = await openEmbed("image");
+    const height = view.lineBlockAt(from - 1).height;
+    equal(Math.round(height * 10), 48, "measured 0.3em blank in tenths of a pixel");
+    equal(await trace("ArrowUp", 2), [3, 2, 1], "image, heading blank, heading");
+  });
+  await check("direct video padding stays in the CM6 height map through the following paragraph", async () => {
+    const { to } = await openEmbed("video");
+    const widget = view.contentDOM.querySelector(":scope > .webview-frame[data-rl-video-embed]");
+    const style = window.getComputedStyle(widget);
+    equal([style.boxSizing, style.paddingTop, style.paddingBottom, style.marginTop, style.marginBottom],
+      ["content-box", "5px", "10px", "0px", "0px"], "measured widget spacing");
+    const blank = widget.nextElementSibling;
+    for (const [element, pos] of [[blank, to + 1], [blank.nextElementSibling, to + 2]]) {
+      const drift = element.getBoundingClientRect().top - view.documentTop - view.lineBlockAt(pos).top;
+      if (Math.abs(drift) > 1) throw new Error(`CM6 height map off by ${drift}px at ${pos}`);
+    }
+    equal(await trace("ArrowDown", 3), [3, 4, 5, 6], "video, blank, first and second text rows");
+  });
+  for (const forward of [true, false]) {
+    await check(`multiline HTML reaches its outer blank (${forward ? "down" : "up"})`, async () => {
+      const { from, to } = await openEmbed("html");
+      const anchor = forward ? from : to;
+      view.dispatch({ selection: { anchor } });
+      await press(forward ? "ArrowDown" : "ArrowUp");
+      equal(view.state.selection.main.head, forward ? to + 1 : from - 1, "outer blank");
+      equal(moveAcrossBlankLines(view, !forward), false, "host owns entry into the replacement");
+      await press(forward ? "ArrowUp" : "ArrowDown");
+      const head = view.state.selection.main.head;
+      if (head > from && head < to) throw new Error("entered hidden HTML source");
+    });
+  }
+  await check("outer note navigates past a rendered note with callouts and task checkboxes", async () => {
+    const { to } = await openEmbed("note", { child: () => {
+      const callout = document.createElement("div");
+      callout.className = "callout";
+      callout.appendChild(document.createElement("input")).type = "checkbox";
+      return callout;
+    } });
+    equal(moveAcrossBlankLines(view, true), true, "outer note owns navigation");
+    equal(view.state.selection.main.head, to + 1, "blank below the preview");
+  });
+  await check("nested editors and interactive HTML keep their arrow keys", async () => {
+    for (const [kind, tag, className] of [["note", "div", "cm-editor"], ["html", "input"], ["html", "textarea"],
+      ["html", "select"], ["html", "div", "callout"], ["html", "div", "cm-callout"], ["html", "div", "cm-table-widget"],
+      ["html", "div", "mermaid"], ["html", "div", "block-language-dataviewjs"], ["html", "div", "block-language-dataview"],
+      ["html", "table", "dataview"], ["html", "ul", "dataview"], ["html", "div"]]) {
+      const { to } = await openEmbed(kind, { child: () => {
+        const element = document.createElement(tag);
+        if (className) element.className = className;
+        else if (tag === "div") element.contentEditable = "true";
+        return element;
+      } });
+      equal(moveAcrossBlankLines(view, true), false, `defer to ${className ?? tag}`);
+      equal(view.state.selection.main.head, to, "unchanged outer selection");
+    }
+  });
   await check("single blank between text lines", async () => {
     await open({ doc: "alpha\n\nomega" });
     equal(await trace("ArrowDown", 2), [1, 2, 3], "line sequence");
@@ -272,7 +394,8 @@ async function run() {
     });
   }
   await check("excluded host contexts do not intercept navigation", async () => {
-    for (const className of ["canvas-node", "mermaid", "block-language-dataviewjs", "markdown-embed", "callout", "cm-callout", "cm-table-widget"]) {
+    for (const className of ["canvas-node", "mermaid", "block-language-dataviewjs", "block-language-dataview",
+      "dataview-container", "dataview-error-box", "markdown-embed", "markdown-embed-content", "callout", "cm-callout", "cm-table-widget"]) {
       await open();
       mount.classList.add(className);
       try { equal(moveAcrossBlankLines(view, true), false, `excluded ${className}`); }

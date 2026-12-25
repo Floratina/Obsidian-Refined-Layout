@@ -7,19 +7,72 @@ const bundle = await build({
   entryPoints: [fileURLToPath(new URL("../../src/settings.ts", import.meta.url))],
   bundle: true, platform: "node", format: "esm", write: false,
 });
-const { DEFAULT_SETTINGS, getNumberOptions, mergeSettings, parseSettingsJson, SettingsImportError } =
+const { DEFAULT_SETTINGS, collectActiveCssVariables, getNumberOptions, mergeSettings, parseSettingsJson,
+  parseSettingsImportJson, compactImageBackgroundOverrides, SettingsImportError } =
   await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString("base64")}`);
 
 const importSettings = value => parseSettingsJson(JSON.stringify(value));
 const modes = ["edit", "read"];
 
+test("imports distinguish an omitted override map from an explicit empty backup in every schema", () => {
+  for (const schemaVersion of [1, 2, 3]) {
+    const layout = parseSettingsImportJson(`\uFEFF ${JSON.stringify({ schemaVersion })}`);
+    const empty = parseSettingsImportJson(JSON.stringify({ schemaVersion, imageBackgroundOverrides: {} }));
+    assert.equal(layout.hasImageBackgroundOverrides, false);
+    assert.equal(empty.hasImageBackgroundOverrides, true);
+    assert.deepEqual(empty.settings.imageBackgroundOverrides, {});
+    assert.equal(layout.settings.schemaVersion, 3);
+  }
+  for (const imageBackgroundOverrides of [null, [], "", "bad", 0, 42, false, true]) {
+    const json = JSON.stringify({ schemaVersion: 3, imageBackgroundOverrides });
+    for (const parse of [parseSettingsImportJson, parseSettingsJson]) {
+      assert.throws(() => parse(json), error => error instanceof SettingsImportError
+        && error.code === "invalidImageBackgroundOverrides");
+    }
+  }
+});
+
+test("compact backups preserve explicit off, remembered colors and arbitrary own keys across a round trip", () => {
+  const records = {
+    "vault:gray": { preset: "neutral-light-gray", customColor: "#dcdfe4" },
+    "vault:custom": { preset: "custom", customColor: "#dcdfe4" },
+    "vault:off": { preset: "off", customColor: "#dcdfe4" },
+    "url:https://example.org/a": { preset: "neutral-light-gray", customColor: "#abcdef" },
+    "data:42:abcd": { preset: "off", customColor: "#123456" },
+    ["__proto__"]: { preset: "custom", customColor: "#998877" },
+  };
+  const snapshot = structuredClone(records);
+  const compact = compactImageBackgroundOverrides(records);
+  assert.deepEqual(compact, {
+    ...snapshot, "vault:gray": { preset: "neutral-light-gray" },
+    "vault:custom": { preset: "custom" }, "vault:off": { preset: "off" },
+  });
+  assert.deepEqual(records, snapshot);
+  const restored = parseSettingsImportJson(JSON.stringify({ schemaVersion: 3, imageBackgroundOverrides: compact }));
+  assert.equal(restored.hasImageBackgroundOverrides, true);
+  assert.deepEqual(restored.settings.imageBackgroundOverrides, snapshot);
+});
+
+test("migration updates legacy layout independently of the original records and input", () => {
+  const input = { schemaVersion: 2, edit: { body: { listStartEm: 0.4, listEndEm: 0.6 } },
+    imageBackgroundOverrides: { "vault:a": { preset: "custom", customColor: "#FCA" } } };
+  const before = structuredClone(input);
+  const result = mergeSettings(input);
+  assert.equal(result.edit.body.listBlockStartEm, 0.4);
+  assert.equal(result.edit.body.listItemEndEm, 0.6);
+  assert.deepEqual(result.imageBackgroundOverrides["vault:a"], { preset: "custom", customColor: "#ffccaa" });
+  result.imageBackgroundOverrides["vault:a"].customColor = "#222222";
+  assert.deepEqual(input, before);
+});
+
 test("margin bounds survive load and import while editor-only padding stays nonnegative", () => {
   const saved = structuredClone(DEFAULT_SETTINGS);
   for (const mode of modes) {
-    const paths = ["headingDecoration.marginRightPx", "image.marginTopPx", "image.marginBottomPx",
+    const paths = ["headingDecoration.marginRightPx",
       "callout.paragraphSpacingEm", "callout.table.spacingTopPx", "callout.table.spacingBottomPx",
       "blockquote.table.spacingTopPx", "blockquote.table.spacingBottomPx"];
-    if (mode === "read") paths.push("body.paragraphSpacingEm", "blockquote.paragraphSpacingEm", "table.spacingTopPx", "table.spacingBottomPx");
+    if (mode === "read") paths.push("body.paragraphSpacingEm", "blockquote.paragraphSpacingEm", "table.spacingTopPx", "table.spacingBottomPx",
+      "image.marginTopPx", "image.marginBottomPx", "headingGap.body.videoEm");
     for (const name of paths) {
       const path = name.split(".");
       const min = name.endsWith("Em") ? -5 : -64;
@@ -29,11 +82,41 @@ test("margin bounds survive load and import while editor-only padding stays nonn
       section[key] = key === "marginRightPx" ? -1 : min;
     }
   }
-  for (const name of ["table.spacingTopPx", "table.spacingBottomPx", "blockquote.paragraphSpacingEm"]) {
+  for (const name of ["table.spacingTopPx", "table.spacingBottomPx", "blockquote.paragraphSpacingEm",
+    "image.marginTopPx", "image.marginBottomPx", "headingGap.body.videoEm"]) {
     assert.equal(getNumberOptions("edit", name.split(".")).min, 0, name);
   }
   assert.deepEqual(mergeSettings(saved), saved);
   assert.deepEqual(importSettings(saved), saved);
+});
+
+test("quote sizes and signed reading gaps reach separate CSS variables after validation", () => {
+  for (const edge of ["embedMarginTopPx", "embedMarginBottomPx"]) {
+    assert.equal(getNumberOptions("edit", ["blockquote", edge]).min, 0);
+    assert.equal(getNumberOptions("read", ["blockquote", edge]).min, -64);
+  }
+  const saved = importSettings({ schemaVersion: 3,
+    edit: { blockquote: { image: { maxWidthPct: 10, radiusPx: 0 }, embedMarginTopPx: -1, embedMarginBottomPx: 4.5 },
+      embeds: { lineBreakImagesEnabled: false } },
+    read: { blockquote: { image: { maxWidthPct: 100, radiusPx: 12 }, embedMarginTopPx: -64, embedMarginBottomPx: -6.5 },
+      embeds: { lineBreakImagesEnabled: "false" } },
+  });
+  const variables = collectActiveCssVariables(saved);
+  for (const [mode, expected] of [["edit", ["10%", "0px", "0px", "4.5px"]], ["read", ["100%", "12px", "-64px", "-6.5px"]]]) {
+    const suffixes = ["image-max-width-pct", "image-radius-px", "embed-margin-top-px", "embed-margin-bottom-px"];
+    assert.deepEqual(suffixes.map(key => variables.get(`--rl-${mode}-blockquote-${key}`)), expected);
+  }
+  assert.equal(saved.edit.embeds.lineBreakImagesEnabled, false);
+  assert.equal(saved.read.embeds.lineBreakImagesEnabled, true);
+  assert.deepEqual(importSettings(saved), saved);
+  for (const mode of modes) {
+    const config = mergeSettings({ schemaVersion: 3, [mode]: { blockquote: {
+      image: { maxWidthPct: 101, radiusPx: -1 }, embedMarginTopPx: -65, embedMarginBottomPx: -65,
+    } } });
+    assert.deepEqual(config[mode].blockquote.image, { maxWidthPct: 85, radiusPx: 8 });
+    assert.equal(config[mode].blockquote.embedMarginTopPx, 0);
+    assert.equal(config[mode].blockquote.embedMarginBottomPx, 0);
+  }
 });
 
 test("exported settings round-trip without changing mode-specific values", () => {
@@ -51,8 +134,32 @@ test("exported settings round-trip without changing mode-specific values", () =>
   assert.deepEqual(importSettings(saved), saved);
 });
 
-test("invalid JSON, roots and unsupported schemas fail with distinct import errors", () => {
-  for (const [source, code] of [["{", "invalidJson"], ["null", "invalidRoot"], ["[]", "invalidRoot"],
+test("Callout indent removal is opt-in per mode and round-trips without adding CSS variables", () => {
+  const variables = collectActiveCssVariables(DEFAULT_SETTINGS);
+  for (const mode of modes) {
+    assert.equal(DEFAULT_SETTINGS[mode].callout.stripContentIndent, false);
+    assert.equal(variables.has(`--rl-${mode}-callout-strip-content-indent`), false);
+    const saved = structuredClone(DEFAULT_SETTINGS);
+    saved[mode].callout.stripContentIndent = true;
+    const loaded = mergeSettings(saved);
+    assert.equal(loaded[mode].callout.stripContentIndent, true);
+    assert.equal(loaded[mode === "edit" ? "read" : "edit"].callout.stripContentIndent, false);
+    const imported = importSettings(loaded);
+    assert.deepEqual(imported, saved);
+    assert.deepEqual(collectActiveCssVariables(imported), variables);
+  }
+});
+
+test("a UTF-8 BOM and surrounding whitespace preserve the imported settings", () => {
+  const saved = structuredClone(DEFAULT_SETTINGS);
+  saved.language = "ja";
+  saved.read.image.maxWidthPct = 73;
+  assert.deepEqual(parseSettingsJson(`\uFEFF \r\n${JSON.stringify(saved)}\t `), saved);
+});
+
+test("empty input, invalid JSON, roots and unsupported schemas fail with distinct import errors", () => {
+  for (const [source, code] of [["", "emptyInput"], [" \t\r\n", "emptyInput"], ["\uFEFF", "emptyInput"],
+    ["{", "invalidJson"], ["null", "invalidRoot"], ["[]", "invalidRoot"],
     ["42", "invalidRoot"], ["{}", "unsupportedVersion"], ['{"schemaVersion":4}', "unsupportedVersion"]]) {
     assert.throws(() => parseSettingsJson(source), error => error instanceof SettingsImportError
       && error.code === code && (code !== "invalidJson" || error.originalError instanceof SyntaxError), source);
@@ -92,6 +199,29 @@ test("fresh install keeps independent Callout Mermaid defaults without overwriti
 });
 
 for (const [action, load] of [["load", mergeSettings], ["import", importSettings]]) {
+  test(`${action}: older schemas keep their media preferences and get independent quote and line defaults`, () => {
+    for (const schemaVersion of [1, 2, 3]) {
+      const saved = { schemaVersion, edit: { embeds: { mediaEnabled: false, genericEnabled: true } },
+        read: { image: { maxWidthPct: 51, radiusPx: 2 }, callout: { image: { maxWidthPct: 47, radiusPx: 3 } } } };
+      const result = load(saved);
+      assert.equal(result.schemaVersion, 3);
+      assert.deepEqual(result.edit.embeds, { ...saved.edit.embeds, lineBreakImagesEnabled: true });
+      for (const mode of modes) {
+        assert.equal(result[mode].embeds.lineBreakImagesEnabled, true);
+        assert.equal(result[mode].callout.stripContentIndent, false);
+        const quote = result[mode].blockquote;
+        assert.deepEqual(quote.image, { maxWidthPct: 85, radiusPx: 8 });
+        assert.equal(quote.embedMarginTopPx, 0);
+        assert.equal(quote.embedMarginBottomPx, 0);
+      }
+      result.edit.blockquote.image.radiusPx = 20;
+      result.read.embeds.lineBreakImagesEnabled = false;
+      assert.equal(result.read.blockquote.image.radiusPx, 8);
+      assert.equal(result.edit.callout.image.radiusPx, 8);
+      assert.deepEqual(load(result), result);
+    }
+  });
+
   test(`${action}: schema 1 separates heading gaps by context and fills missing features`, () => {
     const body = { emptyLineEm: 1, paragraphEm: 2, listEm: 3, quoteEm: 4, codeEm: 5, tableEm: 6, imageEm: 7, calloutEm: 8 };
     const { schemaVersion, edit, read } = load({ schemaVersion: 1,
@@ -108,7 +238,7 @@ for (const [action, load] of [["load", mergeSettings], ["import", importSettings
     assert.equal(edit.modules.mermaid, true);
     assert.deepEqual(edit.mermaid, DEFAULT_SETTINGS.edit.mermaid);
     assert.deepEqual(read.mermaid, DEFAULT_SETTINGS.read.mermaid);
-    assert.deepEqual(edit.embeds, { mediaEnabled: true, genericEnabled: false });
+    assert.deepEqual(edit.embeds, { mediaEnabled: true, genericEnabled: false, lineBreakImagesEnabled: true });
   });
 
   test(`${action}: schema 2 preserves block edges and copies only CM6 list gaps to items`, () => {
@@ -134,16 +264,27 @@ for (const [action, load] of [["load", mergeSettings], ["import", importSettings
     }
   });
 
+  test(`${action}: non-boolean Callout indent preferences fall back to off without changing the other mode`, () => {
+    for (const value of ["true", 1, null, {}, []]) {
+      const result = load({ schemaVersion: 3,
+        edit: { callout: { stripContentIndent: value } },
+        read: { callout: { stripContentIndent: true } },
+      });
+      assert.equal(result.edit.callout.stripContentIndent, false, JSON.stringify(value));
+      assert.equal(result.read.callout.stripContentIndent, true);
+    }
+  });
+
   test(`${action}: invalid lengths, ratios, percentages and CM6 padding revert independently`, () => {
     const invalid = {
       body: { lineHeight: -1, listItemStartEm: -1, listBlockEndEm: -1 },
       headings: { h1: { topEm: -1, bottomEm: -1 } },
       blockquote: { paragraphSpacingEm: -1, listBlockStartEm: -1, headings: { h6: { topEm: -1, bottomEm: -1 } } },
-      image: { maxWidthPct: 500, radiusPx: Infinity },
+      image: { maxWidthPct: 500, radiusPx: Infinity, marginTopPx: -1, marginBottomPx: -1 },
       mermaid: { portraitAspectRatio: 0, landscapeMinWidthPx: 4097 },
       table: { fontSizePx: 129, lineHeight: NaN, spacingTopPx: -1, spacingBottomPx: -1 },
       headingGap: {
-        body: { emptyLineEm: -1, paragraphEm: -1, listEm: -1, codeEm: -1, quoteEm: -1, imageEm: -1 },
+        body: { emptyLineEm: -1, paragraphEm: -1, listEm: -1, codeEm: -1, quoteEm: -1, imageEm: -1, videoEm: -1 },
         callout: { emptyLineEm: -1 },
         blockquote: { emptyLineEm: -1, paragraphPx: -1, listPx: -1, quotePx: -1, codePx: -1 },
       },
@@ -157,7 +298,7 @@ for (const [action, load] of [["load", mergeSettings], ["import", importSettings
     const saved = structuredClone(DEFAULT_SETTINGS);
     saved.edit.headingGap.callout = { emptyLineEm: 0, paragraphPx: -3, listPx: -5, tablePx: -1,
       imagePx: -64, videoPx: -3, quotePx: -4, codePx: -2, calloutPx: -6 };
-    Object.assign(saved.edit.headingGap.body, { tableEm: -5, videoEm: -2, calloutEm: -1 });
+    Object.assign(saved.edit.headingGap.body, { tableEm: -5, calloutEm: -1 });
     Object.assign(saved.edit.headingGap.blockquote, { tablePx: -64, imagePx: -1, videoPx: -2, calloutPx: -3 });
     Object.assign(saved.edit.headingDecoration, { leftPx: -8, firstHeadingDecorOffsetPx: -64 });
     Object.assign(saved.edit.callout, { lastTableEndPx: -5, lastEmbedEndPx: -64, lastListEndEm: -5, listBlockEndEm: -1 });
@@ -289,7 +430,7 @@ for (const [action, load] of [["load", mergeSettings], ["import", importSettings
         for (const mode of modes) {
           const current = result[mode];
           assert.equal(current.modules.images, false);
-          assert.deepEqual(current.embeds, saved[mode].embeds);
+          assert.deepEqual(current.embeds, { ...saved[mode].embeds, lineBreakImagesEnabled: true });
           assert.deepEqual([current.callout.embedMarginTopPx, current.callout.embedMarginBottomPx], mode === "edit" ? editExpected : readExpected);
           assert.equal("embedGapPx" in current.callout, false);
           for (const [section, original] of [[current, saved[mode]], [current.callout, saved[mode].callout]]) {

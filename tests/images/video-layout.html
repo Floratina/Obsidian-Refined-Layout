@@ -29,6 +29,13 @@
     --rl-edit-callout-headings-h3-bottom-em: 0em;
     --rl-edit-callout-image-max-width-pct: 70%;
     --rl-edit-callout-image-radius-px: 9px;
+    --rl-edit-blockquote-image-max-width-pct: 72%;
+    --rl-edit-blockquote-image-radius-px: 11px;
+    --rl-edit-blockquote-embed-margin-top-px: 10px;
+    --rl-edit-blockquote-embed-margin-bottom-px: 14px;
+    --rl-edit-heading-gap-blockquote-paragraph-px: 20px;
+    --rl-edit-heading-gap-blockquote-image-px: 7px;
+    --rl-edit-heading-gap-blockquote-video-px: 8px;
     --rl-edit-heading-gap-callout-image-px: 5px;
     --rl-edit-heading-gap-body-empty-line-em: 0.25em;
     --rl-edit-heading-gap-body-paragraph-em: 0.3em;
@@ -58,8 +65,15 @@
     --rl-read-callout-headings-h3-bottom-px: 0px;
     --rl-read-callout-image-max-width-pct: 68%;
     --rl-read-callout-image-radius-px: 10px;
+    --rl-read-blockquote-image-max-width-pct: 74%;
+    --rl-read-blockquote-image-radius-px: 13px;
+    --rl-read-blockquote-embed-margin-top-px: 11px;
+    --rl-read-blockquote-embed-margin-bottom-px: 15px;
+    --rl-read-heading-gap-blockquote-image-px: 9px;
+    --rl-read-heading-gap-blockquote-video-px: 12px;
     --rl-read-heading-gap-callout-image-px: 6px;
     --rl-read-heading-gap-body-paragraph-em: 0.25em;
+    --rl-read-heading-gap-body-image-em: 1.25em;
     --rl-read-heading-gap-body-video-em: 1.5em;
     --background-modifier-border: rgb(128, 128, 128);
     font-size: 16px;
@@ -94,6 +108,24 @@
     width: 560px;
     height: 315px;
   }
+  /* Mirror Obsidian 1.16+ desktop native WebView host styles. */
+  .webview-frame {
+    display: inline-block;
+    width: var(--frame-width, 300px);
+    height: var(--frame-height, 150px);
+  }
+  .webview-frame webview {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    background: #1e293b;
+  }
+  iframe.external-embed,
+  .webview-frame.external-embed {
+    width: 600px;
+    max-width: 100%;
+    height: 350px;
+  }
   video {
     width: 1280px;
     height: 720px;
@@ -101,6 +133,22 @@
   }
   .cm-embed-block > :is(.embed-actions, .edit-block-button) {
     position: absolute;
+  }
+  /* Mirror Obsidian native edit-mode inline .image-embed layout. */
+  .cm-content .image-embed {
+    vertical-align: bottom;
+    width: fit-content;
+  }
+  .cm-line > .image-embed {
+    position: relative;
+    display: inline-flex;
+  }
+  .cm-line > .image-embed .image-wrapper {
+    display: inline-flex;
+    position: relative;
+  }
+  .cm-content .image-embed .image-wrapper img:not([width]) {
+    width: 100%;
   }
   .side-by-side {
     display: flex;
@@ -113,7 +161,7 @@
     padding-bottom: 9px;
   }
 </style>
-<body class="refined-layout-enabled rl-edit-body rl-edit-images rl-edit-media rl-edit-image-radius rl-edit-callouts rl-edit-callout-image-radius rl-edit-heading-gaps rl-edit-tables rl-edit-blockquotes rl-read-body rl-read-images rl-read-media rl-read-image-radius rl-read-callouts rl-read-callout-image-radius rl-read-heading-gaps rl-read-tables rl-read-blockquotes">
+<body class="refined-layout-enabled rl-edit-body rl-edit-images rl-edit-media rl-edit-image-radius rl-edit-callouts rl-edit-callout-image-radius rl-edit-heading-gaps rl-edit-tables rl-edit-blockquotes rl-edit-blockquote-image-radius rl-read-body rl-read-images rl-read-media rl-read-image-radius rl-read-callouts rl-read-callout-image-radius rl-read-heading-gaps rl-read-tables rl-read-blockquotes rl-read-blockquote-image-radius">
   <div class="markdown-source-view mod-cm6">
     <div id="edit-content" class="cm-content">
       <div id="edit-blank-before" class="cm-line"><br></div>
@@ -250,8 +298,96 @@
       <div id="edit-dynamic-wrapper-block" class="cm-embed-block cm-html-embed markdown-rendered" contenteditable="false"><div id="edit-dynamic-wrapper"><iframe id="edit-dynamic-wrapper-iframe" src="https://open.spotify.com/embed/track/DynWrap1" width="300" height="152"></iframe></div></div>
       <div id="edit-dynamic-audio-line" class="cm-line"><img class="cm-widgetBuffer" aria-hidden="true"><div id="edit-dynamic-audio-embed" class="internal-embed media-embed audio-embed" contenteditable="false"></div><img class="cm-widgetBuffer" aria-hidden="true"></div>
 
+      <!-- Obsidian 1.16+ desktop .webview-frame + <webview> structures (Edit mode) -->
+      <div id="edit-wv-external-yt" class="external-embed mod-receives-events webview-frame" contenteditable="false"><webview id="edit-wv-external-yt-guest" src="https://releases.obsidian.md/youtube?v=tMKrECxEpq8"></webview></div>
+      <div id="edit-wv-yt-line" class="cm-line" dir="ltr"><img class="cm-widgetBuffer" aria-hidden="true"><span class="cm-html-embed" tabindex="-1" contenteditable="false"><div id="edit-wv-yt-frame" class="webview-frame" style="--frame-width: 560px; --frame-height: 315px;"><webview id="edit-wv-yt-guest" src="https://www.youtube.com/embed/--GSccjApZc"></webview></div></span><img class="cm-widgetBuffer" aria-hidden="true"></div>
+      <div id="edit-wv-spotify-line" class="cm-line" dir="ltr"><img class="cm-widgetBuffer" aria-hidden="true"><span class="cm-html-embed" tabindex="-1" contenteditable="false"><div id="edit-wv-spotify-frame" class="webview-frame" style="border-radius: 12px; --frame-width: 300px; --frame-height: 380px;"><webview id="edit-wv-spotify-guest" src="https://open.spotify.com/embed?uri=spotify%3Aartist%3A2c32JruIkUyfdycHmhIph4"></webview></div></span><img class="cm-widgetBuffer" aria-hidden="true"></div>
+      <div id="edit-wv-clipped-block" class="cm-html-embed cm-embed-block" tabindex="-1" contenteditable="false"><div id="edit-wv-clipped-wrapper" class="flex place-content-center">
+        <div id="edit-wv-clipped-frame" class="webview-frame" style="border-radius: 12px; --frame-width: 300px; --frame-height: 380px;"><webview src="https://open.spotify.com/embed?uri=spotify%3Atrack%3A1Ue16ILTkrqDkysEcwSEOy"></webview></div>
+      </div><div class="embed-actions"><div class="embed-action edit-block-button" aria-label="Edit this block"><svg width="16" height="16"></svg></div></div></div>
+      <div id="edit-wv-netease-line" class="cm-line" dir="ltr"><img class="cm-widgetBuffer" aria-hidden="true"><span class="cm-html-embed" tabindex="-1" contenteditable="false"><div id="edit-wv-netease-frame" class="webview-frame" style="--frame-width: 330px; --frame-height: 86px;"><webview src="https://music.163.com/outchain/player?type=2&id=507585639&auto=0&height=66"></webview></div></span><img class="cm-widgetBuffer" aria-hidden="true"></div>
+      <div id="edit-wv-cal-line" class="cm-line" dir="ltr"><img class="cm-widgetBuffer" aria-hidden="true"><span class="cm-html-embed" tabindex="-1" contenteditable="false"><div id="edit-wv-cal-frame" class="webview-frame" style="border: 0px; --frame-width: 800px; --frame-height: 600px;"><webview src="https://calendar.google.com/calendar/u/0/embed?src=test"></webview></div></span><img class="cm-widgetBuffer" aria-hidden="true"></div>
+      <div id="edit-wv-narrow-line" class="cm-line" dir="ltr"><img class="cm-widgetBuffer" aria-hidden="true"><span class="cm-html-embed" tabindex="-1" contenteditable="false"><div id="edit-wv-narrow-frame" class="webview-frame" style="--frame-width: 500px; --frame-height: 300px;"><webview src="https://www.openstreetmap.org/export/embed.html?bbox=16.36,48.19,16.38,48.20"></webview></div></span><img class="cm-widgetBuffer" aria-hidden="true"></div>
+      <div class="cm-line"><span class="cm-html-embed" contenteditable="false"><div id="edit-wv-zero-frame" class="webview-frame" style="--frame-width: 0px; --frame-height: 200px;"><webview src="https://open.spotify.com/embed/track/ZeroWv"></webview></div></span></div>
+      <div class="cm-embed-block cm-html-embed markdown-rendered" contenteditable="false"><div id="edit-wv-flex-wrapper" class="side-by-side"><div id="edit-wv-flex-frame" class="webview-frame" style="--frame-width: 280px; --frame-height: 152px;"><webview src="https://open.spotify.com/embed/track/FlexWv1"></webview></div></div></div>
+      <div class="cm-embed-block cm-callout" contenteditable="false">
+        <div class="markdown-rendered">
+          <div class="callout drop-shadow">
+            <div class="callout-content">
+              <p>Callout WebView lead</p>
+              <div id="edit-wv-callout-yt" class="webview-frame" style="--frame-width: 560px; --frame-height: 315px;"><webview src="https://www.youtube.com/embed/CalloutWv"></webview></div>
+              <div id="edit-wv-callout-sp" class="webview-frame" style="border-radius: 12px; --frame-width: 100%; --frame-height: 152px;"><webview src="https://open.spotify.com/embed/artist/3NMfMCA11Xo7RUc91o64Og"></webview></div>
+              <div id="edit-wv-callout-cal" class="webview-frame" style="border: 0px; --frame-width: 640px; --frame-height: 420px;"><webview src="https://calendar.google.com/calendar/embed?src=callout"></webview></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="HyperMD-header HyperMD-header-2 cm-line">Blank Before WebView</div>
+      <div id="edit-wv-heading-blank" class="cm-line"><br></div>
+      <div id="edit-wv-after-blank" class="external-embed mod-receives-events webview-frame" contenteditable="false"><webview src="https://releases.obsidian.md/youtube?v=afterBlank"></webview></div>
+      <div class="HyperMD-header HyperMD-header-2 cm-line">Heading Directly Before WebView</div>
+      <div id="edit-wv-after-heading" class="external-embed mod-receives-events webview-frame" contenteditable="false"><webview id="edit-wv-after-heading-guest" src="https://releases.obsidian.md/youtube?v=afterHeading"></webview></div>
+      <div id="edit-wv-dynamic-block" class="cm-html-embed cm-embed-block" contenteditable="false"><div id="edit-wv-dynamic-wrapper"><div id="edit-wv-dynamic-frame" class="webview-frame" style="--frame-width: 560px; --frame-height: 315px;"></div></div></div>
+
+      <!-- Edit-mode standalone vs inline & same-line multi-image regression fixtures -->
+      <div class="HyperMD-header HyperMD-header-2 cm-line">Edit Heading Before Standalone Image</div>
+      <div id="edit-standalone-img-after-heading" class="cm-line" data-rl-standalone-image dir="ltr"><img class="cm-widgetBuffer" aria-hidden="true"><div id="edit-standalone-img-embed" class="internal-embed media-embed image-embed is-loaded" contenteditable="false" width="280"><div class="image-wrapper"><img id="edit-standalone-img" width="280" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='140'%3E%3Crect width='280' height='140' fill='teal'/%3E%3C/svg%3E" data-rl-img-bg="detected" style="--rl-img-bg-color: #dcdfe4;"></div></div><img class="cm-widgetBuffer" aria-hidden="true"></div>
+      <div class="HyperMD-header HyperMD-header-2 cm-line">Edit Heading Before Inline Image</div>
+      <div id="edit-inline-img-after-heading" class="cm-line cm-active" dir="ltr">这一段用来观察文字中间的<img class="cm-widgetBuffer" aria-hidden="true"><div id="edit-inline-img-embed-1" class="internal-embed media-embed image-embed is-loaded" contenteditable="false" width="135"><div class="image-wrapper"><img id="edit-inline-img-1" width="135" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='135' height='40'%3E%3Crect width='135' height='40' fill='navy'/%3E%3C/svg%3E" data-rl-img-bg="override" data-rl-img-bg-inline="" style="--rl-img-bg-color: #dcdfe4;"></div></div><img class="cm-widgetBuffer" aria-hidden="true">流式表现和另一张图<img class="cm-widgetBuffer" aria-hidden="true"><div id="edit-inline-img-embed-2" class="internal-embed media-embed image-embed is-loaded" contenteditable="false" width="100"><div class="image-wrapper"><img id="edit-inline-img-2" width="100" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='40'%3E%3Crect width='100' height='40' fill='purple'/%3E%3C/svg%3E"></div></div><img class="cm-widgetBuffer" aria-hidden="true">结尾文字。</div>
+      <div id="edit-same-line-multi-img" class="cm-line" dir="ltr"><img class="cm-widgetBuffer" aria-hidden="true"><div id="edit-same-line-embed-a" class="internal-embed media-embed image-embed is-loaded" contenteditable="false" width="120"><div class="image-wrapper"><img id="edit-same-line-img-a" width="120" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='60'%3E%3Crect width='120' height='60' fill='teal'/%3E%3C/svg%3E"></div></div><img class="cm-widgetBuffer" aria-hidden="true"> <img class="cm-widgetBuffer" aria-hidden="true"><div id="edit-same-line-embed-b" class="internal-embed media-embed image-embed is-loaded" contenteditable="false" width="120"><div class="image-wrapper"><img id="edit-same-line-img-b" width="120" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='60'%3E%3Crect width='120' height='60' fill='olive'/%3E%3C/svg%3E"></div></div><img class="cm-widgetBuffer" aria-hidden="true"></div>
+      <div class="cm-embed-block cm-callout" contenteditable="false">
+        <div class="markdown-rendered">
+          <div class="callout drop-shadow">
+            <div class="callout-content">
+              <h3>Edit Callout Inline Image Heading</h3>
+              <p id="edit-callout-inline-p" dir="auto">点击 <span class="internal-embed media-embed image-embed is-loaded" width="24"><img id="edit-callout-inline-img" width="24" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Crect width='24' height='24' fill='crimson'/%3E%3C/svg%3E"></span> 即可保存。</p>
+              <p id="edit-callout-ext-sized-p" dir="auto"><img id="edit-callout-ext-sized-img" width="360" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='600'%3E%3Crect width='1200' height='600' fill='teal'/%3E%3C/svg%3E"></p>
+              <p id="edit-callout-br-p" dir="auto"><span id="edit-callout-br-before">Callout 导语</span><br><img id="edit-callout-br-img" width="260" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='600'%3E%3Crect width='1200' height='600' fill='navy'/%3E%3C/svg%3E"><br id="edit-callout-br-after-break"><span id="edit-callout-br-after">Callout 后续</span></p>
+              <ul>
+                <li id="edit-callout-list-li"><img id="edit-callout-list-img" width="220" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='400'%3E%3Crect width='800' height='400' fill='olive'/%3E%3C/svg%3E"></li>
+              </ul>
+              <table><tr><td id="edit-callout-table-td"><div id="edit-callout-table-wrapper" class="table-cell-wrapper"><img id="edit-callout-table-img" width="160" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='400'%3E%3Crect width='600' height='400' fill='teal'/%3E%3C/svg%3E"></div></td></tr></table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Edit-mode blockquote images, embeds, heading gaps & list images (exact Obsidian 1.16 DOM) -->
+      <div id="edit-quote-img-line" class="cm-line HyperMD-quote HyperMD-quote-1" data-rl-standalone-quote-image="" dir="ltr" style="text-indent: -11px; padding-inline-start: 11px;"><span class="cm-formatting cm-formatting-quote cm-formatting-quote-1 cm-quote cm-quote-1" style="display:inline-block;width:11.6px;"><span class="cm-transparent">&gt;</span> </span><img class="cm-widgetBuffer" aria-hidden="true"><div class="image-embed" tabindex="-1" contenteditable="false"><div class="image-wrapper"><img id="edit-quote-img" width="420" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='600'%3E%3Crect width='1200' height='600' fill='teal'/%3E%3C/svg%3E"></div></div><img class="cm-widgetBuffer" aria-hidden="true"></div>
+      <div class="cm-line HyperMD-quote HyperMD-quote-1 HyperMD-header HyperMD-header-2">Quote Image Heading</div>
+      <div id="edit-quote-after-heading-img-line" class="cm-line HyperMD-quote HyperMD-quote-1" data-rl-standalone-quote-image="" dir="ltr" style="text-indent: -11px; padding-inline-start: 11px;"><span class="cm-formatting cm-formatting-quote cm-formatting-quote-1 cm-quote cm-quote-1" style="display:inline-block;width:11.6px;"><span class="cm-transparent">&gt;</span> </span><img class="cm-widgetBuffer" aria-hidden="true"><div class="image-embed" tabindex="-1" contenteditable="false"><div class="image-wrapper"><img id="edit-quote-after-heading-img" width="320" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='600'%3E%3Crect width='1200' height='600' fill='navy'/%3E%3C/svg%3E"></div></div><img class="cm-widgetBuffer" aria-hidden="true"></div>
+      <div id="edit-quote-wv-yt-line" class="cm-line HyperMD-quote HyperMD-quote-1" dir="ltr" style="text-indent: -11px; padding-inline-start: 11px;"><span class="cm-formatting cm-formatting-quote cm-formatting-quote-1 cm-quote cm-quote-1" style="display:inline-block;width:11.6px;"><span class="cm-transparent">&gt;</span> </span><img class="cm-widgetBuffer" aria-hidden="true"><span class="cm-html-embed" tabindex="-1" contenteditable="false"><div id="edit-quote-wv-yt" class="webview-frame" style="--frame-width: 560px; --frame-height: 315px;"><webview id="edit-quote-wv-yt-guest" src="https://www.youtube.com/embed/QuoteEditYt"></webview></div></span><img class="cm-widgetBuffer" aria-hidden="true"></div>
+      <div id="edit-quote-sp-wrap-line" class="cm-line HyperMD-quote HyperMD-quote-1" dir="ltr" style="text-indent: -11px; padding-inline-start: 11px;"><span class="cm-formatting cm-formatting-quote cm-formatting-quote-1 cm-quote cm-quote-1" style="display:inline-block;width:11.6px;"><span class="cm-transparent">&gt;</span> </span><img class="cm-widgetBuffer" aria-hidden="true"><span class="cm-html-embed" tabindex="-1" contenteditable="false"><div id="edit-quote-sp-wrapper"><div id="edit-quote-sp" class="webview-frame" style="--frame-width: 100%; --frame-height: 152px;"><webview src="https://open.spotify.com/embed/track/QuoteEditSp"></webview></div></div></span><img class="cm-widgetBuffer" aria-hidden="true"></div>
+      <div id="edit-quote-gen-wrap-line" class="cm-line HyperMD-quote HyperMD-quote-1" dir="ltr" style="text-indent: -11px; padding-inline-start: 11px;"><span class="cm-formatting cm-formatting-quote cm-formatting-quote-1 cm-quote cm-quote-1" style="display:inline-block;width:11.6px;"><span class="cm-transparent">&gt;</span> </span><img class="cm-widgetBuffer" aria-hidden="true"><span class="cm-html-embed" tabindex="-1" contenteditable="false"><div id="edit-quote-gen-wrapper"><div id="edit-quote-gen" class="webview-frame" style="--frame-width: 440px; --frame-height: 220px;"><webview src="https://example.org/quote-generic"></webview></div></div></span><img class="cm-widgetBuffer" aria-hidden="true"></div>
+      <div id="edit-quote-local-video-line" class="cm-line HyperMD-quote HyperMD-quote-1" dir="ltr" style="text-indent: -11px; padding-inline-start: 11px;"><span class="cm-formatting cm-formatting-quote cm-formatting-quote-1 cm-quote cm-quote-1" style="display:inline-block;width:11.6px;"><span class="cm-transparent">&gt;</span> </span><img class="cm-widgetBuffer" aria-hidden="true"><div id="edit-quote-local-video-embed" class="internal-embed media-embed video-embed is-loaded" contenteditable="false"><video id="edit-quote-local-video" width="1280" height="720"></video></div><img class="cm-widgetBuffer" aria-hidden="true"></div>
+      <div id="edit-quote-mixed-video-line" class="cm-line HyperMD-quote HyperMD-quote-1" dir="ltr">Mixed quote <video id="edit-quote-mixed-video" width="240" height="120"></video></div>
+      <div class="cm-line HyperMD-quote HyperMD-quote-1 HyperMD-header HyperMD-header-2">Quote Video Heading</div>
+      <div id="edit-quote-after-heading-video-line" class="cm-line HyperMD-quote HyperMD-quote-1" dir="ltr" style="text-indent: -11px; padding-inline-start: 11px;"><span class="cm-formatting cm-formatting-quote cm-formatting-quote-1 cm-quote cm-quote-1" style="display:inline-block;width:11.6px;"><span class="cm-transparent">&gt;</span> </span><img class="cm-widgetBuffer" aria-hidden="true"><span class="cm-html-embed" tabindex="-1" contenteditable="false"><div id="edit-quote-after-heading-video" class="webview-frame" style="--frame-width: 560px; --frame-height: 315px;"><webview src="https://www.youtube.com/embed/QuoteAfterHeading"></webview></div></span><img class="cm-widgetBuffer" aria-hidden="true"></div>
+      <div class="cm-line HyperMD-quote HyperMD-quote-1 HyperMD-header HyperMD-header-2">Quote Generic Heading</div>
+      <div id="edit-quote-after-heading-generic-line" class="cm-line HyperMD-quote HyperMD-quote-1" dir="ltr" style="text-indent: -11px; padding-inline-start: 11px;"><span class="cm-formatting cm-formatting-quote cm-formatting-quote-1 cm-quote cm-quote-1" style="display:inline-block;width:11.6px;"><span class="cm-transparent">&gt;</span> </span><img class="cm-widgetBuffer" aria-hidden="true"><span class="cm-html-embed" tabindex="-1" contenteditable="false"><div id="edit-quote-after-heading-generic" class="webview-frame" style="--frame-width: 440px; --frame-height: 200px;"><webview src="https://example.org/quote-edit-heading-generic"></webview></div></span><img class="cm-widgetBuffer" aria-hidden="true"></div>
+
+      <!-- Edit-mode Tab-indented list image (no .HyperMD-list-line) & blockquote list image -->
+      <div id="edit-list-tab-img-line" class="cm-line" data-rl-standalone-list-image="" dir="ltr" style="text-indent: -32px; padding-inline-start: 32px;"><span class="cm-indent">	</span><img class="cm-widgetBuffer" aria-hidden="true"><div class="image-embed" tabindex="-1" contenteditable="false"><div class="image-wrapper"><img id="edit-list-tab-img" width="340" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='960' height='640'%3E%3Crect width='960' height='640' fill='teal'/%3E%3C/svg%3E"></div></div><img class="cm-widgetBuffer" aria-hidden="true"></div>
+      <div id="edit-quote-list-img-line" class="cm-line HyperMD-quote HyperMD-quote-1" data-rl-standalone-list-image="" dir="ltr" style="text-indent: -32px; padding-inline-start: 32px;"><span class="cm-formatting cm-formatting-quote cm-formatting-quote-1 cm-quote cm-quote-1"><span class="cm-transparent">&gt;</span> </span><span class="cm-indent">	</span><img class="cm-widgetBuffer" aria-hidden="true"><div class="image-embed" tabindex="-1" contenteditable="false"><div class="image-wrapper"><img id="edit-quote-list-img" width="300" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='960' height='640'%3E%3Crect width='960' height='640' fill='purple'/%3E%3C/svg%3E"></div></div><img class="cm-widgetBuffer" aria-hidden="true"></div>
+
+      <!-- Table image radius & embed isolation fixture (edit mode: exact Obsidian 1.16 DOM) -->
+      <div class="cm-embed-block cm-table-widget markdown-rendered">
+        <table>
+          <tr>
+            <td><div class="table-cell-wrapper"><div id="edit-table-empty-wv" class="webview-frame node-insert-event" style="--frame-width: 560px; --frame-height: 315px;"></div></div></td>
+            <td><div id="edit-table-img-wrapper" class="table-cell-wrapper"><img id="edit-table-img" width="250" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='400'%3E%3Crect width='600' height='400' fill='gray'/%3E%3C/svg%3E"></div></td>
+            <td><div id="edit-table-local-wrapper" class="table-cell-wrapper"><span class="internal-embed media-embed image-embed is-loaded"><img id="edit-table-local-img" width="200" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='400'%3E%3Crect width='600' height='400' fill='teal'/%3E%3C/svg%3E"></span></div></td>
+            <td><div id="edit-table-br-wrapper" class="table-cell-wrapper">说明文字<br><img id="edit-table-br-img" width="180" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='400'%3E%3Crect width='600' height='400' fill='navy'/%3E%3C/svg%3E"></div></td>
+            <td><div id="edit-table-mixed-wrapper" class="table-cell-wrapper">同行 <img id="edit-table-mixed-img" width="80" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='120'%3E%3Crect width='240' height='120' fill='crimson'/%3E%3C/svg%3E"></div></td>
+            <td><div class="table-cell-wrapper" style="display: none;">hidden</div><div class="table-cell-wrapper"><div class="cm-s-obsidian mod-cm6"><div class="cm-editor"><div class="cm-content"><div id="edit-table-active-line" class="cm-line" data-rl-standalone-context-image=""><div class="image-embed"><div class="image-wrapper"><img id="edit-table-active-img" width="180" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='400'%3E%3Crect width='600' height='400' fill='purple'/%3E%3C/svg%3E"></div></div></div></div></div></div></div></td>
+          </tr>
+        </table>
+      </div>
+      <blockquote><table><tr><td id="edit-quote-table-img-td"><div id="edit-quote-table-img-wrapper" class="table-cell-wrapper"><img id="edit-quote-table-img" width="160" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='400'%3E%3Crect width='600' height='400' fill='olive'/%3E%3C/svg%3E"></div></td></tr></table></blockquote>
+
       <div class="canvas-wrapper">
         <div class="cm-line"><iframe id="canvas-iframe" width="400" height="200" src="https://www.youtube.com/embed/inCanvas"></iframe></div>
+        <div class="cm-line"><div id="canvas-wv-frame" class="webview-frame" style="--frame-width: 400px; --frame-height: 200px;"><webview src="https://www.youtube.com/embed/inCanvasWv"></webview></div></div>
       </div>
       <div id="nested-note-box" class="markdown-embed">
         <div class="cm-line"><iframe id="nested-note-spotify" width="300" height="152" src="https://open.spotify.com/embed/track/Nested1"></iframe></div>
@@ -297,8 +433,99 @@
       <div class="el-table"><table id="read-body-table"><tr><td>Body</td></tr></table></div>
       <div class="el-blockquote"><blockquote><table id="read-quote-table"><tr><td>Quote</td></tr></table></blockquote></div>
 
+      <!-- Obsidian 1.16+ desktop .webview-frame + reading-mode local .image-embed -->
+      <div id="read-wv-external-el" class="el-p"><p id="read-wv-external-p" dir="auto"></p></div>
+      <div id="read-wv-cal-el" class="el-iframe"><div id="read-wv-cal-frame" class="webview-frame" style="border: 0px; --frame-width: 800px; --frame-height: 600px;"><webview id="read-wv-cal-guest" src="https://calendar.google.com/calendar/u/0/embed?src=read"></webview></div></div>
+      <div id="read-wv-narrow-el" class="el-iframe"><div id="read-wv-narrow-frame" class="webview-frame" style="--frame-width: 500px; --frame-height: 300px;"><webview src="https://www.openstreetmap.org/export/embed.html?bbox=16.36,48.19,16.38,48.20"></webview></div></div>
+      <div id="read-wv-clipped-el" class="el-div"><div id="read-wv-clipped-wrapper" class="flex place-content-center"><div id="read-wv-clipped-frame" class="webview-frame" style="border-radius: 12px; --frame-width: 300px; --frame-height: 380px;"><webview src="https://open.spotify.com/embed?uri=spotify%3Atrack%3A1Ue16ILTkrqDkysEcwSEOy"></webview></div></div></div>
+      <div id="read-wv-netease-el" class="el-iframe"><div id="read-wv-netease-frame" class="webview-frame" style="--frame-width: 330px; --frame-height: 86px;"><webview src="https://music.163.com/outchain/player?type=2&id=507585639&auto=0&height=66"></webview></div></div>
+      <div class="el-div">
+        <div class="callout drop-shadow">
+          <div class="callout-content">
+            <div id="read-wv-callout-yt" class="webview-frame" style="--frame-width: 560px; --frame-height: 315px;"><webview src="https://www.youtube.com/embed/ReadCalloutWv"></webview></div>
+            <div id="read-wv-callout-sp" class="webview-frame" style="--frame-width: 100%; --frame-height: 152px;"><webview src="https://open.spotify.com/embed/artist/3NMfMCA11Xo7RUc91o64Og"></webview></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="read-local-img-el" class="el-p"><p id="read-local-img-p" dir="auto"><span id="read-local-img-embed" class="internal-embed media-embed image-embed is-loaded" src="wide.svg"><img id="read-local-img" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800'%3E%3Crect width='1200' height='800' fill='teal'/%3E%3C/svg%3E"></span></p></div>
+      <div id="read-local-sized-el" class="el-p"><p id="read-local-sized-p" dir="auto"><span id="read-local-sized-embed" class="internal-embed media-embed image-embed is-loaded" src="wide.svg" width="250"><img id="read-local-sized-img" width="250" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800'%3E%3Crect width='1200' height='800' fill='teal'/%3E%3C/svg%3E"></span></p></div>
+      <div id="read-local-oversized-el" class="el-p"><p dir="auto"><span id="read-local-oversized-embed" class="internal-embed media-embed image-embed is-loaded" src="wide.svg" width="1600"><img id="read-local-oversized-img" width="1600" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800'%3E%3Crect width='1200' height='800' fill='teal'/%3E%3C/svg%3E"></span></p></div>
+      <div class="el-h2"><h2>Read Local Image Heading</h2></div>
+      <div id="read-after-heading-local-img-el" class="el-p"><p id="read-after-heading-local-img-p" dir="auto"><span class="internal-embed media-embed image-embed is-loaded" src="wide.svg"><img id="read-after-heading-local-img" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800'%3E%3Crect width='1200' height='800' fill='teal'/%3E%3C/svg%3E"></span></p></div>
+
+      <!-- Reading-mode inline, same-line multi, <br>-separated multi, Callout inline, and backdrop padding fixtures -->
+      <div class="el-h2"><h2>Read Inline Image Heading</h2></div>
+      <div id="read-inline-mixed-el" class="el-p"><p id="read-inline-mixed-p" dir="auto">这一段用来观察文字中间的<span id="read-inline-embed-1" class="internal-embed media-embed image-embed is-loaded" width="135"><img id="read-inline-img-1" width="135" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='135' height='40'%3E%3Crect width='135' height='40' fill='navy'/%3E%3C/svg%3E" data-rl-img-bg="override" data-rl-img-bg-inline="" style="--rl-img-bg-color: #dcdfe4;"></span>流式表现和另一张图<span id="read-inline-embed-2" class="internal-embed media-embed image-embed is-loaded" width="100"><img id="read-inline-img-2" width="100" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='40'%3E%3Crect width='100' height='40' fill='purple'/%3E%3C/svg%3E"></span>结尾文字。</p></div>
+      <div id="read-inline-ext-el" class="el-p"><p id="read-inline-ext-p" dir="auto">点击 <img id="read-inline-ext-img" width="24" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Crect width='240' height='240' fill='crimson'/%3E%3C/svg%3E"> 保存。</p></div>
+      <div id="read-same-line-multi-el" class="el-p"><p id="read-same-line-multi-p" dir="auto"><span class="internal-embed media-embed image-embed is-loaded" width="120"><img id="read-same-line-img-a" width="120" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='60'%3E%3Crect width='120' height='60' fill='teal'/%3E%3C/svg%3E"></span> <span class="internal-embed media-embed image-embed is-loaded" width="120"><img id="read-same-line-img-b" width="120" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='60'%3E%3Crect width='120' height='60' fill='olive'/%3E%3C/svg%3E"></span></p></div>
+      <div id="read-br-multi-el" class="el-p"><p id="read-br-multi-p" dir="auto"><span class="internal-embed media-embed image-embed is-loaded" width="200"><img id="read-br-img-a" width="200" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='80'%3E%3Crect width='200' height='80' fill='teal'/%3E%3C/svg%3E" data-rl-img-bg="detected" style="--rl-img-bg-color: #dcdfe4;"></span><br><span class="internal-embed media-embed image-embed is-loaded" width="200"><img id="read-br-img-b" width="200" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='80'%3E%3Crect width='200' height='80' fill='olive'/%3E%3C/svg%3E"></span></p></div>
+      <div class="el-div">
+        <div class="callout drop-shadow">
+          <div class="callout-content">
+            <h3>Read Callout Inline Image Heading</h3>
+            <p id="read-callout-inline-p" dir="auto">点击 <span class="internal-embed media-embed image-embed is-loaded" width="24"><img id="read-callout-inline-img" width="24" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Crect width='24' height='24' fill='crimson'/%3E%3C/svg%3E"></span> 即可保存。</p>
+            <p id="read-callout-ext-sized-p" dir="auto"><img id="read-callout-ext-sized-img" width="360" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='600'%3E%3Crect width='1200' height='600' fill='teal'/%3E%3C/svg%3E"></p>
+            <p id="read-callout-br-p" dir="auto"><span id="read-callout-br-before">Read Callout 导语</span><br><img id="read-callout-br-img" width="260" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='600'%3E%3Crect width='1200' height='600' fill='navy'/%3E%3C/svg%3E"><br id="read-callout-br-after-break"><span id="read-callout-br-after">Read Callout 后续</span></p>
+            <ul>
+              <li id="read-callout-list-li"><img id="read-callout-list-img" width="220" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='400'%3E%3Crect width='800' height='400' fill='olive'/%3E%3C/svg%3E"></li>
+            </ul>
+            <table><tr><td id="read-callout-table-td"><img id="read-callout-table-img" width="160" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='400'%3E%3Crect width='600' height='400' fill='teal'/%3E%3C/svg%3E"></td></tr></table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Reading-mode external explicit width, <br> line-break standalone images, blockquote embeds & list images -->
+      <div id="read-ext-sized-el" class="el-p"><p id="read-ext-sized-p" dir="auto"><img id="read-ext-sized-img" width="380" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='600'%3E%3Crect width='1200' height='600' fill='teal'/%3E%3C/svg%3E"></p></div>
+      <div id="read-ext-oversized-el" class="el-p"><p id="read-ext-oversized-p" dir="auto"><img id="read-ext-oversized-img" width="1600" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='600'%3E%3Crect width='1200' height='600' fill='navy'/%3E%3C/svg%3E"></p></div>
+      <div id="read-line-br-el" class="el-p"><p id="read-line-br-p" dir="auto"><span id="read-line-br-before">正文导语</span><br><img id="read-line-br-img" width="300" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='600'%3E%3Crect width='1200' height='600' fill='teal'/%3E%3C/svg%3E"><br id="read-line-br-after-break"><span id="read-line-br-after">紧接正文</span></p></div>
+      <div id="read-double-br-el" class="el-p"><p id="read-double-br-p" dir="auto"><span id="read-double-br-before">正文导语</span><br><img id="read-double-br-img" width="300" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='600'%3E%3Crect width='1200' height='600' fill='olive'/%3E%3C/svg%3E"><br id="read-double-br-break-1"><br id="read-double-br-break-2"><span id="read-double-br-after">空行后正文</span></p></div>
+
+      <div class="el-blockquote">
+        <blockquote id="read-quote-main" dir="auto">
+          <p>引用块内插图对照</p>
+          <p id="read-quote-img-p"><img id="read-quote-img" width="420" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='600'%3E%3Crect width='1200' height='600' fill='teal'/%3E%3C/svg%3E"></p>
+          <p id="read-quote-local-p"><span id="read-quote-local-embed" class="internal-embed media-embed image-embed is-loaded" width="320"><img id="read-quote-local-img" width="320" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='600'%3E%3Crect width='1200' height='600' fill='navy'/%3E%3C/svg%3E"></span></p>
+          <p id="read-quote-br-p"><span id="read-quote-br-before">引用单换行</span><br><img id="read-quote-br-img" width="280" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='600'%3E%3Crect width='1200' height='600' fill='purple'/%3E%3C/svg%3E"><br id="read-quote-br-after-break"><span id="read-quote-br-after">引用后续</span></p>
+          <div id="read-quote-wv-yt" class="webview-frame" style="--frame-width: 560px; --frame-height: 315px;"><webview id="read-quote-wv-yt-guest" src="https://www.youtube.com/embed/QuoteReadYt"></webview></div>
+          <div id="read-quote-wv-sp" class="webview-frame" style="--frame-width: 100%; --frame-height: 152px;"><webview src="https://open.spotify.com/embed/track/QuoteReadSp"></webview></div>
+          <div id="read-quote-gen-wrapper"><div id="read-quote-gen" class="webview-frame" style="--frame-width: 460px; --frame-height: 220px;"><webview src="https://example.org/quote-read-generic"></webview></div></div>
+          <p><span id="read-quote-local-video-embed" class="internal-embed media-embed video-embed is-loaded"><video id="read-quote-local-video" width="1280" height="720"></video></span></p>
+          <p id="read-quote-mixed-video-p">引用混排视频 <video id="read-quote-mixed-video" width="240" height="120"></video></p>
+          <h3>Quote Read Image Heading</h3>
+          <p id="read-quote-after-heading-img-p"><img id="read-quote-after-heading-img" width="300" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='600'%3E%3Crect width='1200' height='600' fill='teal'/%3E%3C/svg%3E"></p>
+          <h3>Quote Read Video Heading</h3>
+          <div id="read-quote-after-heading-gen-wrapper"><div id="read-quote-after-heading-gen" class="webview-frame" style="--frame-width: 440px; --frame-height: 200px;"><webview src="https://example.org/quote-heading-generic"></webview></div></div>
+          <ul>
+            <li id="read-quote-list-li"><p id="read-quote-list-p"><img id="read-quote-list-img" width="280" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='960' height='640'%3E%3Crect width='960' height='640' fill='teal'/%3E%3C/svg%3E"></p></li>
+          </ul>
+          <table><tr><td id="read-quote-table-img-td"><img id="read-quote-table-img" width="160" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='400'%3E%3Crect width='600' height='400' fill='olive'/%3E%3C/svg%3E"></td></tr></table>
+        </blockquote>
+      </div>
+
+      <div class="el-ul">
+        <ul id="read-body-list">
+          <li id="read-list-p-li"><p id="read-list-p"><img id="read-list-p-img" width="340" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='960' height='640'%3E%3Crect width='960' height='640' fill='teal'/%3E%3C/svg%3E"></p></li>
+          <li id="read-list-br-li">列表说明<br><img id="read-list-br-img" width="260" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='960' height='640'%3E%3Crect width='960' height='640' fill='navy'/%3E%3C/svg%3E"><br id="read-list-br-after-break"><span id="read-list-br-after">列表后续文字</span></li>
+          <li id="read-list-inline-li">同行混排 <img id="read-list-inline-img" width="80" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='120'%3E%3Crect width='240' height='120' fill='crimson'/%3E%3C/svg%3E"> 文字</li>
+        </ul>
+      </div>
+
+      <div class="el-table">
+        <table>
+          <tr>
+            <td><div id="read-table-empty-wv" class="webview-frame node-insert-event" style="--frame-width: 560px; --frame-height: 315px;"></div></td>
+            <td id="read-table-img-td"><img id="read-table-img" width="250" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='400'%3E%3Crect width='600' height='400' fill='gray'/%3E%3C/svg%3E"></td>
+            <td id="read-table-local-td"><span class="internal-embed media-embed image-embed is-loaded"><img id="read-table-local-img" width="200" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='400'%3E%3Crect width='600' height='400' fill='teal'/%3E%3C/svg%3E"></span></td>
+            <td id="read-table-br-td">说明文字<br><img id="read-table-br-img" width="180" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='400'%3E%3Crect width='600' height='400' fill='navy'/%3E%3C/svg%3E"></td>
+            <td id="read-table-mixed-td">同行 <img id="read-table-mixed-img" width="80" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='120'%3E%3Crect width='240' height='120' fill='crimson'/%3E%3C/svg%3E"></td>
+          </tr>
+        </table>
+      </div>
+
       <div class="block-language-dataviewjs">
         <iframe id="dataview-iframe" width="400" height="200" src="https://www.youtube.com/embed/inDataview"></iframe>
+        <div id="dataview-wv-frame" class="webview-frame" style="--frame-width: 400px; --frame-height: 200px;"><webview src="https://www.youtube.com/embed/inDataviewWv"></webview></div>
       </div>
     </div>
   </div>
@@ -407,6 +634,16 @@
       }
       host.append(cards);
     }
+    // Mount Obsidian's live reading-mode <p><div class="external-embed webview-frame"> structure via DOM API
+    // so the HTML parser does not prematurely close <p>.
+    const readExternalFrame = document.createElement("div");
+    readExternalFrame.id = "read-wv-external-frame";
+    readExternalFrame.className = "external-embed mod-receives-events webview-frame";
+    const readExternalGuest = document.createElement("webview");
+    readExternalGuest.id = "read-wv-external-guest";
+    readExternalGuest.setAttribute("src", "https://releases.obsidian.md/youtube?v=tMKrECxEpq8");
+    readExternalFrame.append(readExternalGuest);
+    document.getElementById("read-wv-external-p").append(readExternalFrame);
   </script>
   <pre id="result">Running</pre>
   <script type="module" src="/runner.js"></script>

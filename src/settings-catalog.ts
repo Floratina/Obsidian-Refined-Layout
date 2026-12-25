@@ -81,7 +81,7 @@ export interface NumberField {
 
 export interface ToggleField {
   kind: "toggle";
-  path: ["embeds", keyof EmbedSettings] | ["imageBackground", "enabled"];
+  path: ["callout", "stripContentIndent"] | ["embeds", keyof EmbedSettings] | ["imageBackground", "enabled" | "inlineEnabled"];
   name: string;
   description: string;
   disabled?: boolean;
@@ -316,6 +316,7 @@ export class SettingsCatalog {
     this.addNumber(paddingCard, ["callout", "paddingBottomPx"], this.t("callout.paddingBottom"), this.t("callout.paddingBottomDesc"));
     this.addNumber(paddingCard, ["callout", "paddingLeftPx"], this.t("callout.paddingLeft"), this.t("callout.paddingLeftDesc"));
     this.addNumber(paddingCard, ["callout", "paddingRightPx"], this.t("callout.paddingRight"), this.t("callout.paddingRightDesc"));
+    this.addToggle(paddingCard, ["callout", "stripContentIndent"], this.t("callout.stripContentIndent"), this.t("callout.stripContentIndentDesc"));
 
     const titleCard = this.addGroup(content, "title", this.t("callout.title"), {
       shortLabel: this.t("short.calloutTitle"),
@@ -377,6 +378,7 @@ export class SettingsCatalog {
     this.addNumber(bodyCard, ["blockquote", "listBlockStartEm"], this.t("list.blockTop"), this.t("blockquote.listBlockTopDesc"));
     this.addNumber(bodyCard, ["blockquote", "listBlockEndEm"], this.t("list.blockBottom"), this.t("blockquote.listBlockBottomDesc"));
 
+    this.renderBlockquoteEmbedFields(content);
     this.renderTableFields(
       content,
       "table",
@@ -416,11 +418,23 @@ export class SettingsCatalog {
     const embedsCard = this.addGroup(content, "embeds", this.t("embeds.group"), { infoBoxes: [this.t("embeds.groupDesc")] });
     this.addToggle(embedsCard, ["embeds", "mediaEnabled"], this.t("embeds.media"), this.t("embeds.mediaDesc"));
     this.addToggle(embedsCard, ["embeds", "genericEnabled"], this.t("embeds.generic"), this.t("embeds.genericDesc"));
+    this.addToggle(embedsCard, ["embeds", "lineBreakImagesEnabled"], this.t("embeds.lineBreakImages"), this.t("embeds.lineBreakImagesDesc"));
     const imageBgCard = this.addGroup(content, "imageBackground", this.t("imageBg.group"), { infoBoxes: [this.t("imageBg.groupDesc")] });
     this.addToggle(imageBgCard, ["imageBackground", "enabled"], this.t("imageBg.enabled"), this.t("imageBg.enabledDesc"));
+    this.addToggle(imageBgCard, ["imageBackground", "inlineEnabled"], this.t("imageBg.inlineEnabled"), this.t("imageBg.inlineEnabledDesc"));
     this.addImageBackgroundSlot(imageBgCard, "dark", this.t("imageBg.dark"), this.t("imageBg.darkDesc"));
     this.addImageBackgroundSlot(imageBgCard, "light", this.t("imageBg.light"), this.t("imageBg.lightDesc"));
     this.addImageBackgroundSlot(imageBgCard, "corsFallback", this.t("imageBg.corsFallback"), this.t("imageBg.corsFallbackDesc"));
+  }
+
+  private renderBlockquoteEmbedFields(container: SettingsFieldGroup[]): void {
+    const card = this.addGroup(container, "embeds", this.t("blockquote.image"), {
+      shortLabel: this.t("short.calloutEmbeds"),
+    });
+    this.addNumber(card, ["blockquote", "image", "maxWidthPct"], this.t("image.maxWidth"), this.t("image.maxWidthDesc"));
+    this.addNumber(card, ["blockquote", "image", "radiusPx"], this.t("image.radius"), this.t("image.radiusDesc"));
+    this.addNumber(card, ["blockquote", "embedMarginTopPx"], this.t("callout.embedMarginTop"), this.t("blockquote.embedMarginTopDesc"));
+    this.addNumber(card, ["blockquote", "embedMarginBottomPx"], this.t("callout.embedMarginBottom"), this.t("blockquote.embedMarginBottomDesc"));
   }
 
   private renderCalloutEmbedFields(container: SettingsFieldGroup[]): void {

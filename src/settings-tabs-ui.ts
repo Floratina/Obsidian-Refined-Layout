@@ -24,6 +24,8 @@ export interface SegmentedControlHandle<T extends string = string> {
 export interface TabOption<T extends string = string> {
   value: T;
   label: string;
+  badge?: number;
+  badgeTone?: "neutral" | "danger";
   controlsId?: string;
   title?: string;
 }
@@ -504,8 +506,10 @@ export function createTabsControl<T extends string>(
   interface Entry {
     value: T;
     button: HTMLButtonElement;
+    innerEl: HTMLElement;
     labelEl: HTMLElement;
     ghostEl: HTMLElement;
+    badgeEl: HTMLElement | null;
     dispose: () => void;
   }
 
@@ -627,6 +631,14 @@ export function createTabsControl<T extends string>(
     });
     const inner = createDomElement(button, "span", { cls: "rl-tabs__trigger-inner" });
     const { labelEl, ghostEl } = createLabelStack(inner, item.label);
+    let badgeEl: HTMLElement | null = null;
+    if (item.badge !== undefined) {
+      badgeEl = createDomElement(inner, "span", {
+        cls: `rl-tabs__badge${item.badgeTone === "danger" ? " is-danger" : ""}`,
+        text: item.badge > 999 ? "999+" : String(item.badge),
+        attr: { "aria-hidden": "true" },
+      });
+    }
 
     const onClick = () => {
       if (destroyed) return;
@@ -676,7 +688,7 @@ export function createTabsControl<T extends string>(
       button.remove?.();
     };
 
-    return { value: item.value, button, labelEl, ghostEl, dispose };
+    return { value: item.value, button, innerEl: inner, labelEl, ghostEl, badgeEl, dispose };
   };
 
   const renderItems = (items: readonly TabOption<T>[], nextValue: T | null) => {
@@ -697,6 +709,22 @@ export function createTabsControl<T extends string>(
         if (entry.labelEl.textContent !== item.label) {
           entry.labelEl.textContent = item.label;
           entry.ghostEl.textContent = item.label;
+        }
+        if (item.badge !== undefined) {
+          const text = item.badge > 999 ? "999+" : String(item.badge);
+          if (!entry.badgeEl) {
+            entry.badgeEl = createDomElement(entry.innerEl, "span", {
+              cls: "rl-tabs__badge",
+              text,
+              attr: { "aria-hidden": "true" },
+            });
+          } else if (entry.badgeEl.textContent !== text) {
+            entry.badgeEl.textContent = text;
+          }
+          entry.badgeEl.classList?.toggle("is-danger", item.badgeTone === "danger");
+        } else if (entry.badgeEl) {
+          entry.badgeEl.remove?.();
+          entry.badgeEl = null;
         }
         setNodeAttribute(entry.button, "aria-controls", item.controlsId ?? null);
         setNodeAttribute(entry.button, "title", item.title ?? null);
