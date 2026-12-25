@@ -1,5 +1,6 @@
 import { App, Menu } from "obsidian";
 import { getTranslator } from "./i18n";
+import { noteImageMode } from "./image-background";
 import { ImageBackgroundOverrideModal } from "./image-background-modal";
 import type RefinedLayoutPlugin from "./main";
 
@@ -43,9 +44,9 @@ export class ImageContextMenu {
     const img = target.closest("img")
       ?? target.closest(".image-embed, .image-wrapper")?.querySelector<HTMLImageElement>("img[src]")
       ?? null;
-    if (!this.plugin.isEligibleNoteImage(img)) return;
-    const mode = img.closest(".markdown-source-view.mod-cm6") ? "edit" : "read";
-    if (!this.plugin.settings[mode].modules.images) return;
+    if (!img) return;
+    const mode = noteImageMode(img);
+    if (!mode || !this.plugin.settings[mode].modules.images) return;
     if (typeof Menu.forEvent !== "function") return;
 
     const menu = Menu.forEvent(evt);

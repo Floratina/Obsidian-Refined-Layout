@@ -2,7 +2,8 @@ import { readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import esbuild from "esbuild";
 
-const css = (await readFile(new URL("../styles.css", import.meta.url), "utf8")).replace(/\/\*[\s\S]*?\*\//g, "");
+const css = (await readFile(new URL("../styles.css", import.meta.url), "utf8"))
+  .replace(/\/\*[\s\S]*?\*\//g, comment => comment.replace(/[^\n]/g, ""));
 const failures = [];
 
 async function readTypeScriptSources(directoryUrl) {
@@ -26,6 +27,8 @@ const productionSources = [
 const bundle = await esbuild.build({
   stdin: {
     contents: `export * from "./settings";
+      export { DATAVIEW_BLOCK_SELECTOR } from "./dataview";
+      export { EDIT_VIEW, READ_VIEW, NOTE_EMBED } from "./note-scope";
       export { SettingsCatalog, getSettingsTabs } from "./settings-catalog";
       export { en } from "./i18n/en";
       export { formatImportError } from "./i18n/import-error";`,
@@ -34,7 +37,8 @@ const bundle = await esbuild.build({
   bundle: true, format: "esm", platform: "node", write: false,
 });
 const {
-  DEFAULT_SETTINGS, MODE_KEYS, collectActiveCssVariables, getNumberOptions, toKebabCase,
+  DEFAULT_SETTINGS, MODE_KEYS, DATAVIEW_BLOCK_SELECTOR, collectActiveCssVariables, getNumberOptions, toKebabCase,
+  EDIT_VIEW, READ_VIEW, NOTE_EMBED,
   SettingsCatalog, getSettingsTabs, en, formatImportError, SettingsImportError,
 } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString("base64")}`);
 
@@ -175,34 +179,73 @@ if (openingBraces !== closingBraces) {
   failures.push(`花括号数量不平衡：${openingBraces} / ${closingBraces}`);
 }
 
-const dataviewJsBoundary = ":not(:where(.block-language-dataviewjs *))";
-const unguardedReadingSelectors = css
-  .split(/\r?\n/)
-  .map((line, index) => ({ line, lineNumber: index + 1 }))
-  .filter(({ line }) => /^\s*body\.refined-layout-enabled\.rl-read/.test(line))
-  .filter(({ line }) => !line.includes(dataviewJsBoundary));
-if (unguardedReadingSelectors.length > 0) {
-  failures.push(
-    `阅读模式选择器缺少 DataviewJS 边界：${unguardedReadingSelectors
-      .map(({ lineNumber }) => lineNumber)
-      .join(", ")}`,
-  );
+const dataviewRoots = new Set(DATAVIEW_BLOCK_SELECTOR.split(/\s*,\s*/));
+const dataviewBoundary = new Set([...dataviewRoots].flatMap(root => [root, `${root} *`]));
+if (dataviewRoots.size !== 7 || dataviewRoots.has(".dataview")) failures.push("Dataview 块级根集合异常");
+
+// Require the guard on the subject, outside :is() / :has() and before any
+// pseudo-element. A guard on an ancestor table cannot protect a nested view.
+function guardedSubject(subject) {
+  const element = subject.trim().replace(/::(?:before|after)$/, "");
+  const guard = element.match(/:not\(:where\(([^()]*)\)\)$/);
+  if (!guard || element.includes("::")) return false;
+  const entries = new Set(guard[1].trim().replace(/\s+/g, " ").split(/\s*,\s*/));
+  return entries.size === dataviewBoundary.size && [...entries].every(entry => dataviewBoundary.has(entry));
 }
 
-// Live Preview table widgets also carry .markdown-rendered, so reading-mode
-// table rules must anchor on .markdown-preview-view.markdown-rendered.
-const leakyReadingTableSelectors = css
-  .split(/\r?\n/)
-  .map((line, index) => ({ line, lineNumber: index + 1 }))
-  .filter(({ line }) => /body\.refined-layout-enabled\.rl-read-/.test(line) && /\btable\b/.test(line))
-  .filter(({ line }) => line.includes(".markdown-rendered") && !line.includes(".markdown-preview-view.markdown-rendered"));
-if (leakyReadingTableSelectors.length > 0) {
-  failures.push(
-    `阅读模式表格选择器缺少 .markdown-preview-view 边界，可能泄漏至实时预览：${leakyReadingTableSelectors
-      .map(({ lineNumber }) => lineNumber)
-      .join(", ")}`,
-  );
+const hostedEmbed = `:where(${EDIT_VIEW}, ${READ_VIEW}, .hover-popover) :is(${NOTE_EMBED})`;
+const READ_VIEW_ROOT = `:is(${READ_VIEW}, ${hostedEmbed})`;
+const READ_CONTENT_ROOT = `:is(${READ_VIEW} .markdown-preview-section, ${hostedEmbed}, ${hostedEmbed} :is(.markdown-preview-section, .markdown-preview-sizer))`;
+const embedBoundary = [".markdown-embed", ".markdown-embed *", ".markdown-embed-content", ".markdown-embed-content *"];
+const dialogBoundary = [".modal-container *", ".modal *", ".settings-modal *", ".vertical-tab-content *", ".setting-item *"];
+
+function checkNoteScope(part, subject, report) {
+  // Only consecutive zero-specificity guards on the target count. A guard in
+  // :has(), on an ancestor, or on another comma branch cannot isolate it.
+  const guards = subject.trim().replace(/::(?:before|after)$/, "")
+    .match(/(?::not\(:where\([^()]*\)\))+$/)?.[0] ?? "";
+  const excluded = new Set(guards.replaceAll(":not(:where(", "").replaceAll("))", ",").split(/\s*,\s*/));
+  const excludesEmbed = embedBoundary.every(entry => excluded.has(entry));
+  if (part.includes(".rl-edit-") && !excludesEmbed) report("编辑模式最终作用元素缺少嵌入笔记边界");
+  if ((part.includes(".rl-read-") || part.includes("[data-rl-table-typography"))
+    && !dialogBoundary.every(entry => excluded.has(entry))) report("阅读模式或共用表格规则缺少弹窗边界");
+
+  // A grouped :is() can contain multiple independent module/view pairs.
+  for (const scope of part.matchAll(/\.rl-read-[\w-]+(?:\.[\w-]+)*/g)) {
+    const rest = part.slice(scope.index + scope[0].length);
+    if (/\.rl-read-(?:media|generic-embeds)(?![\w-])/.test(scope[0])) {
+      if (!rest.startsWith(` ${READ_VIEW} `)) report("媒体或网页嵌入缺少阅读视图根");
+      if (!excludesEmbed) report("媒体或网页嵌入最终作用元素缺少嵌入笔记边界");
+    } else {
+      if (!rest.startsWith(` ${READ_VIEW_ROOT} `) && !rest.startsWith(` ${READ_CONTENT_ROOT} `)) {
+        report("阅读模式缺少包含宿主限制的视图根或内容根");
+      }
+      for (const [negative] of part.matchAll(/:not\((?:[^()]|\([^()]*\))*\)/g)) {
+        if (/\.markdown-embed(?:-content)?(?![\w-])/.test(negative)) {
+          report("阅读排版规则误排除了嵌入笔记");
+          break;
+        }
+      }
+    }
+  }
 }
+
+let branchCount = 0;
+for (const rule of css.matchAll(/([^{}]+)\{[^{}]*\}/g)) {
+  const selector = rule[1];
+  if (!selector.includes("body.refined-layout-enabled") && !/\.rl-(?:edit|read)-/.test(selector)) continue;
+  let offset = 0;
+  for (const [part, subject] of selectorSubjects(selector.trim())) {
+    const start = selector.indexOf(part, offset);
+    offset = start + part.length;
+    const report = message => failures.push(`第 ${css.slice(0, rule.index + start).split("\n").length} 行${message}：${part.slice(0, 140)}`);
+    branchCount++;
+    if (!guardedSubject(subject)) report("最终作用元素缺少完整的 Dataview 块级边界");
+    if (/(?<!\btable)(?<!\bul)\.dataview(?![\w-])/.test(part)) report("不能用裸 .dataview 排除行内查询");
+    checkNoteScope(part.replace(/\s+/g, " "), subject.replace(/\s+/g, " "), report);
+  }
+}
+if (!branchCount) failures.push("未找到笔记排版选择器");
 
 const requiredCalloutRules = [
   "callout-title:not(:has(+ .callout-content > *))",
@@ -230,9 +273,9 @@ for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     if (!mode) continue;
     stripIndentModes.add(mode);
     const root = `body.refined-layout-enabled.rl-${mode}-callouts.rl-${mode}-callout-strip-indent`;
-    const view = mode === "edit" ? ".markdown-source-view.mod-cm6" : ".markdown-preview-view.markdown-rendered";
+    const view = mode === "edit" ? EDIT_VIEW : READ_VIEW_ROOT;
     if (!part.replace(/\s+/g, " ").startsWith(`${root} ${view} `) || !subject.startsWith(".callout-content:")
-      || !subject.includes(dataviewJsBoundary) || !subject.includes(calloutBoundary)) {
+      || !guardedSubject(subject) || !subject.includes(calloutBoundary)) {
       failures.push(`Callout 内容区消除缩进规则缺少模式或隔离限制：${part}`);
     }
     for (const property of ["padding-left", "padding-inline-start", "margin-left", "margin-inline-start"]) {
@@ -299,8 +342,8 @@ const requiredEmbedAndImageRules = [
   "--rl-read-blockquote-image-radius-px",
   "--rl-edit-blockquote-embed-margin-top-px",
   "--rl-read-blockquote-embed-margin-top-px",
-  ".markdown-preview-section > .el-p > p[data-rl-standalone-image] > .image-embed:",
-  ".markdown-preview-section > .el-p > p[data-rl-standalone-image] > .image-embed img[src]:",
+  `${READ_CONTENT_ROOT} > .el-p > p[data-rl-standalone-image] > .image-embed:`,
+  `${READ_CONTENT_ROOT} > .el-p > p[data-rl-standalone-image] > .image-embed img[src]:`,
   "+ .el-p:has(> p[data-rl-standalone-image] > :is(img[src], .image-embed)):",
 ];
 for (const rule of requiredEmbedAndImageRules) {
@@ -360,8 +403,8 @@ const requiredMermaidRules = [
   "--rl-read-callout-mermaid-portrait-max-width-pct",
   "--rl-edit-callout-mermaid-landscape-min-width-px",
   "--rl-read-callout-mermaid-landscape-min-width-px",
-  ".markdown-source-view.mod-cm6 .mermaid",
-  ".markdown-preview-view.markdown-rendered .mermaid",
+  `${EDIT_VIEW} .mermaid`,
+  `${READ_VIEW_ROOT} .mermaid`,
   "> svg:not(.pele)",
   "> svg.pele",
   "height: auto;",
@@ -488,5 +531,5 @@ if (failures.length > 0) {
   console.error(failures.join("\n"));
   process.exitCode = 1;
 } else {
-  console.log(`CSS check passed: ${generated.size} active variables, ${Object.keys(en).length} translation keys.`);
+  console.log(`CSS check passed: ${branchCount} note selectors, ${generated.size} active variables, ${Object.keys(en).length} translation keys.`);
 }

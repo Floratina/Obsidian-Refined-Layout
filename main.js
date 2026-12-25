@@ -102,9 +102,65 @@ async function copyTextToClipboard(text, doc, sourceTextarea) {
 // src/blank-line-navigation.ts
 var import_state = require("@codemirror/state");
 var import_view = require("@codemirror/view");
-var TABLE_EXCLUDED = ".canvas-wrapper, .canvas-node, .mermaid, .block-language-dataviewjs, .markdown-embed";
+
+// src/dataview.ts
+var CUSTOM_DATAVIEW_BLOCK = "rl-dataview-block";
+var BLOCK_CLASSES = ["block-language-dataview", "block-language-dataviewjs", "dataview-container", "dataview-error-box", CUSTOM_DATAVIEW_BLOCK];
+var DATAVIEW_BLOCK_SELECTOR = `${BLOCK_CLASSES.map((name) => `.${name}`).join(", ")}, table.dataview, ul.dataview`;
+var BLOCK_CLASS = new RegExp(`(?:^|\\s)(?:${BLOCK_CLASSES.join("|")})(?:\\s|$)`);
+var VIEW_CLASS = /(?:^|\s)dataview(?:\s|$)/;
+function dataviewScopeChanged(element, previous) {
+  const current = element.getAttribute("class") ?? "";
+  if (BLOCK_CLASS.test(current) !== BLOCK_CLASS.test(previous ?? "")) return true;
+  return (element.tagName === "TABLE" || element.tagName === "UL") && VIEW_CLASS.test(current) !== VIEW_CLASS.test(previous ?? "");
+}
+function customDataviewClass() {
+  const api = window.DataviewAPI;
+  const keyword = api?.settings?.dataviewJsKeyword;
+  return keyword && keyword !== "dataviewjs" && keyword !== "dataview" && !/\s/.test(keyword) ? `block-language-${keyword}` : null;
+}
+function markCustomDataviewBlocks(root, className) {
+  for (const block of root.getElementsByClassName(className)) block.classList.add(CUSTOM_DATAVIEW_BLOCK);
+}
+function updateCustomDataviewBlock(element, className) {
+  element.classList.toggle(CUSTOM_DATAVIEW_BLOCK, !!className && element.classList.contains(className));
+}
+function clearCustomDataviewBlocks(doc) {
+  for (const block of doc.querySelectorAll(`.${CUSTOM_DATAVIEW_BLOCK}`)) block.classList.remove(CUSTOM_DATAVIEW_BLOCK);
+}
+
+// src/note-scope.ts
+var EDIT_VIEW = ".markdown-source-view.mod-cm6";
+var READ_VIEW = ".markdown-preview-view.markdown-rendered";
+var NOTE_EMBED = ".markdown-embed, .markdown-embed-content";
+var EMBED_HOST = `${EDIT_VIEW}, ${READ_VIEW}, .hover-popover`;
+var NON_NOTE = ".modal-container, .modal, .settings-modal, .vertical-tab-content, .setting-item";
+function isHostedNoteEmbed(embed) {
+  return !!embed.closest(EMBED_HOST) && !embed.closest(NON_NOTE);
+}
+function noteMode(element, embed) {
+  if (embed) return isHostedNoteEmbed(embed) ? "read" : null;
+  if (element.closest(NON_NOTE)) return null;
+  return element.closest(EDIT_VIEW) ? "edit" : element.closest(READ_VIEW) ? "read" : null;
+}
+function closestInNote(element, selector, embed) {
+  const match = element.closest(selector);
+  return embed && !embed.contains(match) ? null : match;
+}
+var SCOPE_CLASS = /(?:^|\s)(?:markdown-embed(?:-content)?|markdown-source-view|mod-cm6|markdown-preview-view|markdown-rendered|hover-popover|modal-container|modal|settings-modal|vertical-tab-content|setting-item|canvas-wrapper|canvas-node|canvas-embed|mermaid|cm-callout|callout|el-blockquote)(?:\s|$)/;
+function noteScopeChanged(element, previous) {
+  const current = element.getAttribute("class") ?? "";
+  if (!SCOPE_CLASS.test(current) && !SCOPE_CLASS.test(previous ?? "")) return false;
+  const old = (previous ?? "").split(/\s+/);
+  for (const name of old) if (SCOPE_CLASS.test(name) && !element.classList.contains(name)) return true;
+  for (const name of element.classList) if (SCOPE_CLASS.test(name) && !old.includes(name)) return true;
+  return false;
+}
+
+// src/blank-line-navigation.ts
+var TABLE_EXCLUDED = `.canvas-wrapper, .canvas-node, .mermaid, ${DATAVIEW_BLOCK_SELECTOR}, ${NOTE_EMBED}`;
 var EXCLUDED = `${TABLE_EXCLUDED}, .callout, .cm-callout, .cm-table-widget`;
-var EMBED_EXCLUDED = ".callout, .cm-callout, .cm-table-widget, .mermaid, .block-language-dataviewjs";
+var EMBED_EXCLUDED = `.callout, .cm-callout, .cm-table-widget, .mermaid, ${DATAVIEW_BLOCK_SELECTOR}`;
 var HTML_EXCLUDED = `${EMBED_EXCLUDED}, input, textarea, select, [contenteditable="true"]`;
 var EMBED = '.external-embed, .internal-embed, .webview-frame, .image-embed, .video-embed, .audio-embed, .cm-html-embed, iframe, video, audio, img[src][contenteditable="false"]';
 var AFTER_WIDGET = `${EMBED}, .cm-image-reveal-gap`;
@@ -339,10 +395,11 @@ var CELL_WRAPPER = ".table-cell-wrapper";
 var CELL_CONTENT = `${CELL}, ${CELL_WRAPPER}`;
 var LIST_CHROME = ".list-bullet, .list-collapse-indicator, input.task-list-item-checkbox, ul, ol";
 var IMAGE = "img[src], .image-embed";
-var EXCLUDED2 = ".canvas-wrapper, .canvas-node, .canvas-embed, .mermaid, .block-language-dataviewjs, .block-language-dataview, .pdf-embed, .metadata-container, .view-header, .embedded-backlinks";
-var READ_CONTENT = ".markdown-preview-view.markdown-rendered .markdown-preview-section";
-var EDIT_CALLOUT = ".markdown-source-view.mod-cm6 :is(.callout, .cm-callout) .callout-content";
-var EDIT_TABLE = `.markdown-source-view.mod-cm6 .cm-content, ${EDIT_CALLOUT}`;
+var EXCLUDED2 = `.canvas-wrapper, .canvas-node, .canvas-embed, .mermaid, ${DATAVIEW_BLOCK_SELECTOR}, .pdf-embed, .metadata-container, .view-header, .embedded-backlinks`;
+var READ_CONTENT = `${READ_VIEW} .markdown-preview-section`;
+var EDIT_CALLOUT = `${EDIT_VIEW} :is(.callout, .cm-callout) .callout-content`;
+var EDIT_TABLE = `${EDIT_VIEW} .cm-content, ${EDIT_CALLOUT}`;
+var EDITOR_EXCLUDED = `${EXCLUDED2}, ${NOTE_EMBED}`;
 function wikiImage(text) {
   let end = text.length - 2;
   for (let i = 3; i < text.length; i++) {
@@ -468,15 +525,16 @@ function isStandaloneImageContainer(container) {
 }
 function isInlineNoteImage(img) {
   if (img.closest(".lightbox")) return false;
-  const container = img.closest("p, li, td, th, .cm-line");
+  const embed = img.closest(NOTE_EMBED);
+  const container = closestInNote(img, "p, li, td, th, .cm-line", embed);
   if (!container) return false;
   if (container.matches(".cm-line")) {
     if (container.closest(TABLE)) return !container.hasAttribute(STANDALONE_CONTEXT_IMAGE_ATTR);
     return !EDITOR_ATTRIBUTES.some((name) => container.hasAttribute(name));
   }
-  const cell = container.closest(CELL);
+  const cell = closestInNote(container, CELL, embed);
   if (cell) return !pureCellLayer(cell)?.contains(img);
-  if (img.closest(`[${STANDALONE_LINE_IMAGE_ATTR}]`)) return false;
+  if (closestInNote(img, `[${STANDALONE_LINE_IMAGE_ATTR}]`, embed)) return false;
   return !isStandaloneImageContainer(container);
 }
 var MarkdownContext = class _MarkdownContext {
@@ -580,7 +638,7 @@ function createImageLayoutExtension(getSettings) {
   function context(view, previous) {
     const connected = view.dom.isConnected;
     const inTable = !!view.dom.closest(TABLE);
-    const excluded = !!view.dom.closest(EXCLUDED2);
+    const excluded = !!view.dom.closest(EDITOR_EXCLUDED);
     const live = livePreview(view);
     const lineBreaks = getSettings?.().edit.embeds.lineBreakImagesEnabled ?? true;
     if (previous && previous.connected === connected && previous.inTable === inTable && previous.excluded === excluded && previous.live === live && previous.lineBreaks === lineBreaks) return previous;
@@ -685,7 +743,7 @@ var MARKED = `:is(p, li)[${STANDALONE_IMAGE_ATTR}]:not(.cm-line)`;
 var LINE_MARKS = `[${STANDALONE_LINE_IMAGE_ATTR}], [${STANDALONE_LINE_BREAK_ATTR}]`;
 var TABLE_MARKED = `[${STANDALONE_TABLE_IMAGE_ATTR}]`;
 var CANDIDATES = `${MARKED}, ${TABLE_MARKED}, :is(${CELL_CONTENT}):has(> img[src], > .image-embed), :is(p, li):has(> img[src], > .image-embed, > :is(${LINE_MARKS}))`;
-var SCOPE_CLASS = /(?:^|\s)(?:markdown-preview-view|markdown-rendered|markdown-preview-section|markdown-source-view|mod-cm6|cm-content|cm-callout|callout|callout-content|el-p|cm-table-widget|canvas-wrapper|canvas-node|canvas-embed|mermaid|block-language-dataviewjs|block-language-dataview|pdf-embed|metadata-container|view-header|embedded-backlinks)(?:\s|$)/;
+var SCOPE_CLASS2 = /(?:^|\s)(?:markdown-preview-section|is-live-preview|cm-content|callout-content|el-p|cm-table-widget|canvas-embed|mermaid|pdf-embed|metadata-container|view-header|embedded-backlinks)(?:\s|$)/;
 function updateLineImages(container, enabled) {
   let changed = false;
   let candidate = null;
@@ -767,7 +825,7 @@ var ImageLayoutClassifier = class {
         }
         if (record.type === "attributes") {
           if (parent?.matches("p, li")) containers.add(parent);
-          if (record.attributeName === "class" && (SCOPE_CLASS.test(target.getAttribute("class") ?? "") || SCOPE_CLASS.test(record.oldValue ?? ""))) collect(target);
+          if (record.attributeName === "class" && (SCOPE_CLASS2.test(target.getAttribute("class") ?? "") || SCOPE_CLASS2.test(record.oldValue ?? "") || noteScopeChanged(target, record.oldValue) || dataviewScopeChanged(target, record.oldValue))) collect(target);
         } else if (record.type === "childList") {
           for (const node of record.addedNodes) collect(node);
           for (const node of record.removedNodes) {
@@ -806,24 +864,26 @@ var ImageLayoutClassifier = class {
     const settings = this.getSettings?.();
     for (const p of containers) {
       if (p.ownerDocument !== doc || p.matches(".cm-line")) continue;
-      if (p.matches(`${CELL_CONTENT}, ${TABLE_MARKED}`)) {
-        const edit2 = p.closest(EDIT_TABLE);
-        const cell = p.closest(CELL);
-        const pure = !!cell && p.isConnected && !!(edit2 || p.closest(READ_CONTENT)) && !p.closest(EXCLUDED2) && pureCellLayer(cell) === p;
+      const embed = p.closest(NOTE_EMBED);
+      const inCell = p.matches(`${CELL_CONTENT}, ${TABLE_MARKED}`);
+      const edit = !embed && !!p.closest(inCell ? EDIT_TABLE : EDIT_CALLOUT);
+      const eligible = p.isConnected && (embed ? isHostedNoteEmbed(embed) : edit || !!p.closest(READ_CONTENT)) && !p.closest(EXCLUDED2);
+      if (inCell) {
+        const cell = closestInNote(p, CELL, embed);
+        const pure = eligible && !!cell && pureCellLayer(cell) === p;
         if (p.hasAttribute(STANDALONE_TABLE_IMAGE_ATTR) !== pure) {
           p.toggleAttribute(STANDALONE_TABLE_IMAGE_ATTR, pure);
-          if (edit2 && p.isConnected) measure = true;
+          if (p.isConnected && (edit || embed?.closest(EDIT_VIEW))) measure = true;
         }
         continue;
       }
-      const edit = p.closest(EDIT_CALLOUT);
-      const eligible = p.isConnected && !!(edit || p.closest(READ_CONTENT)) && !p.closest(`${EXCLUDED2}, ${TABLE}`);
-      const standalone = eligible && isStandaloneImageParagraph(p);
+      const paragraph = eligible && !closestInNote(p, TABLE, embed);
+      const standalone = paragraph && isStandaloneImageParagraph(p);
       const changed = p.hasAttribute(STANDALONE_IMAGE_ATTR) !== standalone;
       if (changed) p.toggleAttribute(STANDALONE_IMAGE_ATTR, standalone);
-      const lines = eligible && !standalone && (settings?.[edit ? "edit" : "read"].embeds.lineBreakImagesEnabled ?? true) && p.matches(".el-p > p, blockquote p, .callout-content p, li, li > p") && !!p.querySelector(":scope > br");
+      const lines = paragraph && !standalone && (settings?.[edit ? "edit" : "read"].embeds.lineBreakImagesEnabled ?? true) && (!!embed || p.matches(".el-p > p, blockquote p, .callout-content p, li, li > p")) && !!p.querySelector(":scope > br");
       const lineChanged = (lines || !!p.querySelector(`:scope > :is(${LINE_MARKS})`)) && updateLineImages(p, lines);
-      if ((changed || lineChanged) && edit && p.isConnected) measure = true;
+      if ((changed || lineChanged) && p.isConnected && (edit || embed?.closest(EDIT_VIEW))) measure = true;
     }
     const win = doc.defaultView;
     if (measure && win && this.requestMeasure && !this.measureFrames.has(doc)) {
@@ -1682,9 +1742,8 @@ function resolveEffectiveImageBackground(params) {
   }
   return NONE;
 }
-var EDIT_VIEW = ".markdown-source-view.mod-cm6";
-var CONTENT = `${EDIT_VIEW} .cm-content, .markdown-preview-view.markdown-rendered .markdown-preview-section`;
-var EXCLUDED3 = ".canvas-wrapper, .canvas-node, .canvas-embed, .mermaid, .block-language-dataviewjs, .block-language-dataview, .pdf-embed, .callout-icon, .metadata-container, .view-header, .embedded-backlinks";
+var CONTENT = `${EDIT_VIEW} .cm-content, ${READ_VIEW} .markdown-preview-section`;
+var EXCLUDED3 = `.canvas-wrapper, .canvas-node, .canvas-embed, .mermaid, ${DATAVIEW_BLOCK_SELECTOR}, .pdf-embed, .callout-icon, .metadata-container, .view-header, .embedded-backlinks`;
 var ATTRIBUTE = "data-rl-img-bg";
 var INLINE_ATTRIBUTE = "data-rl-img-bg-inline";
 var COLOR = "--rl-img-bg-color";
@@ -1757,6 +1816,13 @@ async function sampleLocalBlob(doc, blob, task) {
 function themeOf(doc) {
   return doc.body.classList.contains("theme-dark") ? "dark" : "light";
 }
+function noteImageMode(element) {
+  if (element?.tagName !== "IMG" || !element.getAttribute("src")?.trim() || element.matches("img.cm-widgetBuffer, img.emoji") || element.closest(`${EXCLUDED3}, .lightbox, .rl-image-bg-modal`)) return null;
+  const embed = element.closest(NOTE_EMBED);
+  if (embed) return isHostedNoteEmbed(embed) ? "read" : null;
+  if (!element.closest(CONTENT)) return null;
+  return element.closest(EDIT_VIEW) ? "edit" : "read";
+}
 var ImageBackgroundController = class {
   constructor(app, getSettings, requestMeasure) {
     this.app = app;
@@ -1780,10 +1846,10 @@ var ImageBackgroundController = class {
     };
   }
   isEligibleNoteImage(element) {
-    return element?.tagName === "IMG" && !!element.getAttribute("src")?.trim() && !element.matches("img.cm-widgetBuffer, img.emoji") && !!element.closest(CONTENT) && !element.closest(`${EXCLUDED3}, .lightbox, .rl-image-bg-modal`);
+    return noteImageMode(element) !== null;
   }
   isEligibleLightboxImage(element) {
-    return element?.tagName === "IMG" && !!element.getAttribute("src")?.trim() && !!element.closest(".lightbox .media-wrapper") && !element.closest(".rl-image-bg-modal, .clickable-icon");
+    return element?.tagName === "IMG" && !!element.getAttribute("src")?.trim() && !!element.closest(".lightbox .media-wrapper") && !element.closest(`.rl-image-bg-modal, .clickable-icon, ${DATAVIEW_BLOCK_SELECTOR}`);
   }
   isManagedImage(element) {
     return this.isEligibleNoteImage(element) || this.isEligibleLightboxImage(element);
@@ -1950,13 +2016,14 @@ var ImageBackgroundController = class {
     return inverted;
   }
   imageContext(img) {
-    if (!this.isManagedImage(img)) return null;
-    const lightbox = !!img.closest(".lightbox");
+    const noteMode2 = noteImageMode(img);
+    const lightbox = noteMode2 === null;
+    if (lightbox && !this.isEligibleLightboxImage(img)) return null;
     const record = this.resolveRecord(img, lightbox);
     if (!record) return null;
     const { identity, hashHint } = record;
     const settings = this.getSettings();
-    const mode = lightbox ? this.lightboxMode(img.ownerDocument, settings) : img.closest(EDIT_VIEW) ? "edit" : "read";
+    const mode = noteMode2 ?? this.lightboxMode(img.ownerDocument, settings);
     const theme = themeOf(img.ownerDocument);
     const override = settings.imageBackgroundOverrides[identity.key] ?? null;
     const isInline = !lightbox && isInlineNoteImage(img);
@@ -2089,7 +2156,7 @@ var ImageBackgroundController = class {
       for (const record of records) {
         const target = record.type === "characterData" ? record.target.parentElement : record.target;
         if (!target) continue;
-        if (record.attributeName && IMAGE_LAYOUT_ATTRIBUTES.includes(record.attributeName) || target.matches("img, .internal-embed, .image-embed, .image-wrapper") || target.closest(".lightbox") || record.type !== "attributes" && target.matches("p, li, td, th, .table-cell-wrapper")) collect(target);
+        if (record.attributeName && IMAGE_LAYOUT_ATTRIBUTES.includes(record.attributeName) || target.matches("img, .internal-embed, .image-embed, .image-wrapper") || target.closest(".lightbox") || record.attributeName === "class" && (noteScopeChanged(target, record.oldValue) || dataviewScopeChanged(target, record.oldValue)) || record.type !== "attributes" && target.matches("p, li, td, th, .table-cell-wrapper")) collect(target);
         for (const node of record.addedNodes) collect(node);
       }
       for (const img of images) {
@@ -2103,6 +2170,7 @@ var ImageBackgroundController = class {
       subtree: true,
       characterData: true,
       attributes: true,
+      attributeOldValue: true,
       attributeFilter: ["src", "class", ...IMAGE_LAYOUT_ATTRIBUTES]
     });
     this.observers.set(doc, observer);
@@ -3940,9 +4008,9 @@ var ImageContextMenu = class {
       const target = rawTarget.nodeType === 1 ? rawTarget : rawTarget.parentElement ?? null;
       if (!target) return;
       const img = target.closest("img") ?? target.closest(".image-embed, .image-wrapper")?.querySelector("img[src]") ?? null;
-      if (!this.plugin.isEligibleNoteImage(img)) return;
-      const mode = img.closest(".markdown-source-view.mod-cm6") ? "edit" : "read";
-      if (!this.plugin.settings[mode].modules.images) return;
+      if (!img) return;
+      const mode = noteImageMode(img);
+      if (!mode || !this.plugin.settings[mode].modules.images) return;
       if (typeof import_obsidian3.Menu.forEvent !== "function") return;
       const menu = import_obsidian3.Menu.forEvent(evt);
       if (this.annotatedMenus.has(menu)) return;
@@ -6677,10 +6745,17 @@ var UpdateNotesModal = class extends import_obsidian7.Modal {
 };
 
 // src/table-typography.ts
+var CONTEXT_ATTRIBUTE = "data-rl-table-context";
 var TABLE_ATTRIBUTE = "data-rl-table-typography";
 var BLANK_CLASS = "rl-table-blank-line";
-var EXCLUDED4 = ".canvas-wrapper, .canvas-node, .mermaid, .block-language-dataviewjs";
-var BREAK_EXCLUDED = "pre, code, svg, math, .math, .MathJax, .markdown-embed";
+var EXCLUDED4 = `.canvas-wrapper, .canvas-node, .canvas-embed, .mermaid, ${DATAVIEW_BLOCK_SELECTOR}`;
+var BREAK_EXCLUDED = `pre, code, svg, math, .math, .MathJax, ${DATAVIEW_BLOCK_SELECTOR}`;
+function updateAttribute(table, name, value) {
+  if (table.getAttribute(name) === value) return false;
+  if (value === null) table.removeAttribute(name);
+  else table.setAttribute(name, value);
+  return true;
+}
 function previousContent(node) {
   let previous = node.previousSibling;
   while (previous && (previous.nodeType === Node.COMMENT_NODE || previous.nodeType === Node.TEXT_NODE && /^[\t\r\n ]*$/.test(previous.textContent ?? ""))) {
@@ -6722,15 +6797,24 @@ var TableTypography = class {
     const writes = /* @__PURE__ */ new Map();
     const observer = new MutationObserver((records) => {
       const dirty = /* @__PURE__ */ new Map();
+      const collect = (element) => {
+        if (element.matches("table")) dirty.set(element, null);
+        if (element.childElementCount) {
+          for (const nested of element.querySelectorAll("table")) dirty.set(nested, null);
+          if (element.matches(NOTE_EMBED) && !element.closest("table")) {
+            for (const blank of element.querySelectorAll(`span.${BLANK_CLASS}:not(table *)`)) unwrap(blank);
+          }
+        }
+      };
       for (const record of records) {
         if (ownWrite(record, writes)) continue;
+        if (record.type === "attributes") {
+          const root = record.target;
+          if (!noteScopeChanged(root, record.oldValue) && !dataviewScopeChanged(root, record.oldValue)) continue;
+          collect(root);
+        }
         for (const node of record.addedNodes) {
-          if (node.nodeType !== Node.ELEMENT_NODE) continue;
-          const element = node;
-          if (element.matches("table")) dirty.set(element, null);
-          if (element.childElementCount) {
-            for (const nested of element.querySelectorAll("table")) dirty.set(nested, null);
-          }
+          if (node.nodeType === Node.ELEMENT_NODE) collect(node);
         }
         const target = record.type === "characterData" ? record.target.parentElement : record.target;
         const table = target?.closest("table");
@@ -6751,7 +6835,13 @@ var TableTypography = class {
         if (doc.body.contains(table)) this.updateTable(table, writes, cells);
       }
     });
-    observer.observe(doc.body, { childList: true, subtree: true, characterData: true });
+    observer.observe(doc.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributeFilter: ["class"],
+      attributeOldValue: true
+    });
     this.observers.set(doc, { observer, writes });
     for (const table of doc.querySelectorAll("table")) this.updateTable(table, writes, null);
   }
@@ -6772,28 +6862,31 @@ var TableTypography = class {
     if (!observer) return;
     observer.disconnect();
     this.observers.delete(doc);
-    for (const table of doc.querySelectorAll(`table[${TABLE_ATTRIBUTE}]`)) {
+    for (const table of doc.querySelectorAll(`table[${CONTEXT_ATTRIBUTE}], table[${TABLE_ATTRIBUTE}]`)) {
+      table.removeAttribute(CONTEXT_ATTRIBUTE);
       table.removeAttribute(TABLE_ATTRIBUTE);
     }
     for (const blank of doc.querySelectorAll(`span.${BLANK_CLASS}`)) unwrap(blank);
   }
   // undefined: settings refresh; null: new or restructured table; set: local edits.
   updateTable(table, writes, cells) {
-    const mode = table.closest(".markdown-source-view.mod-cm6") ? "edit" : table.closest(".markdown-preview-view.markdown-rendered") ? "read" : null;
-    const context = table.closest(".callout, .cm-callout") ? "callout" : table.closest("blockquote, .el-blockquote") ? "blockquote" : null;
-    const module2 = context === "callout" ? "callouts" : context === "blockquote" ? "blockquotes" : "tables";
-    const enabled = mode !== null && !table.closest(EXCLUDED4) && this.getSettings()[mode].modules[module2];
-    const expected = enabled ? `${mode}-${context ? `${context}-table` : "table"}` : null;
-    if (table.getAttribute(TABLE_ATTRIBUTE) !== expected) {
-      if (expected === null) table.removeAttribute(TABLE_ATTRIBUTE);
-      else table.setAttribute(TABLE_ATTRIBUTE, expected);
-    } else if (cells === void 0) {
-      return;
+    const embed = table.closest(NOTE_EMBED);
+    const mode = table.closest(EXCLUDED4) ? null : noteMode(table, embed);
+    let owner = null;
+    let enabled = false;
+    if (mode !== null) {
+      const context = closestInNote(table, ".callout, .cm-callout", embed) ? "callout" : closestInNote(table, "blockquote, .el-blockquote", embed) ? "blockquote" : null;
+      const module2 = context === "callout" ? "callouts" : context === "blockquote" ? "blockquotes" : "tables";
+      owner = `${mode}-${context ? `${context}-table` : "table"}`;
+      enabled = this.getSettings()[mode].modules[module2];
+    }
+    const contextChanged = updateAttribute(table, CONTEXT_ATTRIBUTE, owner);
+    const typographyChanged = updateAttribute(table, TABLE_ATTRIBUTE, enabled ? owner : null);
+    if (contextChanged || typographyChanged || cells === null) {
+      this.updateContent(table, table, enabled, writes);
     } else if (cells) {
       for (const cell of cells) this.updateContent(table, cell, enabled, writes);
-      return;
     }
-    this.updateContent(table, table, enabled, writes);
   }
   updateContent(table, root, enabled, writes) {
     for (const blank of root.querySelectorAll(`span.${BLANK_CLASS}`)) {
@@ -6814,6 +6907,8 @@ var TableTypography = class {
   }
   isRenderedContent(table, element) {
     if (element.closest("table") !== table || !element.closest("th, td") || element.closest(BREAK_EXCLUDED)) return false;
+    const embed = element.closest(NOTE_EMBED);
+    if (embed && table.contains(embed)) return false;
     const editor = element.closest(".cm-editor");
     return !editor || !table.contains(editor);
   }
@@ -6822,9 +6917,8 @@ var TableTypography = class {
 // src/video-embed.ts
 var VIDEO_EMBED_ATTRIBUTE = "data-rl-video-embed";
 var VIDEO_ASPECT_RATIO_PROPERTY = "--rl-video-aspect-ratio";
-var EDIT_VIEW2 = ".markdown-source-view.mod-cm6";
-var NOTE_VIEWS = `${EDIT_VIEW2}, .markdown-preview-view.markdown-rendered`;
-var EXCLUDED5 = ".canvas-wrapper, .canvas-node, .canvas-embed, .markdown-embed, .pdf-embed, .mermaid, .block-language-dataviewjs, .block-language-dataview, .cm-table-widget, table";
+var NOTE_VIEWS = `${EDIT_VIEW}, ${READ_VIEW}`;
+var EXCLUDED5 = `.canvas-wrapper, .canvas-node, .canvas-embed, ${NOTE_EMBED}, .pdf-embed, .mermaid, ${DATAVIEW_BLOCK_SELECTOR}, .cm-table-widget, table`;
 var KIND = "data-rl-embed-kind";
 var SIZED = "data-rl-embed-sized";
 var AUDIO = "data-rl-audio-embed";
@@ -7074,7 +7168,7 @@ var QUOTE_WRAPPER = ":is(blockquote, .cm-line.HyperMD-quote, .cm-line.HyperMD-qu
 var MULTI_BLOCK = ".cm-content, .callout-content";
 var EDIT_LINE = ".cm-content > .cm-line:not(.HyperMD-header, .HyperMD-list-line, .HyperMD-quote, .HyperMD-codeblock)";
 var INLINE_HTML = `${EDIT_LINE} > .cm-html-embed`;
-var EXCLUDED_CLASSES = new Set(EXCLUDED5.split(", ").filter((selector) => selector.startsWith(".")).map((selector) => selector.slice(1)));
+var EXCLUDED_CLASSES = new Set(EXCLUDED5.split(", ").filter((selector) => selector.includes(".")).map((selector) => selector.slice(selector.indexOf(".") + 1)));
 var HIDDEN = '[hidden], [aria-hidden="true"]';
 var MEDIA_WRAPPER = ".cm-html-embed > div:not(.webview-frame), .el-div > div:not(.webview-frame)";
 var BLOCK_HTML = ".cm-content > div.cm-html-embed.cm-embed-block";
@@ -7091,7 +7185,7 @@ function isIconOnlyControl(button) {
   return true;
 }
 function isBlockEmbedChrome(parent, el) {
-  if (!parent.matches(BLOCK_HTML) || !parent.closest(EDIT_VIEW2)) return false;
+  if (!parent.matches(BLOCK_HTML) || !parent.closest(EDIT_VIEW)) return false;
   if (!el.matches("div.embed-actions")) return el.matches(".edit-block-button") && isIconOnlyControl(el);
   for (const node of el.childNodes) {
     if (ignorableNode(node)) continue;
@@ -7186,7 +7280,7 @@ function quoteSlot(element, edit) {
 function supportedSlot(element, kind, isFrame) {
   const parent = element.parentElement;
   if (!parent) return false;
-  const edit = element.closest(NOTE_VIEWS)?.matches(EDIT_VIEW2) === true;
+  const edit = element.closest(NOTE_VIEWS)?.matches(EDIT_VIEW) === true;
   if (element.closest("li, .HyperMD-list-line")) return false;
   if (element.closest("blockquote, .cm-line.HyperMD-quote")) return quoteSlot(element, edit) && visiblePlayer(element);
   const outer = parent.parentElement;
@@ -7378,18 +7472,18 @@ var VideoEmbedClassifier = class {
       }
       const parent = element.parentElement;
       if (parent?.matches(QUOTE_WRAPPER) || (frame || element.tagName === "AUDIO") && parent?.matches(MEDIA_WRAPPER)) wrappers.add(parent);
-      if (changed && view && view.matches(EDIT_VIEW2)) measure = true;
+      if (changed && view && view.matches(EDIT_VIEW)) measure = true;
     }
     for (const wrapper of wrappers) {
       const mediaNode = wrapper.querySelector(`:scope > :is([${VIDEO_EMBED_ATTRIBUTE}], [${KIND}], [${AUDIO}])`);
       let value = null;
       if (mediaNode) {
         const generic = mediaNode.getAttribute(KIND) === "generic";
-        const edit = !!wrapper.closest(EDIT_VIEW2);
+        const edit = !!wrapper.closest(EDIT_VIEW);
         if (wrapper.matches(QUOTE_WRAPPER) && quoteSlot(mediaNode, edit)) value = generic ? "generic" : "media";
         else if (!generic && mediaWrapper(wrapper, mediaNode, edit)) value = "media";
       }
-      if (attribute(wrapper, WRAPPER, value) && wrapper.closest(EDIT_VIEW2)) measure = true;
+      if (attribute(wrapper, WRAPPER, value) && wrapper.closest(EDIT_VIEW)) measure = true;
     }
     if (measure && this.requestMeasure && !this.measureFrames.has(doc)) {
       const win = doc.defaultView ?? window;
@@ -7435,7 +7529,7 @@ var ROOT_CLASS = "refined-layout-enabled";
 var MERMAID_PORTRAIT_CLASS = "rl-mermaid-portrait";
 var MERMAID_NATURAL_WIDTH_PROPERTY = "--rl-mermaid-natural-width";
 var MERMAID_SVG_SELECTOR = ".mermaid > svg";
-var MERMAID_BYPASS_SELECTOR = ".block-language-dataviewjs, .canvas-wrapper, .canvas-node";
+var MERMAID_BYPASS_SELECTOR = `${DATAVIEW_BLOCK_SELECTOR}, .canvas-wrapper, .canvas-node`;
 function readNestedNumber(source, path) {
   let cursor = source;
   for (const key of path) {
@@ -7470,7 +7564,7 @@ var RefinedLayoutPlugin = class extends import_obsidian8.Plugin {
     this.settings = cloneDefaultSettings();
     this.attachedDocuments = /* @__PURE__ */ new Set();
     this.appliedStyles = /* @__PURE__ */ new Map();
-    this.mermaidObservers = /* @__PURE__ */ new Map();
+    this.blockObservers = /* @__PURE__ */ new Map();
     this.saveTimer = null;
     this.invalidMermaidSvgs = /* @__PURE__ */ new WeakSet();
     this.blankLineNavigation = createBlankLineNavigation();
@@ -7735,7 +7829,7 @@ var RefinedLayoutPlugin = class extends import_obsidian8.Plugin {
     if (this.attachedDocuments.has(doc)) return;
     this.attachedDocuments.add(doc);
     this.applyStyles(doc, this.currentStyles());
-    this.startMermaidObserver(doc);
+    this.startBlockObserver(doc);
     this.tableTypography.attachDocument(doc);
     this.videoEmbeds.attachDocument(doc);
     this.imageLayout.attachDocument(doc);
@@ -7745,13 +7839,14 @@ var RefinedLayoutPlugin = class extends import_obsidian8.Plugin {
   }
   detachDocument(doc) {
     if (!this.attachedDocuments.delete(doc)) return;
-    this.mermaidObservers.get(doc)?.disconnect();
-    this.mermaidObservers.delete(doc);
+    this.blockObservers.get(doc)?.disconnect();
+    this.blockObservers.delete(doc);
     this.tableTypography.detachDocument(doc);
     this.videoEmbeds.detachDocument(doc);
     this.imageLayout.detachDocument(doc);
     this.imageBackgrounds.detachDocument(doc);
     this.imageContextMenu.detachDocument(doc);
+    clearCustomDataviewBlocks(doc);
     this.clearAppliedStyles(doc);
   }
   currentStyles() {
@@ -7796,39 +7891,57 @@ var RefinedLayoutPlugin = class extends import_obsidian8.Plugin {
     this.imageBackgrounds.refresh();
     this.blankLineNavigation.requestMeasure();
   }
-  startMermaidObserver(doc) {
+  startBlockObserver(doc) {
+    let appliedCustomClass = customDataviewClass();
+    if (appliedCustomClass) markCustomDataviewBlocks(doc, appliedCustomClass);
     const observer = new MutationObserver((records) => {
+      const keywordClass = customDataviewClass();
+      if (keywordClass !== appliedCustomClass) {
+        if (appliedCustomClass) clearCustomDataviewBlocks(doc);
+        if (keywordClass) markCustomDataviewBlocks(doc, keywordClass);
+        appliedCustomClass = keywordClass;
+        this.refreshMermaidClassifications(doc);
+      }
       for (const record of records) {
-        if (record.type === "attributes" && record.target.instanceOf(Element) && record.target.matches(MERMAID_SVG_SELECTOR)) {
-          if (record.attributeName === "viewBox" && record.target.classList.contains("pele")) {
-            continue;
+        if (record.attributeName === "class") {
+          const root = record.target;
+          if (keywordClass || record.oldValue?.includes(CUSTOM_DATAVIEW_BLOCK)) updateCustomDataviewBlock(root, keywordClass);
+          if (noteScopeChanged(root, record.oldValue) || dataviewScopeChanged(root, record.oldValue)) {
+            this.refreshMermaidClassifications(root);
           }
-          this.classifyMermaid(record.target);
+          continue;
         }
-        for (const node of record.addedNodes) {
-          if (!node.instanceOf(Element)) {
-            continue;
-          }
-          if (node.matches(MERMAID_SVG_SELECTOR)) {
-            this.classifyMermaid(node);
-          }
-          for (const svg of node.querySelectorAll(MERMAID_SVG_SELECTOR)) {
+        if (record.type === "attributes") {
+          const svg = record.target;
+          if (svg.matches(MERMAID_SVG_SELECTOR) && !(record.attributeName === "viewBox" && svg.classList.contains("pele"))) {
             this.classifyMermaid(svg);
           }
+          continue;
+        }
+        for (const node of record.addedNodes) {
+          if (node.nodeType !== Node.ELEMENT_NODE) continue;
+          const element = node;
+          if (keywordClass) {
+            updateCustomDataviewBlock(element, keywordClass);
+            markCustomDataviewBlocks(element, keywordClass);
+          }
+          if (element.matches(MERMAID_SVG_SELECTOR)) this.classifyMermaid(element);
+          this.refreshMermaidClassifications(element);
         }
       }
     });
-    this.mermaidObservers.set(doc, observer);
+    this.blockObservers.set(doc, observer);
     observer.observe(doc.body, {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ["viewBox", "width", "height"]
+      attributeOldValue: true,
+      attributeFilter: ["viewBox", "width", "height", "class"]
     });
     this.refreshMermaidClassifications(doc);
   }
-  refreshMermaidClassifications(doc) {
-    for (const svg of doc.querySelectorAll(MERMAID_SVG_SELECTOR)) {
+  refreshMermaidClassifications(root) {
+    for (const svg of root.querySelectorAll(MERMAID_SVG_SELECTOR)) {
       this.classifyMermaid(svg);
     }
   }
@@ -7837,13 +7950,14 @@ var RefinedLayoutPlugin = class extends import_obsidian8.Plugin {
     if (container === null || !container.classList.contains("mermaid")) {
       throw new Error("Mermaid SVG is missing its .mermaid parent container");
     }
-    const mode = container.closest(".markdown-source-view.mod-cm6") !== null ? "edit" : container.closest(".markdown-preview-view.markdown-rendered") !== null ? "read" : null;
+    const embed = container.closest(NOTE_EMBED);
+    const mode = noteMode(container, embed);
     if (mode === null || container.closest(MERMAID_BYPASS_SELECTOR) !== null) {
       container.classList.remove(MERMAID_PORTRAIT_CLASS);
       svg.style.removeProperty(MERMAID_NATURAL_WIDTH_PROPERTY);
       return;
     }
-    const inCallout = container.closest(".callout, .cm-callout") !== null;
+    const inCallout = closestInNote(container, ".callout, .cm-callout", embed) !== null;
     const config = resolveMermaidConfig(inCallout, this.settings[mode]);
     if (!config.enabled) {
       container.classList.remove(MERMAID_PORTRAIT_CLASS);

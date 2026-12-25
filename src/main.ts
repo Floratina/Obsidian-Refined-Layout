@@ -1,6 +1,10 @@
 import { Notice, Plugin } from "obsidian";
 import { serializeSettings } from "./settings-export";
 import { createBlankLineNavigation } from "./blank-line-navigation";
+import {
+  clearCustomDataviewBlocks, CUSTOM_DATAVIEW_BLOCK, customDataviewClass, DATAVIEW_BLOCK_SELECTOR, dataviewScopeChanged,
+  markCustomDataviewBlocks, updateCustomDataviewBlock,
+} from "./dataview";
 import { ImageBackgroundController, type ImageInspectionInfo } from "./image-background";
 import { ImageContextMenu } from "./image-context-menu";
 import { createImageLayoutExtension, ImageLayoutClassifier, isInlineNoteImage } from "./image-layout";
@@ -35,6 +39,7 @@ import {
   UpdateNotesModal,
   type UpdateNotesNoticeState,
 } from "./update-notes";
+import { closestInNote, NOTE_EMBED, noteMode, noteScopeChanged } from "./note-scope";
 import { TableTypography } from "./table-typography";
 import { VideoEmbedClassifier } from "./video-embed";
 
@@ -42,7 +47,7 @@ const ROOT_CLASS = "refined-layout-enabled";
 const MERMAID_PORTRAIT_CLASS = "rl-mermaid-portrait";
 const MERMAID_NATURAL_WIDTH_PROPERTY = "--rl-mermaid-natural-width";
 const MERMAID_SVG_SELECTOR = ".mermaid > svg";
-const MERMAID_BYPASS_SELECTOR = ".block-language-dataviewjs, .canvas-wrapper, .canvas-node";
+const MERMAID_BYPASS_SELECTOR = `${DATAVIEW_BLOCK_SELECTOR}, .canvas-wrapper, .canvas-node`;
 
 export type SettingsImportResult =
   | { ok: true; cancelled?: false }
@@ -87,7 +92,7 @@ export default class RefinedLayoutPlugin extends Plugin {
   settings: RefinedLayoutSettings = cloneDefaultSettings();
   private readonly attachedDocuments = new Set<Document>();
   private readonly appliedStyles = new Map<Document, AppliedStyles>();
-  private readonly mermaidObservers = new Map<Document, MutationObserver>();
+  private readonly blockObservers = new Map<Document, MutationObserver>();
   private saveTimer: number | null = null;
   private invalidMermaidSvgs = new WeakSet<SVGSVGElement>();
   private blankLineNavigation = createBlankLineNavigation();
@@ -388,7 +393,7 @@ export default class RefinedLayoutPlugin extends Plugin {
     if (this.attachedDocuments.has(doc)) return;
     this.attachedDocuments.add(doc);
     this.applyStyles(doc, this.currentStyles());
-    this.startMermaidObserver(doc);
+    this.startBlockObserver(doc);
     this.tableTypography.attachDocument(doc);
     this.videoEmbeds.attachDocument(doc);
     this.imageLayout.attachDocument(doc);
@@ -399,13 +404,14 @@ export default class RefinedLayoutPlugin extends Plugin {
 
   private detachDocument(doc: Document): void {
     if (!this.attachedDocuments.delete(doc)) return;
-    this.mermaidObservers.get(doc)?.disconnect();
-    this.mermaidObservers.delete(doc);
+    this.blockObservers.get(doc)?.disconnect();
+    this.blockObservers.delete(doc);
     this.tableTypography.detachDocument(doc);
     this.videoEmbeds.detachDocument(doc);
     this.imageLayout.detachDocument(doc);
     this.imageBackgrounds.detachDocument(doc);
     this.imageContextMenu.detachDocument(doc);
+    clearCustomDataviewBlocks(doc);
     this.clearAppliedStyles(doc);
   }
 
@@ -454,43 +460,62 @@ export default class RefinedLayoutPlugin extends Plugin {
     this.blankLineNavigation.requestMeasure();
   }
 
-  private startMermaidObserver(doc: Document): void {
+  private startBlockObserver(doc: Document): void {
+    let appliedCustomClass = customDataviewClass();
+    if (appliedCustomClass) markCustomDataviewBlocks(doc, appliedCustomClass);
     const observer = new MutationObserver((records) => {
+      const keywordClass = customDataviewClass();
+      // A late Dataview render can populate an already mounted fence. Changing
+      // its marker also notifies the scope observers for existing descendants.
+      if (keywordClass !== appliedCustomClass) {
+        if (appliedCustomClass) clearCustomDataviewBlocks(doc);
+        if (keywordClass) markCustomDataviewBlocks(doc, keywordClass);
+        appliedCustomClass = keywordClass;
+        this.refreshMermaidClassifications(doc);
+      }
       for (const record of records) {
+        if (record.attributeName === "class") {
+          const root = record.target as Element;
+          if (keywordClass || record.oldValue?.includes(CUSTOM_DATAVIEW_BLOCK)) updateCustomDataviewBlock(root, keywordClass);
+          if (noteScopeChanged(root, record.oldValue) || dataviewScopeChanged(root, record.oldValue)) {
+            this.refreshMermaidClassifications(root);
+          }
+          continue;
+        }
         // Legacy Mermaid can finish its viewBox after inserting the SVG into the page;
         // Pele keeps natural dimensions on width/height attributes and mutates viewBox while zooming.
-        if (record.type === "attributes" && record.target.instanceOf(Element)
-          && record.target.matches(MERMAID_SVG_SELECTOR)) {
-          if (record.attributeName === "viewBox" && record.target.classList.contains("pele")) {
-            continue;
-          }
-          this.classifyMermaid(record.target as SVGSVGElement);
-        }
-        for (const node of record.addedNodes) {
-          if (!node.instanceOf(Element)) {
-            continue;
-          }
-          if (node.matches(MERMAID_SVG_SELECTOR)) {
-            this.classifyMermaid(node as SVGSVGElement);
-          }
-          for (const svg of node.querySelectorAll<SVGSVGElement>(MERMAID_SVG_SELECTOR)) {
+        if (record.type === "attributes") {
+          const svg = record.target as SVGSVGElement;
+          if (svg.matches(MERMAID_SVG_SELECTOR) && !(record.attributeName === "viewBox" && svg.classList.contains("pele"))) {
             this.classifyMermaid(svg);
           }
+          continue;
+        }
+        for (const node of record.addedNodes) {
+          if (node.nodeType !== Node.ELEMENT_NODE) continue;
+          const element = node as Element;
+          if (keywordClass) {
+            updateCustomDataviewBlock(element, keywordClass);
+            markCustomDataviewBlocks(element, keywordClass);
+          }
+          if (element.matches(MERMAID_SVG_SELECTOR)) this.classifyMermaid(element as SVGSVGElement);
+          this.refreshMermaidClassifications(element);
         }
       }
     });
-    this.mermaidObservers.set(doc, observer);
+    this.blockObservers.set(doc, observer);
     observer.observe(doc.body, {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ["viewBox", "width", "height"],
+      attributeOldValue: true,
+      attributeFilter: ["viewBox", "width", "height", "class"],
     });
     this.refreshMermaidClassifications(doc);
   }
 
-  private refreshMermaidClassifications(doc: Document): void {
-    for (const svg of doc.querySelectorAll<SVGSVGElement>(MERMAID_SVG_SELECTOR)) {
+  private refreshMermaidClassifications(root: ParentNode): void {
+    for (const svg of root.querySelectorAll<SVGSVGElement>(MERMAID_SVG_SELECTOR)) {
       this.classifyMermaid(svg);
     }
   }
@@ -501,18 +526,15 @@ export default class RefinedLayoutPlugin extends Plugin {
       throw new Error("Mermaid SVG is missing its .mermaid parent container");
     }
 
-    const mode: ModeKey | null = container.closest(".markdown-source-view.mod-cm6") !== null
-      ? "edit"
-      : container.closest(".markdown-preview-view.markdown-rendered") !== null
-        ? "read"
-        : null;
+    const embed = container.closest(NOTE_EMBED);
+    const mode = noteMode(container, embed);
     if (mode === null || container.closest(MERMAID_BYPASS_SELECTOR) !== null) {
       container.classList.remove(MERMAID_PORTRAIT_CLASS);
       svg.style.removeProperty(MERMAID_NATURAL_WIDTH_PROPERTY);
       return;
     }
 
-    const inCallout = container.closest(".callout, .cm-callout") !== null;
+    const inCallout = closestInNote(container, ".callout, .cm-callout", embed) !== null;
     const config = resolveMermaidConfig(inCallout, this.settings[mode]);
     if (!config.enabled) {
       container.classList.remove(MERMAID_PORTRAIT_CLASS);

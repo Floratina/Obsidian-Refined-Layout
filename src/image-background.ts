@@ -1,5 +1,7 @@
 import type { App, MarkdownView, TFile } from "obsidian";
+import { DATAVIEW_BLOCK_SELECTOR, dataviewScopeChanged } from "./dataview";
 import { isInlineNoteImage, IMAGE_LAYOUT_ATTRIBUTES } from "./image-layout";
+import { EDIT_VIEW, isHostedNoteEmbed, NOTE_EMBED, noteScopeChanged, READ_VIEW } from "./note-scope";
 import {
   NEUTRAL_LIGHT_GRAY_HEX, normalizeHexColor,
   type ImageBackgroundOverride, type ImageBackgroundSettings,
@@ -222,9 +224,8 @@ export function resolveEffectiveImageBackground(params: BackgroundParams): Effec
   return NONE;
 }
 
-const EDIT_VIEW = ".markdown-source-view.mod-cm6";
-const CONTENT = `${EDIT_VIEW} .cm-content, .markdown-preview-view.markdown-rendered .markdown-preview-section`;
-const EXCLUDED = ".canvas-wrapper, .canvas-node, .canvas-embed, .mermaid, .block-language-dataviewjs, .block-language-dataview, .pdf-embed, .callout-icon, .metadata-container, .view-header, .embedded-backlinks";
+const CONTENT = `${EDIT_VIEW} .cm-content, ${READ_VIEW} .markdown-preview-section`;
+const EXCLUDED = `.canvas-wrapper, .canvas-node, .canvas-embed, .mermaid, ${DATAVIEW_BLOCK_SELECTOR}, .pdf-embed, .callout-icon, .metadata-container, .view-header, .embedded-backlinks`;
 const ATTRIBUTE = "data-rl-img-bg";
 const INLINE_ATTRIBUTE = "data-rl-img-bg-inline";
 const COLOR = "--rl-img-bg-color";
@@ -309,6 +310,15 @@ function themeOf(doc: Document): ImageTheme {
   return doc.body.classList.contains("theme-dark") ? "dark" : "light";
 }
 
+export function noteImageMode(element: Element | null): ModeKey | null {
+  if (element?.tagName !== "IMG" || !element.getAttribute("src")?.trim()
+    || element.matches("img.cm-widgetBuffer, img.emoji") || element.closest(`${EXCLUDED}, .lightbox, .rl-image-bg-modal`)) return null;
+  const embed = element.closest(NOTE_EMBED);
+  if (embed) return isHostedNoteEmbed(embed) ? "read" : null;
+  if (!element.closest(CONTENT)) return null;
+  return element.closest(EDIT_VIEW) ? "edit" : "read";
+}
+
 export class ImageBackgroundController {
   private readonly observers = new Map<Document, MutationObserver>();
   private readonly cache = new Map<string, Measurement>();
@@ -327,14 +337,12 @@ export class ImageBackgroundController {
   ) {}
 
   isEligibleNoteImage(element: Element | null): element is HTMLImageElement {
-    return element?.tagName === "IMG" && !!element.getAttribute("src")?.trim()
-      && !element.matches("img.cm-widgetBuffer, img.emoji") && !!element.closest(CONTENT)
-      && !element.closest(`${EXCLUDED}, .lightbox, .rl-image-bg-modal`);
+    return noteImageMode(element) !== null;
   }
 
   isEligibleLightboxImage(element: Element | null): element is HTMLImageElement {
     return element?.tagName === "IMG" && !!element.getAttribute("src")?.trim()
-      && !!element.closest(".lightbox .media-wrapper") && !element.closest(".rl-image-bg-modal, .clickable-icon");
+      && !!element.closest(".lightbox .media-wrapper") && !element.closest(`.rl-image-bg-modal, .clickable-icon, ${DATAVIEW_BLOCK_SELECTOR}`);
   }
 
   private isManagedImage(element: Element | null): element is HTMLImageElement {
@@ -517,13 +525,14 @@ export class ImageBackgroundController {
   }
 
   private imageContext(img: HTMLImageElement) {
-    if (!this.isManagedImage(img)) return null;
-    const lightbox = !!img.closest(".lightbox");
+    const noteMode = noteImageMode(img);
+    const lightbox = noteMode === null;
+    if (lightbox && !this.isEligibleLightboxImage(img)) return null;
     const record = this.resolveRecord(img, lightbox);
     if (!record) return null;
     const { identity, hashHint } = record;
     const settings = this.getSettings();
-    const mode = lightbox ? this.lightboxMode(img.ownerDocument, settings) : img.closest(EDIT_VIEW) ? "edit" : "read";
+    const mode = noteMode ?? this.lightboxMode(img.ownerDocument, settings);
     const theme = themeOf(img.ownerDocument);
     const override = settings.imageBackgroundOverrides[identity.key] ?? null;
     const isInline = !lightbox && isInlineNoteImage(img);
@@ -661,6 +670,7 @@ export class ImageBackgroundController {
         if (!target) continue;
         if ((record.attributeName && IMAGE_LAYOUT_ATTRIBUTES.includes(record.attributeName))
           || target.matches("img, .internal-embed, .image-embed, .image-wrapper") || target.closest(".lightbox")
+          || (record.attributeName === "class" && (noteScopeChanged(target, record.oldValue) || dataviewScopeChanged(target, record.oldValue)))
           || (record.type !== "attributes" && target.matches("p, li, td, th, .table-cell-wrapper"))) collect(target);
         for (const node of record.addedNodes) collect(node);
       }
@@ -672,7 +682,7 @@ export class ImageBackgroundController {
     });
     observer.observe(doc.body, {
       childList: true, subtree: true, characterData: true, attributes: true,
-      attributeFilter: ["src", "class", ...IMAGE_LAYOUT_ATTRIBUTES],
+      attributeOldValue: true, attributeFilter: ["src", "class", ...IMAGE_LAYOUT_ATTRIBUTES],
     });
     this.observers.set(doc, observer);
     doc.addEventListener("load", this.onLoad, true);

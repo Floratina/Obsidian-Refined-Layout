@@ -405,12 +405,13 @@ test("CM6 without the host field falls back to the source class; code, excluded 
     }
     const image = "![[diagram.png\\|200]]";
     return [classify("", image), classify("is-live-preview cm-table-widget", image),
-      classify("is-live-preview canvas-node", image), classify("is-live-preview", [
+      classify("is-live-preview canvas-node", image), classify("is-live-preview markdown-embed", image),
+      classify("is-live-preview markdown-embed-content cm-table-widget", image), classify("is-live-preview", [
         "```md", image, "```", "~~~~", "~~~", image, "~~~~", image, `    - ${image}`, `\t- ${image}`,
         `    ${image}`, `\t${image}`, `> ${image}`, "![a](a) ![b](b)",
       ].join("\n"))[0]];
   });
-  assert.deepEqual(result, [[[0], [1]], [[2], [0]], [[0], [0]], [0, 0, 0, 0, 0, 0, 0, 1, 4, 4, 0, 0, 8, 0]]);
+  assert.deepEqual(result, [[[0], [1]], [[2], [0]], [[0], [0]], [[0], [0]], [[0], [0]], [0, 0, 0, 0, 0, 0, 0, 1, 4, 4, 0, 0, 8, 0]]);
 });
 
 test("a tab-indented photo after a list paragraph stays left-aligned without promoting indented code", async t => {

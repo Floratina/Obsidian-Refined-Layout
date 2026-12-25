@@ -2,61 +2,11 @@
 import assert from "node:assert/strict";
 import test, { after } from "node:test";
 import { setImmediate as flush } from "node:timers/promises";
-import { fileURLToPath } from "node:url";
-import { build } from "esbuild";
 import { chromium } from "playwright-core";
+import { moduleUrl } from "../plugin-bundle.mjs";
+import { checkDataviewLayout } from "../dataview/layout.mjs";
+import { checkMarkdownEmbedLayout } from "../markdown-embed/layout.mjs";
 
-const bundle = await build({
-  stdin: {
-    contents: `export * from "./src/settings";
-      export * from "./src/image-background";
-      export { ImageLayoutClassifier, createImageLayoutExtension, isInlineNoteImage } from "./src/image-layout";
-      export { Decoration, EditorView, WidgetType } from "@codemirror/view";
-      export { ImageBackgroundOverrideModal, resolveImageBackgroundStatusKey } from "./src/image-background-modal";
-      export { ImageContextMenu } from "./src/image-context-menu";
-      export { default as LayoutPlugin } from "./src/main";`,
-    resolveDir: fileURLToPath(new URL("../../", import.meta.url)),
-    loader: "ts",
-  },
-  loader: { ".md": "text" },
-  banner: { js: "const window = globalThis;" },
-  plugins: [{
-    name: "image-host",
-    setup(builder) {
-      builder.onResolve({ filter: /^obsidian$/ }, () => ({ path: "obsidian", namespace: "host" }));
-      builder.onLoad({ filter: /.*/, namespace: "host" }, () => ({ contents: `
-        export const Platform = { isMobile: false };
-        export class Plugin {
-          constructor(app) { this.app = app; }
-          registerEditorExtension() {}
-          registerEvent() {}
-          addSettingTab() {}
-        }
-        export class Menu { static forEvent(event) { return event.menu; } }
-        export class Modal {}
-        export class PluginSettingTab {}
-        export class Component {}
-        export class MarkdownRenderer {}
-        export class Notice {}
-        export class Setting {
-          setName() { return this; }
-          setDesc() { return this; }
-          setClass() { return this; }
-          addDropdown() { return this; }
-          addColorPicker() { return this; }
-          addText() { return this; }
-          addButton() { return this; }
-        }
-        export class SettingGroup {}
-        export function getLanguage() { return "en"; }
-        export function requireApiVersion() { return true; }
-        export function setIcon() {}
-      ` }));
-    },
-  }],
-  bundle: true, format: "esm", platform: "node", target: "es2021", write: false,
-});
-const moduleUrl = `data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString("base64")}`;
 const {
   analyzeRgbaPixels, resolveEffectiveImageBackground, resolveSlotColor, isOpaqueOnlyImageUrl,
   parseImageHashHint, hasEffectiveInvertFilter, isImageHashHintActive, normalizeExternalImageUrl, hashDataUri, normalizeHexColor,
@@ -634,6 +584,158 @@ async function backgroundPage(t) {
   t.after(() => page.close());
   return page;
 }
+
+test("embedded notes use reading typography and image settings in both views", async t => {
+  await checkMarkdownEmbedLayout(await backgroundPage(t));
+});
+
+test("a mounted note switches to reading settings without inheriting its host cell or callout", async t => {
+  const page = await backgroundPage(t);
+  const image = '<img src="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22/%3E#light-bg">';
+  const table = `<table><tr><th>${image}</th><td>a<br><br>b</td></tr></table>`;
+  await page.setContent(`<div class="markdown-source-view mod-cm6 is-live-preview"><div class="cm-content">
+    <table id="host"><tr><td>a<br><br>b<section><p><br><br></p><ul><li>${image}</li></ul>${table}
+      <blockquote>${table}</blockquote><div class="callout"><div class="callout-content">
+        <p>title<br>${image}<br>caption</p>${table}<audio controls></audio>
+        <div class="mermaid"><svg viewBox="0 0 100 500"></svg></div>
+      </div></div></section></td></tr></table></div></div>
+    <div class="markdown-preview-view markdown-rendered"></div><div class="hover-popover"></div>
+    <div class="modal"><div class="markdown-preview-view markdown-rendered"></div></div>`);
+  const states = await page.evaluate(async url => {
+    const { LayoutPlugin } = await import(url);
+    window.createSpan = ({ cls }) => Object.assign(document.createElement("span"), { className: cls });
+    const plugin = new LayoutPlugin({});
+    plugin.settings.edit.modules.images = plugin.settings.edit.modules.callouts = false;
+    plugin.settings.edit.embeds.lineBreakImagesEnabled = false;
+    plugin.settings.read.embeds.lineBreakImagesEnabled = true;
+    plugin.attachDocument(document);
+    const note = document.querySelector("section");
+    const host = document.querySelector("#host");
+    const snapshot = async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+      const img = note.querySelector("li img");
+      let menu = 0;
+      img.dispatchEvent(Object.assign(new window.MouseEvent("contextmenu"), { menu: { addItem() { menu++; } } }));
+      return {
+        host: [host.dataset.rlTableTypography, !!host.rows[0].cells[0].querySelector(":scope > br + .rl-table-blank-line")],
+        outerBlank: !!note.querySelector("p .rl-table-blank-line"),
+        tables: [...note.querySelectorAll("table")].map(el => el.dataset.rlTableTypography ?? null),
+        blanks: note.querySelectorAll("table td .rl-table-blank-line").length,
+        photos: note.querySelectorAll("th[data-rl-standalone-table-image]").length,
+        list: !!note.querySelector("li[data-rl-standalone-image]"), line: !!note.querySelector("[data-rl-standalone-line-image]"),
+        inline: plugin.isInlineNoteImage(img), background: img.dataset.rlImgBg ?? null, menu,
+        portrait: !!note.querySelector(".rl-mermaid-portrait"), audio: !!note.querySelector("[data-rl-audio-embed]"),
+      };
+    };
+    const results = [await snapshot()];
+    note.className = "markdown-embed-content";
+    results.push(await snapshot());
+    note.className = "";
+    results.push(await snapshot());
+    note.className = "markdown-embed";
+    const preview = document.createElement("div");
+    preview.className = "markdown-preview-view markdown-rendered";
+    const section = preview.appendChild(document.createElement("div"));
+    section.className = "markdown-preview-section";
+    section.append(...note.childNodes);
+    note.append(preview);
+    document.querySelector(".cm-content").append(note);
+    results.push(await snapshot());
+    for (const selector of ["body > .markdown-preview-view", ".hover-popover", ".modal > div", "body"]) {
+      document.querySelector(selector).append(note);
+      results.push(await snapshot());
+    }
+    plugin.onunload();
+    return results;
+  }, moduleUrl);
+  const read = { host: ["edit-table", true], outerBlank: false, tables: ["read-table", "read-blockquote-table", "read-callout-table"],
+    blanks: 3, photos: 3, list: true, line: true, inline: false, background: "override", menu: 1, portrait: true, audio: false };
+  for (const index of [1, 3, 4, 5]) assert.deepEqual(states[index], read, `embedded state ${index}`);
+  assert.equal(states[0].outerBlank, true);
+  assert.equal(states[0].tables[0], "edit-table");
+  assert.deepEqual(states[2], states[0]);
+  for (const state of states.slice(6)) assert.deepEqual(state, { ...read, tables: [null, null, null], blanks: 0,
+    photos: 0, list: false, line: false, background: null, menu: 0, portrait: false });
+});
+
+test("Dataview blocks release table, image, audio and diagram layout; inline fields stay in the note", async t => {
+  const page = await backgroundPage(t);
+  const image = '<img src="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22/%3E">';
+  const content = `<div class="callout"><div class="callout-content">
+    <table><tr><td><br><br></td><td>${image}</td></tr></table><ul><li>${image}</li></ul>
+    <audio controls></audio><div class="mermaid"><svg viewBox="0 0 100 500"></svg></div>
+  </div></div>`;
+  await page.setContent(`<div class="markdown-source-view mod-cm6"><div class="cm-content"><section>${content}</section></div></div>
+    <div class="markdown-preview-view markdown-rendered"><div class="markdown-preview-section"><section>${content}</section></div></div>`);
+  const { states, redundant } = await page.evaluate(async url => {
+    const { LayoutPlugin, hashDataUri } = await import(url);
+    window.createSpan = ({ cls }) => Object.assign(document.createElement("span"), { className: cls });
+    const plugin = new LayoutPlugin({});
+    plugin.settings.imageBackgroundOverrides[hashDataUri(document.images[0].src)] = { preset: "custom", customColor: "#123abc" };
+    plugin.attachDocument(document);
+    const sections = [...document.querySelectorAll("section")];
+    const snapshot = () => sections.map(root => {
+      const img = root.querySelector("td img");
+      return {
+        table: root.querySelector("table").dataset.rlTableTypography ?? null,
+        blank: !!root.querySelector(".rl-table-blank-line"), photo: img.parentElement.hasAttribute("data-rl-standalone-table-image"),
+        menu: plugin.isEligibleNoteImage(img), backdrop: img.hasAttribute("data-rl-img-bg"),
+        list: !!root.querySelector("li[data-rl-standalone-image]"), audio: !!root.querySelector("audio[data-rl-audio-embed]"),
+        portrait: !!root.querySelector(".rl-mermaid-portrait"), width: root.querySelector("svg").style.getPropertyValue("--rl-mermaid-natural-width"),
+      };
+    });
+    const states = { ordinary: snapshot() };
+    for (const root of sections) root.className = "block-language-my-query";
+    const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+    await flush();
+    states.beforeApi = snapshot();
+    window.DataviewAPI = { settings: { dataviewJsKeyword: "my-query" } };
+    sections[0].append("rendered");
+    await flush();
+    states.lateApi = snapshot();
+    window.DataviewAPI.settings.dataviewJsKeyword = "second-query";
+    sections[1].append("rendered");
+    await flush();
+    states.changedKeyword = snapshot();
+    window.DataviewAPI.settings.dataviewJsKeyword = "my-query";
+    for (const name of ["block-language-dataview", "block-language-dataviewjs", "dataview-container", "dataview-error-box", "block-language-my-query"]) {
+      for (const root of sections) root.className = name;
+      await Promise.resolve();
+      states[name] = snapshot();
+      for (const root of sections) root.className = "";
+      await Promise.resolve();
+    }
+    for (const node of document.querySelectorAll("table, ul")) node.className = "dataview";
+    await Promise.resolve();
+    states.views = snapshot();
+    for (const node of document.querySelectorAll("table, ul")) node.className = "";
+    for (const name of ["dataview-inline-query", "dataview-inline", "inline-field-value"]) {
+      for (const cell of document.querySelectorAll("td:first-child")) cell.innerHTML = `<span class="dataview ${name}"><br><br></span>`;
+      await Promise.resolve();
+      states[name] = snapshot();
+    }
+    const redundant = [];
+    for (const keyword of ["dataview", "dataviewjs"]) {
+      window.DataviewAPI.settings.dataviewJsKeyword = keyword;
+      for (const root of sections) root.className = `block-language-${keyword}`;
+      await flush();
+      if (document.querySelector(".rl-dataview-block")) redundant.push(keyword);
+    }
+    plugin.onunload();
+    return { states, redundant };
+  }, moduleUrl);
+  const media = { audio: true, portrait: true, width: "100px" };
+  const ordinary = ["edit", "read"].map(mode => ({ table: `${mode}-callout-table`, blank: true, photo: true,
+    menu: true, backdrop: true, list: true, ...media }));
+  const excluded = { table: null, blank: false, photo: false, menu: false, backdrop: false, list: false, audio: false, portrait: false, width: "" };
+  assert.deepEqual(redundant, []);
+  for (const [name, state] of Object.entries(states)) {
+    if (name === "views") assert.deepEqual(state, ordinary.map(() => ({ ...excluded, ...media })));
+    else if (["ordinary", "beforeApi", "changedKeyword"].includes(name) || name.includes("inline")) assert.deepEqual(state, ordinary, name);
+    else assert.deepEqual(state, [excluded, excluded], name);
+  }
+  await checkDataviewLayout(page);
+});
 
 test("table photos update their backdrop on caption changes and defer to effective local inversion in both modes", async t => {
   const page = await backgroundPage(t);

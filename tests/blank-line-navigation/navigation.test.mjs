@@ -161,7 +161,8 @@ test("only one isolated embed may leave a replaced inline line", () => {
 
 test("unknown controls, non-media blocks and folds retain their own navigation", () => {
   for (const name of ["cm-embed-block", "cm-foldPlaceholder", "cm-callout cm-embed-block", "cm-table-widget cm-embed-block",
-    "internal-embed callout", "internal-embed mermaid", "internal-embed block-language-dataviewjs", "interactive-control"]) {
+    "internal-embed callout", "internal-embed mermaid", "internal-embed block-language-dataviewjs",
+    "internal-embed block-language-dataview", "internal-embed dataview-container", "interactive-control"]) {
     for (const kind of ["inline", "after", "range"]) {
       assert.equal(moveAcrossBlankLines(embedFixture(kind, true, name).view, true), false, `${kind}: ${name}`);
     }

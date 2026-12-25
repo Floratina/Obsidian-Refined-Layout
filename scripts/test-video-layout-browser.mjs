@@ -2,6 +2,8 @@ import { readFile, mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { chromium } from "playwright-core";
+import { checkDataviewLayout } from "../tests/dataview/layout.mjs";
+import { checkMarkdownEmbedLayout } from "../tests/markdown-embed/layout.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const runnerCode = `
@@ -359,14 +361,12 @@ const runnerCode = `
       near(directAudio.left - content.left, (content.width - directAudio.width) / 2, "Direct local audio centered");
     });
 
-    await check("Ordinary .cm-html-embed > p keeps its vertical margins and padding untouched by video rules", () => {
-      // Temporarily isolate from rl-read-body (.markdown-rendered p) to test edit video rules directly.
-      document.body.classList.remove("rl-read-body");
+    await check("Live Preview HTML paragraphs keep their margins and padding with reading typography enabled", () => {
+      if (!document.body.classList.contains("rl-read-body")) throw new Error("Reading typography must be enabled");
       near(parseFloat(style("edit-plain-html-p").marginTop), 19, "Plain HTML paragraph top margin untouched");
       near(parseFloat(style("edit-plain-html-p").marginBottom), 21, "Plain HTML paragraph bottom margin untouched");
       near(parseFloat(style("edit-plain-html-p").paddingTop), 7, "Plain HTML paragraph top padding untouched");
       near(parseFloat(style("edit-plain-html-p").paddingBottom), 9, "Plain HTML paragraph bottom padding untouched");
-      document.body.classList.add("rl-read-body");
     });
 
     await check("All four switch combinations isolate YouTube, Spotify, and generic iframes accurately", () => {
@@ -1728,6 +1728,20 @@ try {
   await page.goto("http://video-layout.test/");
   await page.waitForFunction(() => Array.isArray(globalThis.videoFixture?.results), undefined, { timeout: 30000 });
   const results = await page.evaluate(() => globalThis.videoFixture.results);
+  for (const [name, check] of [
+    ["Dataview blocks preserve their own layout in Live Preview and reading view", checkDataviewLayout],
+    ["Embedded notes use reading typography and image settings in both views", checkMarkdownEmbedLayout],
+  ]) {
+    const fixture = await browser.newPage();
+    try {
+      await check(fixture);
+      results.push({ name, pass: true });
+    } catch (error) {
+      results.push({ name, pass: false, error: error.message });
+    } finally {
+      await fixture.close();
+    }
+  }
   for (const r of results) {
     console.log(`${r.pass ? "PASS" : "FAIL"}: ${r.name}${r.error ? ` — ${r.error}` : ""}`);
   }

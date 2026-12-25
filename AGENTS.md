@@ -21,7 +21,7 @@ Refined Layout 是 Floratina 的本地 Obsidian 插件，插件标识为 `refine
 
 Obsidian 1.13 及以上版本通过 `getSettingDefinitions()` 接入原生设置搜索。首页显示全局配置与十个统一分类入口；编辑／阅读模式切换位于各分类详情页内并在各分类间共享。原生设置搜索同时索引编辑模式与阅读模式的排版参数（包括全部 H1–H6 设置），独立搜索结果通过模式标签区分。较早的受支持版本通过 `display()` 渲染同一份字段定义和两级结构。
 
-排版主要围绕普通笔记内容展开，并对 Canvas（白板）、DataviewJS（脚本生成的视图）和 Mermaid 图内元素做了样式隔离。
+排版主要围绕普通笔记内容展开：嵌入其他笔记的卡片（`.markdown-embed` / `.markdown-embed-content`）在实时预览与阅读模式下统一按阅读模式排版，不受外层编辑模式规则干扰，同时保持其内部的媒体与网页嵌入卡片隔离；此外，对 Canvas（白板）、设置与弹窗容器、块级 Dataview / DataviewJS 查询（含自定义 DataviewJS 关键字与内置视图容器，行内查询仍随所在段落排版）和 Mermaid 图内元素做了样式隔离。
 
 ## 实现与文件结构
 
@@ -31,7 +31,9 @@ Obsidian 1.13 及以上版本通过 `getSettingDefinitions()` 接入原生设置
 
 | 文件或目录 | 作用 |
 | --- | --- |
-| `src/main.ts` | 插件入口，负责加载与保存设置、应用样式参数、配置导入导出，以及监听和处理 Mermaid 图表。 |
+| `src/main.ts` | 插件入口，负责加载与保存设置、应用样式参数、配置导入导出，以及监听和处理 Mermaid 图表与自定义 DataviewJS 块标记。 |
+| `src/dataview.ts` | 统一维护块级 Dataview / DataviewJS 与内置视图根选择器、容器变化检测及自定义 `dataviewJsKeyword` 代码块标记。 |
+| `src/note-scope.ts` | 统一维护编辑视图、阅读视图与笔记嵌入（`.markdown-embed` / `.markdown-embed-content`）宿主边界、模式判定与跨嵌入上下文查找。 |
 | `src/blank-line-navigation.ts` | CodeMirror 6 空行导航扩展；仅纠正受插件压缩的真实空行附近的上下键落点，并在排版设置变化后请求重新测量。 |
 | `src/table-typography.ts` | 区分表格所在模式与设置分区，为渲染后的单元格空行添加可调高度的容器。 |
 | `src/video-embed.ts` | 识别笔记中的外链与常见视频、音乐、播客平台 `<iframe>`、本地音频及独立网页 `<iframe>`，写入分类标记、合法宽高比与原始宽度约束，并隔离嵌套文档、行内混排与非独立容器。 |

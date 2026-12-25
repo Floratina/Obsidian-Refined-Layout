@@ -60,6 +60,51 @@ test("only adjacent breaks become blank lines; detach restores the original node
   assert.deepEqual(result, [[false, true, true, false, false, false], html, null, true]);
 });
 
+test("disabled tables retain their owner only inside a note and release it on detach", async t => {
+  const page = await fixture(t, "<tr><td>one<br><br>two</td></tr>");
+  const states = await page.evaluate(async () => {
+    const { table, settings, layout, flush } = window;
+    const state = () => [table.dataset.rlTableContext ?? null, table.dataset.rlTableTypography ?? null,
+      !!table.querySelector(".rl-table-blank-line")];
+    const results = { active: state(), scopes: {} };
+    settings.edit.modules.tables = settings.read.modules.tables = false;
+    layout.refresh();
+    results.disabled = state();
+    const host = document.querySelector(".markdown-preview-view");
+    const wrapper = host.appendChild(document.createElement("div"));
+    wrapper.append(table);
+    layout.refresh();
+    results.moved = state();
+    await flush();
+    for (const name of ["canvas-wrapper", "canvas-node", "canvas-embed", "mermaid", "block-language-dataviewjs", "modal", "settings-modal"]) {
+      wrapper.className = name;
+      await flush();
+      const excluded = state();
+      wrapper.className = "";
+      await flush();
+      results.scopes[name] = [excluded, state()];
+    }
+    document.body.append(table);
+    await flush();
+    results.outside = state();
+    host.append(table);
+    await flush();
+    results.restored = state();
+    layout.detachDocument(document);
+    results.detached = state();
+    return results;
+  });
+  const read = ["read-table", null, false];
+  const clean = [null, null, false];
+  assert.deepEqual(states.active, ["edit-table", "edit-table", true]);
+  assert.deepEqual(states.disabled, ["edit-table", null, false]);
+  assert.deepEqual(states.moved, read);
+  for (const [name, pair] of Object.entries(states.scopes)) assert.deepEqual(pair, [clean, read], name);
+  assert.deepEqual(states.outside, clean);
+  assert.deepEqual(states.restored, read);
+  assert.deepEqual(states.detached, clean);
+});
+
 test("200 rows: editor typing scans nothing; blur and subsequent text changes scan one cell once", async t => {
   const page = await fixture(t, "<tr><td>other<br><br></td></tr>".repeat(199)
     + '<tr><td id="active"><div class="table-cell-wrapper"><div class="cm-editor">a</div></div></td></tr>');

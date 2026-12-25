@@ -1,9 +1,11 @@
 import { EditorSelection, Prec, type Line, type SelectionRange } from "@codemirror/state";
 import { type BlockInfo, BlockType, EditorView, keymap, ViewPlugin } from "@codemirror/view";
+import { DATAVIEW_BLOCK_SELECTOR } from "./dataview";
+import { NOTE_EMBED } from "./note-scope";
 
-const TABLE_EXCLUDED = ".canvas-wrapper, .canvas-node, .mermaid, .block-language-dataviewjs, .markdown-embed";
+const TABLE_EXCLUDED = `.canvas-wrapper, .canvas-node, .mermaid, ${DATAVIEW_BLOCK_SELECTOR}, ${NOTE_EMBED}`;
 const EXCLUDED = `${TABLE_EXCLUDED}, .callout, .cm-callout, .cm-table-widget`;
-const EMBED_EXCLUDED = ".callout, .cm-callout, .cm-table-widget, .mermaid, .block-language-dataviewjs";
+const EMBED_EXCLUDED = `.callout, .cm-callout, .cm-table-widget, .mermaid, ${DATAVIEW_BLOCK_SELECTOR}`;
 const HTML_EXCLUDED = `${EMBED_EXCLUDED}, input, textarea, select, [contenteditable="true"]`;
 const EMBED = '.external-embed, .internal-embed, .webview-frame, .image-embed, .video-embed, .audio-embed, .cm-html-embed, iframe, video, audio, img[src][contenteditable="false"]';
 const AFTER_WIDGET = `${EMBED}, .cm-image-reveal-gap`;

@@ -303,7 +303,8 @@ async function run() {
   await check("nested editors and interactive HTML keep their arrow keys", async () => {
     for (const [kind, tag, className] of [["note", "div", "cm-editor"], ["html", "input"], ["html", "textarea"],
       ["html", "select"], ["html", "div", "callout"], ["html", "div", "cm-callout"], ["html", "div", "cm-table-widget"],
-      ["html", "div", "mermaid"], ["html", "div", "block-language-dataviewjs"], ["html", "div"]]) {
+      ["html", "div", "mermaid"], ["html", "div", "block-language-dataviewjs"], ["html", "div", "block-language-dataview"],
+      ["html", "table", "dataview"], ["html", "ul", "dataview"], ["html", "div"]]) {
       const { to } = await openEmbed(kind, { child: () => {
         const element = document.createElement(tag);
         if (className) element.className = className;
@@ -393,7 +394,8 @@ async function run() {
     });
   }
   await check("excluded host contexts do not intercept navigation", async () => {
-    for (const className of ["canvas-node", "mermaid", "block-language-dataviewjs", "markdown-embed", "callout", "cm-callout", "cm-table-widget"]) {
+    for (const className of ["canvas-node", "mermaid", "block-language-dataviewjs", "block-language-dataview",
+      "dataview-container", "dataview-error-box", "markdown-embed", "markdown-embed-content", "callout", "cm-callout", "cm-table-widget"]) {
       await open();
       mount.classList.add(className);
       try { equal(moveAcrossBlankLines(view, true), false, `excluded ${className}`); }

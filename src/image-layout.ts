@@ -1,6 +1,8 @@
 import { RangeSet, type Line, type StateField, type Text } from "@codemirror/state";
 import { Decoration, type DecorationSet, type EditorView, ViewPlugin } from "@codemirror/view";
 import * as Obsidian from "obsidian";
+import { DATAVIEW_BLOCK_SELECTOR, dataviewScopeChanged } from "./dataview";
+import { closestInNote, EDIT_VIEW, isHostedNoteEmbed, NOTE_EMBED, noteScopeChanged, READ_VIEW } from "./note-scope";
 import type { RefinedLayoutSettings } from "./settings";
 
 export const STANDALONE_IMAGE_ATTR = "data-rl-standalone-image";
@@ -23,10 +25,11 @@ const CELL_WRAPPER = ".table-cell-wrapper";
 const CELL_CONTENT = `${CELL}, ${CELL_WRAPPER}`;
 const LIST_CHROME = ".list-bullet, .list-collapse-indicator, input.task-list-item-checkbox, ul, ol";
 const IMAGE = "img[src], .image-embed";
-const EXCLUDED = ".canvas-wrapper, .canvas-node, .canvas-embed, .mermaid, .block-language-dataviewjs, .block-language-dataview, .pdf-embed, .metadata-container, .view-header, .embedded-backlinks";
-const READ_CONTENT = ".markdown-preview-view.markdown-rendered .markdown-preview-section";
-const EDIT_CALLOUT = ".markdown-source-view.mod-cm6 :is(.callout, .cm-callout) .callout-content";
-const EDIT_TABLE = `.markdown-source-view.mod-cm6 .cm-content, ${EDIT_CALLOUT}`;
+const EXCLUDED = `.canvas-wrapper, .canvas-node, .canvas-embed, .mermaid, ${DATAVIEW_BLOCK_SELECTOR}, .pdf-embed, .metadata-container, .view-header, .embedded-backlinks`;
+const READ_CONTENT = `${READ_VIEW} .markdown-preview-section`;
+const EDIT_CALLOUT = `${EDIT_VIEW} :is(.callout, .cm-callout) .callout-content`;
+const EDIT_TABLE = `${EDIT_VIEW} .cm-content, ${EDIT_CALLOUT}`;
+const EDITOR_EXCLUDED = `${EXCLUDED}, ${NOTE_EMBED}`;
 
 function wikiImage(text: string): boolean {
   let end = text.length - 2;
@@ -170,7 +173,8 @@ export function isStandaloneImageContainer(container: Element): boolean {
 
 export function isInlineNoteImage(img: HTMLImageElement): boolean {
   if (img.closest(".lightbox")) return false;
-  const container = img.closest("p, li, td, th, .cm-line");
+  const embed = img.closest(NOTE_EMBED);
+  const container = closestInNote(img, "p, li, td, th, .cm-line", embed);
   if (!container) return false;
   if (container.matches(".cm-line")) {
     // A moved editor may still have the previous host's line decorations.
@@ -178,9 +182,9 @@ export function isInlineNoteImage(img: HTMLImageElement): boolean {
     return !EDITOR_ATTRIBUTES.some(name => container.hasAttribute(name));
   }
   // Nested paragraphs cannot opt one image out of a mixed cell.
-  const cell = container.closest(CELL);
+  const cell = closestInNote(container, CELL, embed);
   if (cell) return !pureCellLayer(cell)?.contains(img);
-  if (img.closest(`[${STANDALONE_LINE_IMAGE_ATTR}]`)) return false;
+  if (closestInNote(img, `[${STANDALONE_LINE_IMAGE_ATTR}]`, embed)) return false;
   return !isStandaloneImageContainer(container);
 }
 
@@ -306,7 +310,7 @@ export function createImageLayoutExtension(getSettings?: GetSettings) {
   function context(view: EditorView, previous?: EditorContext): EditorContext {
     const connected = view.dom.isConnected;
     const inTable = !!view.dom.closest(TABLE);
-    const excluded = !!view.dom.closest(EXCLUDED);
+    const excluded = !!view.dom.closest(EDITOR_EXCLUDED);
     const live = livePreview(view);
     const lineBreaks = getSettings?.().edit.embeds.lineBreakImagesEnabled ?? true;
     if (previous && previous.connected === connected && previous.inTable === inTable && previous.excluded === excluded
@@ -423,7 +427,7 @@ const MARKED = `:is(p, li)[${STANDALONE_IMAGE_ATTR}]:not(.cm-line)`;
 const LINE_MARKS = `[${STANDALONE_LINE_IMAGE_ATTR}], [${STANDALONE_LINE_BREAK_ATTR}]`;
 const TABLE_MARKED = `[${STANDALONE_TABLE_IMAGE_ATTR}]`;
 const CANDIDATES = `${MARKED}, ${TABLE_MARKED}, :is(${CELL_CONTENT}):has(> img[src], > .image-embed), :is(p, li):has(> img[src], > .image-embed, > :is(${LINE_MARKS}))`;
-const SCOPE_CLASS = /(?:^|\s)(?:markdown-preview-view|markdown-rendered|markdown-preview-section|markdown-source-view|mod-cm6|cm-content|cm-callout|callout|callout-content|el-p|cm-table-widget|canvas-wrapper|canvas-node|canvas-embed|mermaid|block-language-dataviewjs|block-language-dataview|pdf-embed|metadata-container|view-header|embedded-backlinks)(?:\s|$)/;
+const SCOPE_CLASS = /(?:^|\s)(?:markdown-preview-section|is-live-preview|cm-content|callout-content|el-p|cm-table-widget|canvas-embed|mermaid|pdf-embed|metadata-container|view-header|embedded-backlinks)(?:\s|$)/;
 
 // A block image already ends its line. Keep the preceding break and any extra
 // breaks after the first one, including a trailing break with no following line.
@@ -513,7 +517,8 @@ export class ImageLayoutClassifier {
         if (record.type === "attributes") {
           if (parent?.matches("p, li")) containers.add(parent);
           if (record.attributeName === "class" && (SCOPE_CLASS.test(target.getAttribute("class") ?? "")
-            || SCOPE_CLASS.test(record.oldValue ?? ""))) collect(target);
+            || SCOPE_CLASS.test(record.oldValue ?? "") || noteScopeChanged(target, record.oldValue)
+            || dataviewScopeChanged(target, record.oldValue))) collect(target);
         } else if (record.type === "childList") {
           for (const node of record.addedNodes) collect(node);
           for (const node of record.removedNodes) {
@@ -551,26 +556,28 @@ export class ImageLayoutClassifier {
     const settings = this.getSettings?.();
     for (const p of containers) {
       if (p.ownerDocument !== doc || p.matches(".cm-line")) continue;
-      if (p.matches(`${CELL_CONTENT}, ${TABLE_MARKED}`)) {
-        const edit = p.closest(EDIT_TABLE);
-        const cell = p.closest(CELL);
-        const pure = !!cell && p.isConnected && !!(edit || p.closest(READ_CONTENT)) && !p.closest(EXCLUDED)
-          && pureCellLayer(cell) === p;
+      const embed = p.closest(NOTE_EMBED);
+      const inCell = p.matches(`${CELL_CONTENT}, ${TABLE_MARKED}`);
+      const edit = !embed && !!p.closest(inCell ? EDIT_TABLE : EDIT_CALLOUT);
+      const eligible = p.isConnected && (embed ? isHostedNoteEmbed(embed) : edit || !!p.closest(READ_CONTENT))
+        && !p.closest(EXCLUDED);
+      if (inCell) {
+        const cell = closestInNote(p, CELL, embed);
+        const pure = eligible && !!cell && pureCellLayer(cell) === p;
         if (p.hasAttribute(STANDALONE_TABLE_IMAGE_ATTR) !== pure) {
           p.toggleAttribute(STANDALONE_TABLE_IMAGE_ATTR, pure);
-          if (edit && p.isConnected) measure = true;
+          if (p.isConnected && (edit || embed?.closest(EDIT_VIEW))) measure = true;
         }
         continue;
       }
-      const edit = p.closest(EDIT_CALLOUT);
-      const eligible = p.isConnected && !!(edit || p.closest(READ_CONTENT)) && !p.closest(`${EXCLUDED}, ${TABLE}`);
-      const standalone = eligible && isStandaloneImageParagraph(p);
+      const paragraph = eligible && !closestInNote(p, TABLE, embed);
+      const standalone = paragraph && isStandaloneImageParagraph(p);
       const changed = p.hasAttribute(STANDALONE_IMAGE_ATTR) !== standalone;
       if (changed) p.toggleAttribute(STANDALONE_IMAGE_ATTR, standalone);
-      const lines = eligible && !standalone && (settings?.[edit ? "edit" : "read"].embeds.lineBreakImagesEnabled ?? true)
-        && p.matches(".el-p > p, blockquote p, .callout-content p, li, li > p") && !!p.querySelector(":scope > br");
+      const lines = paragraph && !standalone && (settings?.[edit ? "edit" : "read"].embeds.lineBreakImagesEnabled ?? true)
+        && (!!embed || p.matches(".el-p > p, blockquote p, .callout-content p, li, li > p")) && !!p.querySelector(":scope > br");
       const lineChanged = (lines || !!p.querySelector(`:scope > :is(${LINE_MARKS})`)) && updateLineImages(p, lines);
-      if ((changed || lineChanged) && edit && p.isConnected) measure = true;
+      if ((changed || lineChanged) && p.isConnected && (edit || embed?.closest(EDIT_VIEW))) measure = true;
     }
     const win = doc.defaultView;
     if (measure && win && this.requestMeasure && !this.measureFrames.has(doc)) {

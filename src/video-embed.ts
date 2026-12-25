@@ -1,8 +1,10 @@
+import { DATAVIEW_BLOCK_SELECTOR } from "./dataview";
+import { EDIT_VIEW, NOTE_EMBED, READ_VIEW } from "./note-scope";
+
 const VIDEO_EMBED_ATTRIBUTE = "data-rl-video-embed";
 const VIDEO_ASPECT_RATIO_PROPERTY = "--rl-video-aspect-ratio";
-const EDIT_VIEW = ".markdown-source-view.mod-cm6";
-const NOTE_VIEWS = `${EDIT_VIEW}, .markdown-preview-view.markdown-rendered`;
-const EXCLUDED = ".canvas-wrapper, .canvas-node, .canvas-embed, .markdown-embed, .pdf-embed, .mermaid, .block-language-dataviewjs, .block-language-dataview, .cm-table-widget, table";
+const NOTE_VIEWS = `${EDIT_VIEW}, ${READ_VIEW}`;
+const EXCLUDED = `.canvas-wrapper, .canvas-node, .canvas-embed, ${NOTE_EMBED}, .pdf-embed, .mermaid, ${DATAVIEW_BLOCK_SELECTOR}, .cm-table-widget, table`;
 const KIND = "data-rl-embed-kind";
 const SIZED = "data-rl-embed-sized";
 const AUDIO = "data-rl-audio-embed";
@@ -322,7 +324,7 @@ const QUOTE_WRAPPER = ":is(blockquote, .cm-line.HyperMD-quote, .cm-line.HyperMD-
 const MULTI_BLOCK = ".cm-content, .callout-content";
 const EDIT_LINE = ".cm-content > .cm-line:not(.HyperMD-header, .HyperMD-list-line, .HyperMD-quote, .HyperMD-codeblock)";
 const INLINE_HTML = `${EDIT_LINE} > .cm-html-embed`;
-const EXCLUDED_CLASSES = new Set(EXCLUDED.split(", ").filter(selector => selector.startsWith(".")).map(selector => selector.slice(1)));
+const EXCLUDED_CLASSES = new Set(EXCLUDED.split(", ").filter(selector => selector.includes(".")).map(selector => selector.slice(selector.indexOf(".") + 1)));
 const HIDDEN = '[hidden], [aria-hidden="true"]';
 
 const MEDIA_WRAPPER = ".cm-html-embed > div:not(.webview-frame), .el-div > div:not(.webview-frame)";
