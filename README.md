@@ -4,6 +4,9 @@
 
 Refined Layout brings cleaner typography and spacing to your Obsidian notes, letting you adjust layout parameters directly in Obsidian Settings without writing or maintaining CSS snippets. You can configure independent module switches and values for Live Preview (Editing view) and Reading view, with changes taking effect immediately. The plugin supports both desktop and mobile and requires Obsidian `1.12.7` or later.
 
+> [!NOTE]
+> If you see a red exclamation mark and a **Risk** rating for this plugin in Obsidian Community Plugins, this is because the plugin uses a large number of `!important` declarations and `:has()` selectors to override Obsidian's default styles and third-party themes, and the Obsidian plugin scanner's Scorecard deducts points for each occurrence. The plugin will not damage your notes or introduce any mandatory proprietary syntax into your documents.
+
 ## Features and Examples
 
 The plugin is organized into ten settings categories (Headings and Heading Decorations share a single module switch and are described together below). Editing view and Reading view each save their own module switches and values, so you can tune writing and reading layouts separately.
@@ -44,7 +47,7 @@ Callouts have layout settings independent of ordinary body text, helping mixed c
 
 ### Blockquotes
 
-Blockquotes are configured separately from ordinary body text so long quotations and nested outlines do not interfere with main-body settings. You can independently adjust body line height, paragraph spacing, list item and block spacing, H1–H6 heading line height and vertical spacing, and internal table font size, line height, blank line height, cell padding, borders, corner radius, and vertical spacing.
+Blockquotes are configured separately from ordinary body text so long quotations and nested outlines do not interfere with main-body settings. You can independently adjust body line height, paragraph spacing, list item and block spacing, H1–H6 heading line height and vertical spacing, maximum width, corner radius, and vertical spacing for internal images and enabled embed cards, and internal table font size, line height, blank line height, cell padding, borders, corner radius, and vertical spacing.
 
 ![Comparison of heading line height, paragraph spacing, and nested list spacing inside a blockquote](docs/images/readme-en/blockquote-lists.png)
 
@@ -52,17 +55,17 @@ Blockquotes are configured separately from ordinary body text so long quotations
 
 ### Embedded Content
 
-In the **Embedded content** section, body images, audio/video embeds, and enabled standalone embed cards share unified maximum width, corner radius, and top/bottom spacing settings so different media types align cleanly with the note width. In Editing view, spacing around embedded content is controlled separately from actual blank lines in Markdown; embedded content inside callouts uses the dedicated Callout settings.
+In the **Embedded content** section, body images, audio/video embeds, and enabled standalone embed cards share unified maximum width, corner radius, and top/bottom spacing settings so different media types align cleanly with the note width. In Editing view, spacing around embedded content is controlled separately from actual blank lines in Markdown; embedded content inside callouts and blockquotes is managed separately in their respective sections.
 
 #### Body Images
 
-Set a maximum width cap, corner radius, and top/bottom spacing so large or wide images do not dominate the page and stay balanced with surrounding text.
+Set a maximum width cap, corner radius, and top/bottom spacing so large or wide images do not dominate the page and stay balanced with surrounding text. The plugin distinguishes standalone images from inline images mixed with text or placed side by side on one line, leaving inline and side-by-side images uncentered and unstretched. An optional **Standalone layout for line-break images** switch (enabled by default) controls whether a single image placed on its own line right after text without a blank line receives standalone image layout (respecting Obsidian's native inline flow when strict line breaks are enabled).
 
 ![Comparison of body image maximum width, corner radius, and top spacing](docs/images/readme-en/body-image.png)
 
 #### Transparent Image Background
 
-Automatically detects the foreground brightness of transparent images (including SVG files) and adds a soft backdrop when foreground lines, shapes, or text blend into the current theme background. You can configure separate backdrop colors for dark mode, light mode, and CORS-blocked external images, or override automatic detection per image via the right-click menu (**Set custom background color**) or `#no-bg` / `#light-bg` link fragments. Images with an active `#invert` dark-mode filter skip automatic backdrops unless explicitly overridden; when `#invert` does not actually invert the rendered image (for example, external images or the fullscreen lightbox without a matching inversion rule), automatic backdrop protection still applies. Backdrops also sync with Obsidian's native fullscreen lightbox.
+Automatically detects the foreground brightness of transparent images (including SVG files) and adds a soft backdrop when foreground lines, shapes, or text blend into the current theme background. You can configure separate backdrop colors for dark mode, light mode, and CORS-blocked external images, or override automatic detection per image via the right-click menu (**Set custom background color**) or `#no-bg` / `#light-bg` link fragments. An optional **Automatic backdrop for inline images** switch (disabled by default) extends automatic detection and backdrops (without extra frame padding) to inline or side-by-side transparent images, while per-image overrides remain available from the context menu even when it is off. Images with an active `#invert` dark-mode filter skip automatic backdrops unless explicitly overridden; when `#invert` does not actually invert the rendered image (for example, external images or the fullscreen lightbox without a matching inversion rule), automatic backdrop protection still applies. Backdrops also sync with Obsidian's native fullscreen lightbox.
 
 ![Comparison of automatic light gray backdrop, corner radius, and top spacing for a transparent image in dark mode](docs/images/readme-en/transparent-image-bg.png)
 
@@ -150,7 +153,7 @@ After enabling the plugin, open **Settings → Refined Layout**. The home page l
 
 ## Scope and Compatibility
 
-The plugin targets ordinary notes in Live Preview and Reading view, with style isolation for Canvas, DataviewJS, and elements inside Mermaid diagrams. Mermaid options control the overall size and placement of the diagram rather than node text or connector styles.
+The plugin targets ordinary notes in Live Preview and Reading view: embedded note cards (`.markdown-embed` / `.markdown-embed-content`) consistently use Reading view layout rules in both Live Preview and Reading view without inheriting outer Editing view rules. Style isolation is applied to Canvas, block-level Dataview and DataviewJS queries (including custom `dataviewJsKeyword` blocks and built-in table/list view containers, while inline queries follow their surrounding paragraph), and elements inside Mermaid diagrams. Mermaid options control the overall size and placement of the diagram rather than node text or connector styles.
 
 Final appearance also depends on your theme, CSS snippets, and other layout plugins. If part of a note looks different from expected, disable the corresponding module first to check for overlapping style rules.
 
